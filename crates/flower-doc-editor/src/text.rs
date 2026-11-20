@@ -169,13 +169,47 @@ pub struct Fonts {
     registered: HashSet<u64>,
 }
 
+thread_local! {
+    /// The font context every editor on this thread starts from, with the
+    /// files registered in it: making one finds every font the system has,
+    /// which took about 180 ms of each page opened on an iPhone 12 Pro.
+    /// parley means it to be made once, and a clone shares what was found.
+    static KEPT: std::cell::RefCell<Option<(FontContext, HashSet<u64>)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// A font context found on a thread of its own ([`find_fonts_ahead`]), for
+/// the first editor to start from.
+static AHEAD: std::sync::Mutex<Option<FontContext>> = std::sync::Mutex::new(None);
+
+/// Find the system's fonts now, on a thread of its own, so that the first
+/// editor made after it does not: a host calls it once its first screen is
+/// up. An editor made before they are found finds them itself.
+pub fn find_fonts_ahead() {
+    let _ = std::thread::Builder::new()
+        .name("flower-fonts".into())
+        .spawn(|| {
+            let found = FontContext::new();
+            if let Ok(mut ahead) = AHEAD.lock() {
+                ahead.get_or_insert(found);
+            }
+        });
+}
+
 impl Fonts {
     pub fn new(ty: Type) -> Self {
+        let (fcx, registered) = KEPT
+            .with(|k| k.borrow().clone())
+            .or_else(|| {
+                let found = AHEAD.lock().ok()?.take()?;
+                Some((found, HashSet::new()))
+            })
+            .unwrap_or_else(|| (FontContext::new(), HashSet::new()));
         let mut fonts = Self {
-            fcx: FontContext::new(),
+            fcx,
             lcx: LayoutContext::new(),
             ty: Type::default(),
-            registered: HashSet::new(),
+            registered,
         };
         fonts.set_ty(ty);
         fonts
@@ -187,10 +221,17 @@ impl Fonts {
 
     /// Set the text in another type. Every layout made before is stale.
     pub fn set_ty(&mut self, ty: Type) {
+        let mut added = false;
         for blob in ty.faces.blobs() {
             if self.registered.insert(blob.id()) {
                 self.fcx.collection.register_fonts(blob.clone(), None);
+                added = true;
             }
+        }
+        // Kept for the next editor, with what was registered in it.
+        if added || KEPT.with(|k| k.borrow().is_none()) {
+            let kept = (self.fcx.clone(), self.registered.clone());
+            KEPT.with(|k| *k.borrow_mut() = Some(kept));
         }
         self.ty = ty;
     }

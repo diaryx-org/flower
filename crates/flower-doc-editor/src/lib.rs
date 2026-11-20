@@ -83,6 +83,6 @@ pub use keys::pressed;
 pub use link::{Context, Footnote};
 pub use media::{picture_size, resolve as media_path};
 pub use row::{PAD, Pointer, PressMode, Target, press_mode};
-pub use text::{Blob, Faces, Grid, Type};
+pub use text::{Blob, Faces, Grid, Type, find_fonts_ahead};
 pub use trace::trace;
 pub use view::{Appearance, Palette, stylesheet, themed};

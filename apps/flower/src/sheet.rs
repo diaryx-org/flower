@@ -11,9 +11,9 @@ use std::task::{Context, Waker};
 use blitz_dom::DocumentConfig;
 use blitz_shell::BlitzShellProvider;
 use blitz_traits::shell::{ColorScheme, Viewport};
-use dioxus_core::{ScopeId, VirtualDom};
 use dioxus_native::DioxusDocument;
 use dioxus_native::winit::window::Window;
+use dioxus_vdom::{ScopeId, VirtualDom};
 use flower_doc::{Doc, Format};
 use flower_doc_editor::{Appearance, Editor, Look};
 
@@ -89,7 +89,8 @@ pub fn offscreen(
             1.0,
             ColorScheme::Light,
         ));
-        inner.set_shell_provider(Arc::new(BlitzShellProvider::new(as_dyn, proxy)));
+        let id = inner.id();
+        inner.set_shell_provider(Arc::new(BlitzShellProvider::new(as_dyn, proxy, id)));
     }
     document.initial_build();
 

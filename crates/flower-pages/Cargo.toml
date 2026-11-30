@@ -25,7 +25,7 @@ default = ["vello"]
 vello = ["flower-doc-editor/vello"]
 
 [dependencies]
-dioxus = { version = "0.8.0-alpha.3", default-features = false, features = [
+dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
     "macro",
     "html",
     "signals",
@@ -57,7 +57,7 @@ png = "0.18"
 kamadak-exif = "0.6"
 # A network provider's interface, for the in-order loader (`net.rs`): the
 # version dioxus-native's Blitz uses.
-blitz-traits = "=0.3.0-beta.4"
+blitz-traits = "=0.3.0-beta.6"
 # A setting runs on tokio's blocking pool, and a throw's frames on its
 # timer: the runtime dioxus-native starts and enters.
 tokio = { version = "1", default-features = false, features = ["rt", "time"] }

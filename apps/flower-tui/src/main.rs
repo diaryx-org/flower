@@ -38,9 +38,9 @@ use blitz_dom::DocumentConfig;
 use blitz_traits::shell::{ColorScheme, Viewport};
 use crossterm::event::{self, Event, MouseEventKind};
 use dioxus::prelude::*;
-use dioxus_core::{ScopeId, VirtualDom};
 use dioxus_native::DioxusDocument;
 use dioxus_native::winit::window::Window;
+use dioxus_vdom::{ScopeId, VirtualDom};
 use flower_doc::Doc;
 use flower_doc_editor::{
     Appearance, Editor, Grid, Host, Look, Status, Type, trace, use_shared_editor,

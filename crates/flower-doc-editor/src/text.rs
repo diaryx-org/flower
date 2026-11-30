@@ -249,7 +249,7 @@ impl Fonts {
     pub fn char_width(&mut self) -> f32 {
         const SAMPLE: &str = "abcdefghijklmnopqrstuvwxyz ";
         let w = self
-            .build(&[plain(SAMPLE)], Kind::Prose, None, false)
+            .build(&[plain(SAMPLE)], Kind::Prose, None, false, Alignment::Start)
             .layout
             .width();
         w / SAMPLE.len() as f32
@@ -259,7 +259,7 @@ impl Fonts {
     pub fn cell_width(&mut self) -> f32 {
         const SAMPLE: &str = "0000000000";
         let w = self
-            .build(&[plain(SAMPLE)], Kind::Cells, None, false)
+            .build(&[plain(SAMPLE)], Kind::Cells, None, false, Alignment::Start)
             .layout
             .width();
         w / SAMPLE.len() as f32
@@ -303,7 +303,7 @@ impl Fonts {
         let (prefix, body) = v.runs.split_at(split);
         let repeat = prefix.iter().any(|r| has_class(r, "gutter"));
 
-        let pre = self.build(prefix, kind, None, false);
+        let pre = self.build(prefix, kind, None, false, Alignment::Start);
         // Not `pre.layout.width()` alone: parley gives even empty text a
         // few pixels of width, which hung every wrapped paragraph's lines
         // that far in.
@@ -314,10 +314,14 @@ impl Fonts {
         };
         let line = self.ty.line();
         let max = (kind != Kind::Cells).then(|| (width - prefix_w).max(narrowest));
-        let mut body = self.build(body, kind, max, break_words);
-        if align != Alignment::Start && max.is_some() {
-            body.layout.align(align, AlignmentOptions::default());
-        }
+        // Aligned against `max` alone: with none, parley would align to the
+        // longest line, which a row with no width of its own does not have.
+        let align = if max.is_some() {
+            align
+        } else {
+            Alignment::Start
+        };
+        let body = self.build(body, kind, max, break_words, align);
 
         let mut lines: Vec<Line> = body
             .layout
@@ -365,7 +369,14 @@ impl Fonts {
     }
 
     /// One parley layout over `runs`, with each run's style from its classes.
-    fn build(&mut self, runs: &[Run], kind: Kind, max: Option<f32>, break_words: bool) -> Built {
+    fn build(
+        &mut self,
+        runs: &[Run],
+        kind: Kind,
+        max: Option<f32>,
+        break_words: bool,
+        align: Alignment,
+    ) -> Built {
         let mut text = String::new();
         let mut ranges = Vec::with_capacity(runs.len());
         for r in runs {
@@ -374,7 +385,61 @@ impl Fonts {
             ranges.push(start..text.len());
         }
         let ty = &self.ty;
-        let mut b = self.lcx.ranged_builder(&mut self.fcx, &text, 1.0, true);
+        // Each picture laid out in the text (an inline formula's, a quote's
+        // bars), and where: on the glyph that stands for it. Parley lays a
+        // box out in place of a U+FFFC in its text, so that glyph is one
+        // there; it is three bytes, as the atom and the bar are, so every
+        // offset into the row's text still holds.
+        let mut boxes = Vec::new();
+        for (r, range) in runs.iter().zip(&ranges) {
+            // An inline formula: its atom is its picture, on the text's
+            // baseline.
+            if let Some(src) = r.src.filter(|_| has_class(r, "math"))
+                && let Some(p) = crate::picture::lay_inline(src, run_size(&r.class, ty))
+                && let Some(atom) = r.text.chars().next()
+            {
+                boxes.push((
+                    atom,
+                    InlineBox {
+                        id: src as u64,
+                        kind: InlineBoxKind::InFlow,
+                        index: range.start,
+                        width: p.size.0,
+                        height: p.size.1,
+                        baseline: Some(p.size.1 - p.depth),
+                        vertical_align: VerticalAlign::BASELINE,
+                    },
+                ));
+            }
+            // A quote's gutter: each bar is a box a level wide, as the row
+            // draws it.
+            if has_class(r, "gutter") {
+                for (i, c) in r.text.char_indices().filter(|&(_, c)| c == QUOTE_BAR) {
+                    boxes.push((
+                        c,
+                        InlineBox {
+                            id: (range.start + i) as u64,
+                            kind: InlineBoxKind::InFlow,
+                            index: range.start + i,
+                            width: ty.quote_indent(),
+                            height: 0.0,
+                            baseline: None,
+                            vertical_align: VerticalAlign::BASELINE,
+                        },
+                    ));
+                }
+            }
+        }
+        const OBJECT: char = '\u{FFFC}';
+        boxes.retain(|(c, _)| c.len_utf8() == OBJECT.len_utf8());
+        let mut shaped = text.clone();
+        for (c, b) in &boxes {
+            shaped.replace_range(
+                b.index..b.index + c.len_utf8(),
+                OBJECT.encode_utf8(&mut [0; 4]),
+            );
+        }
+        let mut b = self.lcx.ranged_builder(&mut self.fcx, &shaped, 1.0, true);
         b.push_default(StyleProperty::FontFamily(FontFamily::Source(Cow::Owned(
             if kind == Kind::Prose {
                 ty.body.clone()
@@ -396,40 +461,19 @@ impl Fonts {
             for property in style_of(&r.class, kind == Kind::Source || ty.grid.is_some(), ty) {
                 b.push(property, range.clone());
             }
-            // An inline formula: its atom glyph takes no room, and its
-            // picture is a box after it, on the text's baseline.
-            if let Some(src) = r.src.filter(|_| has_class(r, "math"))
-                && let Some(p) = crate::picture::lay_inline(src, run_size(&r.class, ty))
-            {
+            // What is left of a formula's or a gutter's text beside its
+            // pictures takes no room.
+            if has_class(r, "gutter") || boxes.iter().any(|(_, b)| range.contains(&b.index)) {
                 b.push(StyleProperty::FontSize(0.01), range.clone());
-                b.push_inline_box(InlineBox {
-                    id: src as u64,
-                    kind: InlineBoxKind::InFlow,
-                    index: range.end,
-                    width: p.size.0,
-                    height: p.size.1,
-                    baseline: Some(p.size.1 - p.depth),
-                    vertical_align: VerticalAlign::BASELINE,
-                });
-            }
-            // A quote's gutter: its glyphs take no room, and each bar is a
-            // box a level wide after its glyph, as the row draws it.
-            if has_class(r, "gutter") {
-                b.push(StyleProperty::FontSize(0.01), range.clone());
-                for (i, c) in r.text.char_indices().filter(|&(_, c)| c == QUOTE_BAR) {
-                    b.push_inline_box(InlineBox {
-                        id: (range.start + i) as u64,
-                        kind: InlineBoxKind::InFlow,
-                        index: range.start + i + c.len_utf8(),
-                        width: ty.quote_indent(),
-                        height: 0.0,
-                        baseline: None,
-                        vertical_align: VerticalAlign::BASELINE,
-                    });
-                }
             }
         }
-        let mut layout = b.build(&text);
+        for (_, inline_box) in boxes {
+            b.push_inline_box(inline_box);
+        }
+        let mut layout = b.build(&shaped);
+        // Set before the lines are broken: parley aligns each line as it
+        // breaks it.
+        layout.set_alignment(align, AlignmentOptions::default());
         layout.break_all_lines(max);
         Built { text, layout }
     }
@@ -949,7 +993,7 @@ mod tests {
         );
 
         let fonts: Vec<u64> = f
-            .build(&[plain("abc")], Kind::Prose, None, false)
+            .build(&[plain("abc")], Kind::Prose, None, false, Alignment::Start)
             .layout
             .lines()
             .flat_map(|line| line.items().collect::<Vec<_>>())

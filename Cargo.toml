@@ -128,6 +128,11 @@ blitz-net = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 stylo_taffy = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 debug_timer = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 accesskit_xplat = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+# dioxus-native-dom, which turns Blitz's events into Dioxus's, from the same
+# fork: the fork's events (a file input's change and cancel) do not compile
+# with the published one (patches/dioxus-native-dom/PATCH.md there). Its
+# version is named because the fork holds an older line under the same name.
+dioxus-native-dom = { git = "https://github.com/diaryx-org/blitz", branch = "leaf", version = "0.8.0-alpha.4" }
 # The SVG renderer blitz-paint draws an SVG <img> with, from the fork
 # (patches/anyrender_svg/PATCH.md there): an SVG's raster image decoded once,
 # not on every frame, and turned by its EXIF orientation. Each piece of the

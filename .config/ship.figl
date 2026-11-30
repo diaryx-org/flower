@@ -112,6 +112,6 @@ job
 > > # slowest job, and the least likely to be the one that fails.
 > > id = web
 > > name = Web host
-> > run = scripts/cargo.sh clippy --root web -p flower-web --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy --root web-widget -p flower-doc-editor --target wasm32-unknown-unknown --no-default-features --features dioxus-native/vello-hybrid,wasm-split -- -D warnings
+> > run = scripts/cargo.sh clippy --root web -p flower-web --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy --root web-widget -p flower-doc-editor --target wasm32-unknown-unknown --no-default-features --features dioxus-native/vello-gpu,wasm-split -- -D warnings
 > > runner
 > > > components = clippy

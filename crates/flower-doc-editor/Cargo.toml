@@ -20,11 +20,11 @@ publish = false
 
 [features]
 default = ["system-clipboard", "vello"]
-# Blitz's classic renderer, `vello`, not the default `vello-hybrid`: see
+# Blitz's classic renderer, `vello`, not the default `vello-gpu`: see
 # `dioxus-native` below. A feature, on by default, rather than spelled into
 # the dependency, because Cargo features only add up: a host that cannot run
 # classic vello — the iOS Simulator, whose Metal lacks the indirect dispatch
-# it needs — turns default features off and picks `vello-hybrid` itself, and
+# it needs — turns default features off and picks `vello-gpu` itself, and
 # draws no colour emoji there.
 vello = ["dioxus-native/vello"]
 # The default `Host`'s clipboard: the system's, through arboard. Off for a host
@@ -39,7 +39,7 @@ system-clipboard = ["dep:arboard"]
 wasm-split = ["dep:wasm_split"]
 
 [dependencies]
-dioxus = { version = "0.8.0-alpha.3", default-features = false, features = [
+dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
     "macro",
     "html",
     "signals",
@@ -54,7 +54,7 @@ unit = { git = "https://github.com/diaryx-org/unit", branch = "main" }
 # inputs, woff, …) are the host's to choose.
 #
 # - `vello` (the feature above), the classic renderer, not the default
-#   `vello-hybrid`: hybrid
+#   `vello-gpu` (`vello-hybrid` before Blitz 0.3.0-beta.6), which
 #   cannot draw a bitmap glyph — with glifo's `png` on, vello_gpu panics
 #   ("pixmap image sources are not supported by Vello GPU"), and without it
 #   every emoji (Apple Color Emoji is sbix PNGs) draws as nothing. Classic
@@ -65,7 +65,7 @@ unit = { git = "https://github.com/diaryx-org/unit", branch = "main" }
 #   it is what makes dioxus-native build and enter the tokio runtime the word
 #   count's timer runs on.
 # - `svg`: SVG pictures.
-dioxus-native = { version = "0.8.0-alpha.3", default-features = false, features = [
+dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [
     "net", "svg", "system-fonts",
 ] }
 # `fs` off: the widget never touches a path to read or write a document — Save
@@ -84,7 +84,7 @@ flower-math = { path = "../flower-math" }
 flower-mermaid = { path = "../flower-mermaid" }
 # Text layout, for proportional rows (`text.rs`). The same parley Blitz shapes
 # with, at the version it pins, so both measure the same glyphs.
-parley = "=0.12.0"
+parley = "=0.13.0"
 # Display columns — core's unit for a caret column — as core counts them.
 unicode-width = "0.2"
 # Grapheme clusters, the unit a column advances by, as core walks them.
@@ -118,4 +118,4 @@ wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["Navigator", "Window"] }
 # Dioxus's split points (`wasm-split`). Its macro names the crate
 # `wasm_split`, hence the rename.
-wasm_split = { package = "wasm-splitter", version = "=0.8.0-alpha.3", optional = true }
+wasm_split = { package = "wasm-splitter", version = "=0.8.0-alpha.4", optional = true }

@@ -29,7 +29,6 @@ use std::sync::Arc;
 use blitz_dom::DocumentConfig;
 use blitz_shell::{BlitzApplication, BlitzShellEvent, BlitzShellProxy, View, WindowConfig};
 use dioxus::prelude::*;
-use dioxus_core::{ScopeId, VirtualDom};
 use dioxus_native::DioxusDocument;
 use dioxus_native::LogicalSize;
 use dioxus_native::winit::application::ApplicationHandler;
@@ -41,6 +40,7 @@ use dioxus_native::winit::event_loop::{
 };
 use dioxus_native::winit::keyboard::ModifiersState;
 use dioxus_native::winit::window::{Window, WindowAttributes, WindowButtons, WindowId};
+use dioxus_vdom::{ScopeId, VirtualDom};
 use flower_doc_editor::Context;
 
 use crate::commands::{AppState, Command};
@@ -406,7 +406,7 @@ impl App {
         root: fn() -> Element,
         contexts: Vec<Box<dyn Any>>,
         attributes: WindowAttributes,
-    ) -> (Arc<dyn Window>, Rc<dioxus_core::Runtime>) {
+    ) -> (Arc<dyn Window>, Rc<dioxus_vdom::Runtime>) {
         let attributes = platform::identified(attributes);
         let proxy = self.blitz.proxy.clone();
         let mut vdom = VirtualDom::new(root);
@@ -610,7 +610,7 @@ impl App {
 /// something new — a new size or scale, or its page changed — and is left
 /// out only of the frames that change nothing but an animation: a blinking
 /// caret would otherwise keep a window no one sees drawing.
-fn redraw(view: &mut View<Renderer>, frame: &mut Frame) {
+fn redraw(event_loop: &dyn ActiveEventLoop, view: &mut View<Renderer>, frame: &mut Frame) {
     let (now, blocked) = {
         let inner = view.doc.inner();
         let viewport = inner.viewport();
@@ -624,7 +624,7 @@ fn redraw(view: &mut View<Renderer>, frame: &mut Frame) {
         view.is_visible = true;
     }
     let start = std::time::Instant::now();
-    view.handle_winit_event(WindowEvent::RedrawRequested);
+    view.handle_winit_event(event_loop, WindowEvent::RedrawRequested);
     flower_doc_editor::trace(|| format!("redraw {:.1} ms", start.elapsed().as_secs_f64() * 1000.0));
     if owed {
         view.is_visible = false;
@@ -698,8 +698,14 @@ impl ApplicationHandler for App {
             }
             WindowEvent::DataTransferReceived { serial, value, .. } => {
                 if self.drops.get(serial) == Some(&window_id)
-                    && let Ok(paths) = value.try_as_file_paths()
+                    && let Ok(uris) = value.try_as_uris()
                 {
+                    // Files are dragged as `file://` URIs; any other is a
+                    // link, and left out.
+                    let paths = uris
+                        .iter()
+                        .filter_map(|u| url::Url::parse(u).ok()?.to_file_path().ok())
+                        .collect();
                     self.drops.remove(serial);
                     if let Some(p) = &page {
                         guard(|| crate::insert::dropped(p, paths));
@@ -730,7 +736,7 @@ impl ApplicationHandler for App {
             let frame = self.frames.entry(window_id).or_default();
             guard(|| {
                 if matches!(event, WindowEvent::RedrawRequested) {
-                    redraw(view, frame);
+                    redraw(event_loop, view, frame);
                     return;
                 }
                 // A change a poll made to the page is laid out at the next
@@ -747,7 +753,7 @@ impl ApplicationHandler for App {
                     let time = view.current_animation_time();
                     view.doc.inner_mut().resolve(time);
                 }
-                view.handle_winit_event(event.clone())
+                view.handle_winit_event(event_loop, event.clone())
             });
         }
         if let Some(p) = &page {

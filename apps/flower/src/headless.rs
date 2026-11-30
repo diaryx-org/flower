@@ -11,9 +11,9 @@ use blitz_dom::DocumentConfig;
 use blitz_shell::BlitzShellProvider;
 use blitz_traits::shell::{ColorScheme, Viewport};
 use dioxus::prelude::*;
-use dioxus_core::{ScopeId, VirtualDom};
 use dioxus_native::DioxusDocument;
 use dioxus_native::winit::window::Window;
+use dioxus_vdom::{ScopeId, VirtualDom};
 use unit::Unit;
 
 use crate::offscreen::HostedWindow;
@@ -56,7 +56,8 @@ pub fn page_with(
             1.0,
             ColorScheme::Light,
         ));
-        inner.set_shell_provider(Arc::new(BlitzShellProvider::new(as_dyn, proxy)));
+        let id = inner.id();
+        inner.set_shell_provider(Arc::new(BlitzShellProvider::new(as_dyn, proxy, id)));
     }
     document.initial_build();
     settle(&mut document);
@@ -234,7 +235,7 @@ mod blitz {
         };
         assert_eq!(wait(&mut doc, 40.0), 40.0);
         let rt = doc.vdom.runtime();
-        rt.in_scope(dioxus_core::ScopeId::ROOT, || {
+        rt.in_scope(dioxus_vdom::ScopeId::ROOT, || {
             PICTURE.with_borrow(|p| p.unwrap()).set(TALL);
         });
         // Rendered, its new picture not yet loaded: the old one's height.

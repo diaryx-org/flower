@@ -24,10 +24,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use dioxus::prelude::*;
-use dioxus_core::{Runtime, ScopeId};
 use dioxus_native::winit::event::{ElementState, Ime, MouseScrollDelta, TouchPhase, WindowEvent};
 use dioxus_native::winit::keyboard::ModifiersState;
 use dioxus_native::winit::window::Window;
+use dioxus_vdom::{Runtime, ScopeId};
 use flower_doc::{Doc, InlineMarks, LineFlow, MarkColor, View};
 use flower_doc_editor::{Bounds, Editor, Host, pressed, themed, use_shared_editor};
 use unit::{Keys, Theme, Unit, UnitRoot, use_unit};

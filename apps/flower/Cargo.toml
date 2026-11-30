@@ -25,6 +25,9 @@ name = "Flower"
 path = "src/main.rs"
 
 [dependencies]
+# A dropped file's `file://` URI as its path (`app.rs`). Already in the tree
+# through blitz-shell.
+url = "2"
 # The editor: everything drawn in a document window but the toolbar.
 flower-doc-editor = { path = "../../crates/flower-doc-editor" }
 # A data file's window (`data.rs`): the structural editor for JSON, YAML,
@@ -36,7 +39,7 @@ flower-data.workspace = true
 # Link prompt, the Settings window; and the pages' scrolling and zoom
 # (`unit::scroll`).
 unit = { git = "https://github.com/diaryx-org/unit", branch = "main" }
-dioxus = { version = "0.8.0-alpha.3", default-features = false, features = [
+dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
     "macro",
     "html",
     "signals",
@@ -46,7 +49,7 @@ dioxus = { version = "0.8.0-alpha.3", default-features = false, features = [
 # Cargo.toml says why each): classic `vello` for emoji, `system-fonts`, `net`
 # for pictures read from `file:` URLs, `svg`. No `launch`: the app runs its
 # own event loop handler, which opens a window per document (`app.rs`).
-dioxus-native = { version = "0.8.0-alpha.3", default-features = false, features = [
+dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [
     "net", "svg", "system-fonts", "vello", "accessibility",
 ] }
 # `fs` on: a document is a file, read and written through its NSDocument.
@@ -55,14 +58,14 @@ flower-doc = { path = "../../crates/flower-doc", default-features = false, featu
     "syntax",
 ] }
 # What dioxus-native's `launch` assembles, assembled here once per window.
-# The versions dioxus-native 0.8.0-alpha.3 pins.
-dioxus-core = "=0.8.0-alpha.3"
+# The versions dioxus-native 0.8.0-alpha.4 pins.
+dioxus-vdom = "=0.8.0-alpha.4"
 # Each window's `document` context (`head.rs`).
-dioxus-document = "=0.8.0-alpha.3"
-blitz-shell = { version = "=0.3.0-beta.4", default-features = false }
-blitz-dom = { version = "=0.3.0-beta.4", default-features = false }
-blitz-net = "=0.3.0-beta.4"
-blitz-traits = "=0.3.0-beta.4"
+dioxus-document = "=0.8.0-alpha.4"
+blitz-shell = { version = "=0.3.0-beta.6", default-features = false }
+blitz-dom = { version = "=0.3.0-beta.6", default-features = false }
+blitz-net = "=0.3.0-beta.6"
+blitz-traits = "=0.3.0-beta.6"
 # Assistive tech's requests (a press), carried out by blitz-shell's
 # `View::accessibility_action_events` through the app's own window events:
 # the version blitz-shell's `accessibility` uses.
@@ -70,17 +73,17 @@ accesskit_xplat = "0.2"
 # The tree itself, where the editor's text goes in (`access.rs`).
 accesskit = "0.25"
 # The renderer's scene (`renderer.rs`).
-anyrender = "0.14"
+anyrender = "0.15"
 # The windows' renderer, built here for its antialiasing (`renderer.rs`).
-anyrender_vello = "0.15"
-vello = { version = "0.11", default-features = false }
+anyrender_vello = "0.16"
+vello = { version = "0.12", default-features = false }
 # `apple-font-embolden`: glyphs thickened as macOS thickens its own text, and
 # not hinted, which the system never does — so the editor's text has the
 # weight of the text around it.
-blitz-paint = { version = "=0.3.0-beta.4", default-features = false, features = ["apple-font-embolden"] }
+blitz-paint = { version = "=0.3.0-beta.6", default-features = false, features = ["apple-font-embolden"] }
 skrifa = "0.44"
 # The font `Editor::font_at` answers with, for Look Up.
-parley = "=0.12.0"
+parley = "=0.13.0"
 # The Reflow and Pages views, and the preview beside the source: the
 # document set by Typst, edited on its pages (`pages.rs` hosts them).
 flower-pages = { path = "../../crates/flower-pages" }

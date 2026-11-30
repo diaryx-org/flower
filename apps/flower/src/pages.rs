@@ -150,7 +150,7 @@ mod tests {
     #[test]
     fn the_editors_keys_move_by_the_pages_lines() {
         use dioxus::html::{Code, Key, Modifiers, NamedKey};
-        use dioxus_core::ScopeId;
+        use dioxus_vdom::ScopeId;
 
         let src = "First line.\n\nSecond line, longer.\n";
         let layout = flower_pages::pdf::layout(
@@ -205,9 +205,9 @@ mod tests {
     /// blank there, and the next tap is heard.
     #[test]
     fn a_tap_that_stops_a_glide_is_not_one_past_the_end() {
-        use dioxus_core::ScopeId;
         use dioxus_native::winit::dpi::PhysicalPosition;
         use dioxus_native::winit::event::{ButtonSource, ElementState, FingerId, WindowEvent};
+        use dioxus_vdom::ScopeId;
 
         let src = "First.\n\nSecond.\n";
         let (document, ed, _) = crate::sheet::offscreen(
@@ -260,7 +260,7 @@ mod tests {
     /// editor's counting.
     #[test]
     fn a_press_on_the_pages_is_the_editors() {
-        use dioxus_core::ScopeId;
+        use dioxus_vdom::ScopeId;
         use flower_doc_editor::PressMode;
 
         let src = "Some words here.\n";

@@ -321,7 +321,7 @@ mod tests {
         assert!(!ed.model().dirty);
         // `x` deletes the entry the cursor is on, the first.
         let rt = page.vdom.runtime();
-        rt.in_scope(dioxus_core::ScopeId::ROOT, || {
+        rt.in_scope(dioxus_vdom::ScopeId::ROOT, || {
             assert!(ed.key(Key::Character("x".into()), Code::KeyX, Modifiers::empty()));
         });
         crate::headless::settle(&mut page);

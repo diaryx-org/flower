@@ -22,11 +22,18 @@ crate-type = ["staticlib", "cdylib", "lib"]
 
 # The bindings generator, kept in-tree so its version can never drift from the
 # `uniffi` runtime this crate links. Run via `scripts/*.sh`:
-#   cargo run -p flower-ffi --bin uniffi-bindgen -- \
+#   cargo run -p flower-ffi --features bindgen --bin uniffi-bindgen -- \
 #     generate <dylib> --language swift --out-dir <dir>
 [[bin]]
 name = "uniffi-bindgen"
 path = "uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+# The `uniffi-bindgen` bin above, and nothing else. Off by default, so that a
+# host linking this crate does not build the bindings generator (uniffi_bindgen,
+# clap and what they pull in) along with it.
+bindgen = ["uniffi/cli"]
 
 [dependencies]
 # The frontend-neutral structural model. No filesystem concept of its own — the
@@ -36,6 +43,7 @@ fig.workspace = true
 
 # The FFI machinery: `proc-macro` mode (no .udl file) — the view structs derive
 # `Record`, the handle derives `Object`, and `setup_scaffolding!()` emits the C
-# ABI. `cli` pulls in `uniffi_bindgen_main` for the bin target above.
-uniffi = { version = "0.32", features = ["cli"] }
+# ABI. `cli`, which the bin target above needs, comes with the `bindgen`
+# feature only.
+uniffi = "0.32"
 thiserror = "1"

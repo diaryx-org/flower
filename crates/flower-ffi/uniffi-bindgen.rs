@@ -3,7 +3,7 @@
 //! classic UniFFI footgun). Invoked by the scripts under `scripts/`:
 //!
 //! ```sh
-//! cargo run -p flower-ffi --bin uniffi-bindgen -- \
+//! cargo run -p flower-ffi --features bindgen --bin uniffi-bindgen -- \
 //!   generate <libflower_ffi.dylib> --language swift --out-dir <dir>
 //! ```
 fn main() {

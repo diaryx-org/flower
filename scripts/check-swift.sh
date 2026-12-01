@@ -26,7 +26,7 @@ cargo build -p flower-ffi --manifest-path "$ROOT/Cargo.toml" >/dev/null
 DYLIB="$ROOT/target/debug/libflower_ffi.dylib"
 
 rm -rf "$WORK" && mkdir -p "$WORK/headers" "$WORK/gen"
-cargo run -q -p flower-ffi --manifest-path "$ROOT/Cargo.toml" --bin uniffi-bindgen -- \
+cargo run -q -p flower-ffi --manifest-path "$ROOT/Cargo.toml" --features bindgen --bin uniffi-bindgen -- \
   generate "$DYLIB" --language swift --out-dir "$WORK/gen" 2>&1 \
   | grep -vi swiftformat || true
 

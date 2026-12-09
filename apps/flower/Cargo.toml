@@ -64,7 +64,7 @@ flower-doc = { path = "../../crates/flower-doc", default-features = false, featu
 # The versions dioxus-native 0.8.0-alpha.4 pins.
 dioxus-vdom = "=0.8.0-alpha.4"
 # Each window's `document` context (`head.rs`).
-dioxus-document = "=0.8.0-alpha.4"
+dioxus-document = { version = "=0.8.0-alpha.4", default-features = false }
 blitz-shell = { version = "=0.3.0-beta.6", default-features = false }
 blitz-dom = { version = "=0.3.0-beta.6", default-features = false }
 blitz-net = "=0.3.0-beta.6"

@@ -54,6 +54,7 @@ impl flower_pages::Host for Desk {
             height: height - top,
             under: 0.0,
             column: None,
+            notes_beside: false,
         }
     }
 

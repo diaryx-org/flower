@@ -135,6 +135,9 @@ pub fn config(ty: &Type, sheet: Sheet) -> Config {
     // of punctuation) breaks where it must, rather than run off the page:
     // the text is whatever the writer typed, at whatever width.
     d.overflow_wrap = Some("break-word".into());
+    // A footnote is called by the label it is written with, as the editor
+    // shows it: in verse 1, `[^1a]` is `a`.
+    d.footnote_labels = Some("written".into());
     cfg.rules = rules(ty.dark);
     cfg
 }

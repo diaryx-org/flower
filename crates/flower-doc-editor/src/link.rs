@@ -125,17 +125,47 @@ impl Editor {
 
     /// Move to the note the caret's reference names, or back to the
     /// reference the caret's note is for. Answers whether there was one.
+    ///
+    /// A reference is offered to the host first ([`crate::Host::footnote`]):
+    /// one that shows the note where the reader is answers so, and the caret
+    /// stays where it was. Only the way down is offered; a note's way back
+    /// to its reference is always the move.
     pub fn follow_footnote(&self) -> bool {
-        let jump = {
+        let (jump, note) = {
             let mut doc = self.st.doc.borrow_mut();
             let at = doc.caret;
-            footnote_jump(&mut doc, at)
+            let jump = footnote_jump(&mut doc, at);
+            let note = match jump {
+                Some((Footnote::GoToNote, _)) => doc.footnote_at(at),
+                _ => None,
+            };
+            (jump, note)
         };
         trace(|| format!("follow footnote -> {jump:?}"));
+        if let Some(note) = note
+            && self.st.host.footnote(self, &note)
+        {
+            return true;
+        }
         let Some((_, to)) = jump else { return false };
         self.st.doc.borrow_mut().place_caret(to, false);
         self.refresh();
         true
+    }
+
+    /// The caret is on a footnote reference's own label (not the phrase it
+    /// is about): offer the note to the host to show, and move nothing.
+    pub(crate) fn offer_footnote_label(&self) {
+        let note = {
+            let mut doc = self.st.doc.borrow_mut();
+            let at = doc.caret;
+            doc.footnote_at(at)
+                .filter(|n| n.reference.start < at && at < n.reference.end)
+        };
+        if let Some(note) = note {
+            trace(|| format!("footnote label {}", note.label));
+            self.st.host.footnote(self, &note);
+        }
     }
 
     /// Open the link the caret stands in: a `#fragment` here moves the caret,

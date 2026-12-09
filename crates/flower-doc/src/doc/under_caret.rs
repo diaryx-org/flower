@@ -315,33 +315,84 @@ impl Doc {
     /// looked for and no text, which is what lets a frontend say so instead of
     /// silently doing nothing.
     pub fn footnote_at(&mut self, off: usize) -> Option<FootnoteRef> {
+        let nodes = self.nodes();
+        let references = || nodes.iter().filter(|n| n.kind == Kind::FootnoteReference);
+        let phrases = || nodes.iter().filter(|n| n.kind == Kind::Container);
         // Innermost-wins by latest start, the rule its link sibling uses.
-        let span = self
-            .nodes()
-            .into_iter()
-            .filter(|n| n.kind == Kind::FootnoteReference)
+        let on = references()
             .filter(|n| n.span.start <= off && off < n.span.end)
-            .max_by_key(|n| n.span.start)?
-            .span;
-        let label = wysiwyg::footnote_reference_label(&self.source, span)?.to_string();
-
+            .max_by_key(|n| n.span.start);
+        // Or the phrase the note is about: a span written right against the
+        // reference, `[land of promise]{.fn}[^1a]`, which is what a reader
+        // taps, the raised label being a letter wide.
+        let reference = match on {
+            Some(n) => n.span.clone(),
+            None => {
+                let phrase = phrases()
+                    .filter(|n| n.span.start <= off && off < n.span.end)
+                    .max_by_key(|n| n.span.start)?;
+                references()
+                    .find(|r| attached(&self.source, phrase.span.end, r.span.start))?
+                    .span
+                    .clone()
+            }
+        };
+        let phrase = phrases()
+            .find(|n| attached(&self.source, n.span.end, reference.start))
+            .map(|n| n.span.clone());
+        let label = wysiwyg::footnote_reference_label(&self.source, reference.clone())?.to_string();
         // The note itself. Definitions are roots beside `doc` rather than
         // children of it, so they're asked for directly — see
         // `wysiwyg::footnote_definitions`.
-        let note = wysiwyg::footnote_definitions(&mut self.editor)
+        let notes = wysiwyg::footnote_definitions(&mut self.editor);
+        Some(self.resolve_note(label, reference, phrase, &notes))
+    }
+
+    /// Every footnote reference in the document, in the order they are
+    /// written, each resolved to its note as [`footnote_at`](Self::footnote_at)
+    /// resolves one: what a frontend lays beside the text as notes in a
+    /// margin. One walk of the tree for the lot.
+    pub fn footnotes(&mut self) -> Vec<FootnoteRef> {
+        let nodes = self.nodes();
+        let notes = wysiwyg::footnote_definitions(&mut self.editor);
+        let mut references: Vec<_> = nodes
+            .iter()
+            .filter(|n| n.kind == Kind::FootnoteReference)
+            .map(|n| n.span.clone())
+            .collect();
+        references.sort_by_key(|r| r.start);
+        references
             .into_iter()
+            .filter_map(|reference| {
+                let label =
+                    wysiwyg::footnote_reference_label(&self.source, reference.clone())?.to_string();
+                let phrase = nodes
+                    .iter()
+                    .filter(|n| n.kind == Kind::Container)
+                    .find(|n| attached(&self.source, n.span.end, reference.start))
+                    .map(|n| n.span.clone());
+                Some(self.resolve_note(label, reference, phrase, &notes))
+            })
+            .collect()
+    }
+
+    /// A reference, resolved to its note among `notes`, the document's
+    /// definitions.
+    fn resolve_note(
+        &self,
+        label: String,
+        reference: std::ops::Range<usize>,
+        phrase: Option<std::ops::Range<usize>>,
+        notes: &[QueryMatch],
+    ) -> FootnoteRef {
+        let note = notes
+            .iter()
             .find(|m| wysiwyg::footnote_label(&self.source, m.span.start) == Some(&label));
-        let Some(note) = note else {
-            return Some(FootnoteRef {
-                label,
-                text: None,
-                offset: None,
-                end: None,
-            });
-        };
-        let body = wysiwyg::footnote_body_span(&self.source, note.span.clone());
-        Some(FootnoteRef {
+        let body = note.and_then(|n| wysiwyg::footnote_body_span(&self.source, n.span.clone()));
+        FootnoteRef {
             label,
+            reference,
+            phrase,
             text: body
                 .clone()
                 .and_then(|b| self.source.get(b))
@@ -349,7 +400,7 @@ impl Doc {
             // The body's start, not the definition's — see `FootnoteRef::offset`.
             offset: body.clone().map(|b| b.start),
             end: body.map(|b| b.end),
-        })
+        }
     }
 
     /// The footnote *definition* the caret stands in, and where the reference
@@ -509,4 +560,17 @@ impl Doc {
             .max_by_key(|n| n.span.start)
             .and_then(|n| n.content_span)
     }
+}
+
+/// Whether a span ending at `end` is written right against a footnote
+/// reference starting at `reference`: nothing between them, or only the
+/// span's attributes (`[land]{.fn}[^1a]`).
+fn attached(source: &str, end: usize, reference: usize) -> bool {
+    let Some(between) = source.get(end..reference) else {
+        return false;
+    };
+    between.is_empty()
+        || (between.starts_with('{')
+            && between.ends_with('}')
+            && !between[1..between.len() - 1].contains(['{', '}', '\n']))
 }

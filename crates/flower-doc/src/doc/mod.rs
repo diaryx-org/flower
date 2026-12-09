@@ -376,6 +376,13 @@ pub struct FootnoteRef {
     /// The reference's label — the `1` of `[^1]`, with neither the `^` that
     /// spells it a footnote nor the brackets around it.
     pub label: String,
+    /// Where the reference itself is, `[^1]` whole, in the source: what a
+    /// frontend puts a card showing the note beside.
+    pub reference: std::ops::Range<usize>,
+    /// The span written right against the reference, the phrase the note is
+    /// about (`[land of promise]{.fn}[^1a]`), when there is one. Activating
+    /// anywhere in it answers with this reference.
+    pub phrase: Option<std::ops::Range<usize>>,
     /// The note's body as source bytes (see
     /// [`wysiwyg::footnote_body_span`](crate::wysiwyg)), or `None` when the
     /// document defines no `[^label]:` to read one from.

@@ -23,6 +23,7 @@
 //! same text, and kept.
 
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 use std::hash::{Hash, Hasher};
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
@@ -128,6 +129,9 @@ pub struct How {
     pub width: f32,
     pub root: std::path::PathBuf,
     pub supply: Arc<crate::typeset::Supply>,
+    /// Whether the footnotes' notes are set under the text, or left to the
+    /// host, which sets them beside it.
+    pub notes: bool,
 }
 
 /// Whether a document set in `ty` is reflowed a chunk at a time: when the
@@ -157,6 +161,7 @@ pub fn lay_out(
     let started = std::time::Instant::now();
     let blocks = with_hole(blocks, hole);
     let (chunks, notes) = plan(source, &blocks);
+    let notes = notes.filter(|_| how.notes);
     let all: Vec<&Chunk> = chunks.iter().chain(notes.iter()).collect();
 
     // What each chunk is set from, as a key: its text, the stand-ins in it,
@@ -443,8 +448,16 @@ fn plan(source: &str, blocks: &[TopBlock]) -> (Vec<Chunk>, Option<Chunk>) {
                 mine.extend(calls(text(b)));
             }
         }
+        // The context's notes too: a call whose note is missing is set
+        // otherwise than one whose note is there, and the context has to
+        // set as it does in the chunk above, where its notes are.
+        let context_calls = match (i > 0).then(|| groups[i - 1].last()).flatten() {
+            Some(before) if before.kind == TopKind::Block => calls(text(before)),
+            _ => Vec::new(),
+        };
         let mut noted: Vec<&TopBlock> = mine
             .iter()
+            .chain(&context_calls)
             .filter_map(|l| by_label.get(l).copied())
             .collect();
         noted.sort_by_key(|n| n.span.start);
@@ -593,6 +606,13 @@ fn set_chunk(
         // The notes' chunk calls each note once, to set it; the calls are
         // laid out, and not drawn.
         preamble.push_str("#show footnote: hide\n");
+        // A call drawn as its written label is text of its own beside the
+        // footnote, and is not drawn either.
+        let _ = writeln!(
+            preamble,
+            "#show <{}>: none",
+            twig_export::typst_emit::FOOTNOTE_CALL
+        );
     } else {
         preamble.push_str(
             "#set footnote.entry(separator: none, clearance: 0pt, gap: 0pt)\n\
@@ -742,6 +762,7 @@ mod tests {
             width: 400.0,
             root: Path::new(".").into(),
             supply: Arc::default(),
+            notes: true,
         }
     }
 
@@ -756,6 +777,37 @@ mod tests {
             s.push_str(&format!("[^n{i}]: The note to paragraph {i}.\n\n"));
         }
         s
+    }
+
+    /// With the notes set beside the page by the host, the page ends with
+    /// its text: no note is set, and nothing is drawn below the last line.
+    #[test]
+    fn notes_set_beside_the_page_are_left_off_it() {
+        let src = document(12);
+        let b = blocks(&src);
+        let under = lay_out(&src, &b, None, &[], &[], &how(), &HashSet::new()).unwrap();
+        let how = How {
+            notes: false,
+            ..how()
+        };
+        let beside = lay_out(&src, &b, None, &[], &[], &how, &HashSet::new()).unwrap();
+        let last = src.find("Paragraph 11,").unwrap();
+        let last = beside.geometry.caret_box(last, &src).unwrap();
+        assert!(
+            beside
+                .pieces
+                .iter()
+                .all(|p| p.top <= last.top + last.height),
+            "nothing is drawn under the text"
+        );
+        assert!(
+            beside.pieces.len() < under.pieces.len(),
+            "the notes are not drawn"
+        );
+        assert!(
+            beside.sheet.height < under.sheet.height,
+            "the page ends with its text"
+        );
     }
 
     /// The chunks' glyphs are the whole document's, every block's once, in

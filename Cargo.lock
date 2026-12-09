@@ -8348,7 +8348,7 @@ dependencies = [
 [[package]]
 name = "twig-export"
 version = "0.1.0"
-source = "git+https://github.com/diaryx-org/twig-export?branch=main#e5550a979f669ec61ae54057d5566c460c5f4d7f"
+source = "git+https://github.com/diaryx-org/twig-export?branch=main#56b9c34793a9654794c42a46bcb77e06588490d6"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

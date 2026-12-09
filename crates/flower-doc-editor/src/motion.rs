@@ -411,8 +411,15 @@ impl Editor {
         match mode {
             PressMode::Place => {
                 self.repaint();
-                if follows && st.doc.borrow().selection().is_none() {
-                    self.follow_at_caret();
+                if st.doc.borrow().selection().is_none() {
+                    if follows {
+                        self.follow_at_caret();
+                    } else {
+                        // A click on a note's raised label, while writing:
+                        // the note shown, if the host shows notes, and the
+                        // caret left where the click put it.
+                        self.offer_footnote_label();
+                    }
                 }
             }
             PressMode::Follow => {

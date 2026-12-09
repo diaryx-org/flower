@@ -1,0 +1,42 @@
+# Features for crates under Blitz that Diaryx's app enables and flower's own
+# dependencies do not, so that corgi unifies them the same way in the three
+# workspaces that build Blitz (flower, ~/Projects/diaryx's app,
+# ~/Projects/kdbx's window). corgi keys an artifact on its crate's features
+# and on every dependency's, so one feature apart near the bottom rebuilds
+# Stylo, Blitz and wgpu above it rather than taking them from corgi's shared
+# store. Nothing here is called; it is a workspace-hack, as cargo-hakari
+# would generate one, against the other workspaces. Diaryx's
+# apps/diaryx/Cargo.toml and kdbx's app/stack carry flower's features the
+# other way; keep the three in step. To regenerate when a lock file moves:
+# build each app with corgi and compare their reports' units in
+# ~/.cache/corgi/reports (each unit's `features`), for the crates
+# dioxus-native depends on.
+[package]
+name = "flower-stack"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Features only: the feature set flower shares with Diaryx and kdbx for the crates under Blitz, so corgi builds the stack once."
+
+[lib]
+path = "src/lib.rs"
+
+# Only on the desktops the three build for: a browser's build resolves apart
+# (corgi.toml's roots), and nothing here is built there.
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+# Blitz's file input and its dialog, the woff decoder, ICU's text-transform,
+# Blitz's HTML parser and the Mac's emboldening: Diaryx's app enables them
+# through dioxus-native.
+dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [
+    "apple-font-embolden", "file-dialog", "html", "text-transform-icu", "woff",
+] }
+blitz-dom = { version = "=0.3.0-beta.6", features = ["file-input", "woff"] }
+blitz-shell = { version = "=0.3.0-beta.6", default-features = false, features = ["file-dialog"] }
+# Diaryx's crypto and identifiers, under reqwest and Dioxus.
+foldhash = { version = "0.2" }
+subtle = { version = "2", default-features = false, features = ["const-generics", "i128"] }
+uuid = { version = "1", default-features = false, features = ["rng", "v4"] }
+zeroize = { version = "1", default-features = false, features = ["zeroize_derive"] }
+getrandom = { version = "0.4", default-features = false, features = ["std"] }

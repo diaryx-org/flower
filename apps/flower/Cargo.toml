@@ -28,6 +28,9 @@ path = "src/main.rs"
 # A dropped file's `file://` URI as its path (`app.rs`). Already in the tree
 # through blitz-shell.
 url = "2"
+# Diaryx's feature set for the crates under Blitz, so corgi's store builds
+# the stack once for flower, Diaryx and kdbx (crates/flower-stack).
+flower-stack = { path = "../../crates/flower-stack" }
 # The editor: everything drawn in a document window but the toolbar.
 flower-doc-editor = { path = "../../crates/flower-doc-editor" }
 # A data file's window (`data.rs`): the structural editor for JSON, YAML,

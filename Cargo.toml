@@ -80,14 +80,23 @@ flower-ratatui = { path = "crates/flower-ratatui" }
 [profile.dev]
 debug = "line-tables-only"
 
-# Every dependency optimised, even in a debug build: unoptimised, Stylo,
-# parley and Vello take 11 ms to draw a frame the release build draws in
-# 1.4, and a scroll keeps the main thread too busy to reach 60 fps; and
-# mmdr's flowchart layout is some six times slower (a 20-node chart 244 ms
-# against 40 ms), which makes a debug build a poor guide to what Diaryx
-# ships. A profile here governs only builds of this workspace.
+# Dependencies unoptimised in a debug build, as Diaryx and kdbx build them:
+# corgi keys a crate on its profile's flags, so one opt-level apart and
+# Blitz, Stylo and wgpu are compiled once per workspace rather than once for
+# the three. The cost is the debug app's speed: Stylo, parley and Vello take
+# some 11 ms to draw a frame the release build draws in 1.4, and mmdr's
+# flowchart layout is about six times slower. Time anything that matters in a
+# release build. Line tables for every dependency, build scripts and
+# proc-macros included, which `[profile.dev]` alone does not reach: Diaryx's
+# and kdbx's say the same.
 [profile.dev.package."*"]
-opt-level = 3
+debug = "line-tables-only"
+
+# Release, as Diaryx's and kdbx's, for the same reason: one LTO and one
+# codegen unit across the three, so their release builds share the stack too.
+[profile.release]
+lto = "fat"
+codegen-units = 1
 
 # Flower in a browser (`cargo xtask web`, apps/flower-web). Stylo, parley
 # and Vello want every optimisation they can get, and the size is brotli's to
@@ -125,6 +134,7 @@ blitz-traits = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 blitz-shell = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 blitz-paint = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 blitz-net = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+blitz-html = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 stylo_taffy = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 debug_timer = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 accesskit_xplat = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }

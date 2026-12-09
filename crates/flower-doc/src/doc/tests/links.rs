@@ -963,3 +963,50 @@ fn insert_link_labelled_refuses_a_read_only_document() {
     assert_eq!(d.source, "see \n");
     assert!(!d.dirty);
 }
+
+/// A verse as the Gospel Library import writes it: the phrase a note is
+/// about in a span, the reference right after its attributes.
+const VERSE: &str = "{#v1}\n*1* I beheld the [land of promise]{.fn}[^1a]; and the [sand]{.fn}[^1b] of the sea.\n\n[^1a]: [TG Promised Lands](/tg.dj).\n\n[^1b]: [Genesis 22:17](/gen-22.dj#v17).\n";
+
+#[test]
+fn a_phrase_written_against_a_reference_answers_for_its_note() {
+    let mut d = Doc::from_source(VERSE.into(), Format::Djot).unwrap();
+    let phrase = VERSE.find("land of").unwrap();
+    let f = d.footnote_at(phrase + 2).expect("the phrase is the note's");
+    assert_eq!(f.label, "1a");
+    assert_eq!(f.text.as_deref(), Some("[TG Promised Lands](/tg.dj)."));
+    assert_eq!(&VERSE[f.reference.clone()], "[^1a]");
+    assert_eq!(
+        &VERSE[f.phrase.clone().expect("a phrase")],
+        "[land of promise]"
+    );
+    // The reference itself names the same phrase.
+    let on = d.footnote_at(f.reference.start + 2).unwrap();
+    assert_eq!(on.phrase, f.phrase);
+    // Prose beside the phrase is no note's.
+    assert_eq!(d.footnote_at(VERSE.find("beheld").unwrap()), None);
+}
+
+#[test]
+fn a_span_with_text_between_it_and_a_reference_is_not_its_phrase() {
+    let src = "a [word]{.x} then[^1].\n\n[^1]: n\n";
+    let mut d = Doc::from_source(src.into(), Format::Djot).unwrap();
+    assert_eq!(d.footnote_at(src.find("word").unwrap()), None);
+    assert_eq!(
+        d.footnote_at(src.find("[^1]").unwrap() + 2).unwrap().phrase,
+        None
+    );
+}
+
+#[test]
+fn footnotes_lists_every_reference_in_order_with_its_note() {
+    let mut d = Doc::from_source(VERSE.into(), Format::Djot).unwrap();
+    let all = d.footnotes();
+    let labels: Vec<_> = all.iter().map(|f| f.label.as_str()).collect();
+    assert_eq!(labels, ["1a", "1b"]);
+    assert_eq!(
+        all[1].text.as_deref(),
+        Some("[Genesis 22:17](/gen-22.dj#v17).")
+    );
+    assert_eq!(&VERSE[all[1].phrase.clone().unwrap()], "[sand]");
+}

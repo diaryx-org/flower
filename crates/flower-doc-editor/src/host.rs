@@ -145,6 +145,17 @@ pub trait Host {
     /// back as an input method commit.
     fn character_palette(&self) {}
 
+    /// A reader followed a footnote reference — a ⌘-click, a tap, a click on
+    /// a page only to be read — or the phrase written against one: show the
+    /// note where they are, a card beside the reference, and answer `true`;
+    /// or answer `false` (the default) and the caret goes down to the note,
+    /// as it always has. `note.reference` is where to put a card
+    /// ([`Editor::drawn_rect_of`] finds it on the screen).
+    fn footnote(&self, ed: &Editor, note: &flower_doc::FootnoteRef) -> bool {
+        let _ = (ed, note);
+        false
+    }
+
     /// Hand a URL, or a file beside the document, to whatever the system
     /// opens it with: an *Open Link* that does not land in this document.
     fn open(&self, what: &str) {

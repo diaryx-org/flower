@@ -110,6 +110,9 @@ struct Setting {
     sheet: crate::pdf::Sheet,
     /// What the host found: the pictures, and the room for its views.
     supply: Arc<Supply>,
+    /// Reflowed, the notes set under the text; not when the host sets
+    /// them beside it ([`crate::Area::notes_beside`]).
+    notes: bool,
 }
 
 /// The pages as the worker sets them, for the view to take on its turn:
@@ -451,6 +454,7 @@ impl Pages {
                     ty,
                     sheet,
                     supply: Arc::new(supply),
+                    notes: !self.host.area().notes_beside,
                 };
                 let chunked = chunked && matches!(d.format, Format::Markdown | Format::Djot);
                 (self.from.borrow().as_ref() != Some(&setting)).then(|| {
@@ -779,6 +783,7 @@ fn set(
             width,
             root: crate::typeset::root(Some(&s.path)).to_path_buf(),
             supply: Arc::clone(&s.supply),
+            notes: s.notes,
         };
         let t = std::time::Instant::now();
         let laid = crate::reflow::lay_out(&source, blocks, s.hole, &holes, cells, &how, known);
@@ -1168,6 +1173,7 @@ mod tests {
             revision: 0,
             hole: None,
             supply: Arc::default(),
+            notes: true,
             format: Format::Markdown,
             path: PathBuf::from("table.md"),
             ty: Type {
@@ -1464,6 +1470,7 @@ mod tests {
             let setting = Setting {
                 revision: 0,
                 hole: None,
+                notes: true,
                 format: Format::Markdown,
                 path: PathBuf::from("/tmp/page.md"),
                 ty: Type {

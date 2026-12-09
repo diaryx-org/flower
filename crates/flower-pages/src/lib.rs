@@ -78,6 +78,9 @@ pub struct Area {
     /// narrower than the window, whose scroll bar is still at the area's
     /// right edge. None, or wider than the area, is the area's own width.
     pub column: Option<f64>,
+    /// Reflowed, the host sets the footnotes' notes beside the column
+    /// itself, so the page leaves out the notes it sets under the text.
+    pub notes_beside: bool,
 }
 
 /// What the pages are set in, as the host's display choices say.

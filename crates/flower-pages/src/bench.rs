@@ -118,6 +118,7 @@ fn chunked(
         width: 480.0,
         root: Path::new(".").into(),
         supply: Default::default(),
+        notes: true,
     };
     let start = Instant::now();
     let out = crate::reflow::lay_out(source, &blocks, None, &[], &[], &how, known).unwrap();

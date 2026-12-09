@@ -49,13 +49,14 @@
               ./design
             ]);
           };
-          # As Diaryx's and kdbx's (their flake.nix), or the crates they apply
+          # Diaryx's and kdbx's (their flake.nix), or the crates they apply
           # to, and everything above them, are built twice.
           crateOverrides = {
-            # The Blitz fork has this twice: the 0.7 one in `packages/`, a
-            # member of its workspace, and the 0.8 one flower takes in
+            # The Blitz fork has these twice: the 0.7 ones in `packages/`,
+            # members of its workspace, and the 0.8 ones flower takes in
             # `patches/`, which the workspace excludes. buildRustCrate would
             # build the first it finds by name.
+            dioxus-native = _: { workspace_member = "patches/dioxus-native"; };
             dioxus-native-dom = _: { workspace_member = "patches/dioxus-native-dom"; };
             # Blitz's system fonts.
             yeslogic-fontconfig-sys = _: {

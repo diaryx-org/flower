@@ -129,10 +129,10 @@ plan for it, and for iOS's.
 **wgpu-hal is patched.** wgpu's Metal backend refused every frame for a
 window macOS does not call visible, so a window opened or restored behind
 another app's, minimized or on another Space drew nothing, and showed blank
-until it was uncovered. `patches/wgpu-hal` (its `PATCH.md`) lets such a
-window draw while a drawable is free, and the app's `redraw` (`app.rs`)
+until it was uncovered. The Blitz fork's `patches/wgpu-hal` (its
+`PATCH.md`), which began here, lets such a window draw while a drawable is free, and the app's `redraw` (`app.rs`)
 paints a covered window only when its page or size changed, never for the
-caret's blink. The same path exception as winit's.
+caret's blink. Diaryx and kdbx take the same wgpu-hal.
 
 What the SwiftUI app did and this one does not yet is the task "What the Mac
 app does not do yet" in `docs/tasks/`.
@@ -485,7 +485,7 @@ An agent can test the app without taking the screen from whoever is using it
   paints as if in front. No Cua tool moves a window to another Space.
 
 A window opened behind another app's is the check for drawing while covered
-(`patches/wgpu-hal/PATCH.md`): with a document's saved frame inside the front
+(the Blitz fork's `patches/wgpu-hal/PATCH.md`): with a document's saved frame inside the front
 app's window, quit Flower, `launch_app` it on that document, and capture the
 window. It shows the page; before the fix it was blank, toolbar and all.
 

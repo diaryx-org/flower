@@ -133,11 +133,26 @@ accesskit_xplat = { git = "https://github.com/diaryx-org/blitz", branch = "leaf"
 # with the published one (patches/dioxus-native-dom/PATCH.md there). Its
 # version is named because the fork holds an older line under the same name.
 dioxus-native-dom = { git = "https://github.com/diaryx-org/blitz", branch = "leaf", version = "0.8.0-alpha.4" }
+# dioxus-native itself, from the same fork (patches/dioxus-native/PATCH.md
+# there): `open_window`, an app's further windows, each with its own
+# VirtualDom. flower opens its windows itself and does not call it; it is
+# here so that the crates above it are the ones Diaryx and kdbx build. Its
+# version is named for the same reason as dioxus-native-dom's.
+dioxus-native = { git = "https://github.com/diaryx-org/blitz", branch = "leaf", version = "0.8.0-alpha.4" }
 # The SVG renderer blitz-paint draws an SVG <img> with, from the fork
 # (patches/anyrender_svg/PATCH.md there): an SVG's raster image decoded once,
 # not on every frame, and turned by its EXIF orientation. Each piece of the
 # Reflow and Pages views is an SVG holding its pictures.
 anyrender_svg = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+# The renderer dioxus-native draws with, from the fork
+# (patches/anyrender_vello/PATCH.md there): a frame latency of 2, so a Metal
+# frame does not wait for the one on screen; vello_cpu when there is no GPU;
+# and no wait on the GPU after presenting. And Vello's shaders
+# (patches/vello_shaders/PATCH.md): no reads out of bounds, which stopped an
+# iPhone 12 Pro's first frame. Both as Diaryx and kdbx take them, so the
+# renderer is the same crates for all three.
+anyrender_vello = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+vello_shaders = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # winit's macOS backend, at the version dioxus-native pins, patched (its
 # PATCH.md, in the Blitz fork's patches/): its text input client answered no
 # questions about the text around the caret, so macOS's press-and-hold
@@ -148,10 +163,11 @@ anyrender_svg = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # It goes when the change lands upstream (PATCH.md, "Upstream") and Blitz
 # takes that winit.
 winit-appkit = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
-# wgpu's hardware layer, vendored at the version anyrender_vello's wgpu takes
-# and patched (see /patches/wgpu-hal/PATCH.md): on macOS it refused every
-# frame for a window not marked visible, so a window opened, restored or
-# changed while covered, minimized or on another Space drew nothing and
-# showed blank until it was uncovered. The same exception, granted by Adam on
-# 2026-10-19 for this patch; it goes when wgpu stops refusing those frames.
-wgpu-hal = { path = "patches/wgpu-hal" }
+# wgpu's hardware layer, from the fork (patches/wgpu-hal/PATCH.md there): on
+# macOS it refused every frame for a window not marked visible, so a window
+# opened, restored or changed while covered, minimized or on another Space
+# drew nothing and showed blank until it was uncovered. Made here
+# (patches/wgpu-hal, under the exception Adam granted on 2026-10-19) and
+# moved to the fork on 2026-12-09, where Diaryx and kdbx take it too. It goes
+# when wgpu stops refusing those frames.
+wgpu-hal = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }

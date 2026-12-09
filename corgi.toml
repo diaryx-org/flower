@@ -25,9 +25,6 @@ flower-tui = ["../../leaf-gpui.png"]
 flower-web = ["demo.md"]
 # The face its text tests measure with, compiled in.
 flower-doc-editor = ["tests/faces/*"]
-# The patched wgpu-hal (patches/wgpu-hal): the shaders its GLES backend
-# compiles in.
-wgpu-hal = ["src/gles/shaders/*"]
 # The workspace it checks: every member has a row in `ISOLATED`.
 xtask = ["../Cargo.toml", "../crates/*/Cargo.toml", "../apps/*/Cargo.toml"]
 

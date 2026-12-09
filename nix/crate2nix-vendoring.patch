@@ -1,0 +1,52 @@
+--- a/tools.nix	2026-12-07 13:21:17.766082370 -0700
++++ b/tools.nix	2026-12-07 13:25:19.278188394 -0700
+@@ -421,20 +421,43 @@
+                 in
+                   cargoTomlCrate.package.name or null;
+ 
++              getCrateVersionFromPath = path:
++                let
++                  cargoTomlCrate = builtins.fromTOML (builtins.readFile path);
++                in
++                  cargoTomlCrate.package.version or null;
++
++              # A repository may hold two crates of one name (a workspace's,
++              # and an excluded copy at another version): the one whose
++              # version the lock file names, else the first by name.
++              byName = builtins.filter
++                (to_filter: (getCrateNameFromPath to_filter) == name)
++                allCargoTomls;
++              byVersion = builtins.filter
++                (to_filter: (getCrateVersionFromPath to_filter) == version)
++                byName;
++
+               packageCargoToml =
+-                builtins.head
+-                  (builtins.filter
+-                    (to_filter:
+-                      (getCrateNameFromPath to_filter) == name
+-                    )
+-                    allCargoTomls);
++                builtins.head (if byVersion != [ ] then byVersion else byName);
+ 
+               pathToExtract = lib.removeSuffix "Cargo.toml" packageCargoToml;
++
++              # A workspace member inherits values (`edition.workspace =
++              # true`) from the repository's workspace: written in, as
++              # nixpkgs' importCargoLock does, or cargo can't read it alone.
++              replaceWorkspaceValues = pkgs.writers.writePython3 "replace-workspace-values" {
++                libraries = with pkgs.python3Packages; [ tomli tomli-w ];
++                flakeIgnore = [ "E501" "W503" ];
++              } (builtins.readFile "${pkgs.path}/pkgs/build-support/rust/replace-workspace-values.py");
+             in
+             pkgs.runCommand (lib.removeSuffix ".tar.gz" src.name) { }
+               ''
+                 mkdir -p $out
+                 cp -apR ${pathToExtract}/* $out
++                if grep -q workspace "$out/Cargo.toml" && [ -f ${src}/Cargo.toml ]; then
++                  chmod u+w "$out/Cargo.toml"
++                  ${replaceWorkspaceValues} "$out/Cargo.toml" "${src}/Cargo.toml"
++                fi
+                 echo '{"package":null,"files":{}}' > $out/.cargo-checksum.json
+               '';
+ 

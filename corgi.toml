@@ -221,6 +221,15 @@ packages = ["stylo"]
 # machine that has corgi.
 targets = ["aarch64-unknown-linux-gnu", "wasm32-unknown-unknown"]
 
+# Stylo's Python, where the environment gives one: on NixOS, which cannot run
+# the pinned python-build-standalone above, the corgi wrapper's (or the Nix
+# dev shell's). It replaces the pinned tool's PYTHON3 for stylo; unset
+# elsewhere, which keeps the pin. Diaryx's and kdbx's corgi.toml have the
+# same, so Stylo's key is the same in all three.
+[env.PYTHON3]
+inherit = true
+packages = ["stylo"]
+
 # Feature roots: the package sets features are resolved across. Without one,
 # corgi resolves the whole workspace as one, which is how every lane but the
 # browser's builds it. In a browser the host and the widget are each built

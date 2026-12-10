@@ -300,6 +300,18 @@ impl Editor {
             _ => {}
         }
         self.ensure_map();
+        // Beside the text, a press only places the caret: what is nearest
+        // is not what was pressed.
+        let on_text = !matches!(
+            p,
+            Pointer::Press {
+                at: Target::Beside(_),
+                ..
+            } | Pointer::Tap {
+                at: Target::Beside(_),
+                ..
+            }
+        );
         // A finger's tap, or a plain click on a document only to be read,
         // follows a link or footnote as ⌘-click does: a phone has no ⌘, and
         // a reader has no caret to place.
@@ -311,7 +323,7 @@ impl Editor {
                 ..
             } => !st.touch_mode.get() && st.doc.borrow().read_only(),
             _ => false,
-        };
+        } && on_text;
         let p = match p {
             // A finger let go of a grab handle, not tapped the text.
             Pointer::Tap { .. } if st.gripped.get() => return,
@@ -358,7 +370,7 @@ impl Editor {
                 (row, col, Spot::Pos(row, col))
             }
             // The host found the byte; its line stands in for the row.
-            Target::Offset(off) => (line, off, Spot::Offset(off)),
+            Target::Offset(off) | Target::Beside(off) => (line, off, Spot::Offset(off)),
             Target::PastEnd => return,
             Target::Cell { first, .. } | Target::Block { first } => {
                 let blocks = self.sig.blocks.peek();
@@ -414,7 +426,7 @@ impl Editor {
                 if st.doc.borrow().selection().is_none() {
                     if follows {
                         self.follow_at_caret();
-                    } else {
+                    } else if on_text {
                         // A click on a note's raised label, while writing:
                         // the note shown, if the host shows notes, and the
                         // caret left where the click put it.

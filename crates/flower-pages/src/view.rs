@@ -27,6 +27,16 @@ pub const ZOOMS: (f64, f64) = (0.25, 4.0);
 /// How far a zoom command zooms.
 pub const ZOOM_STEP: f64 = 1.25;
 
+/// One line of a host's highlight on the pages: its box, its id and ink,
+/// and, on its first line only, its margin marker.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Wash {
+    pub at: PageBox,
+    pub id: String,
+    pub color: Option<String>,
+    pub marker: Option<String>,
+}
+
 /// What the view draws: where it is, the pages, the caret and selection,
 /// and how far it is scrolled.
 #[derive(Clone, Debug, Default)]
@@ -69,6 +79,9 @@ pub struct PagesView {
     pub error: Option<String>,
     pub caret: Option<PageBox>,
     pub selection: Vec<PageBox>,
+    /// The host's highlights ([`flower_doc::Highlight`]), a box for each
+    /// line of each.
+    pub washes: Vec<Wash>,
     /// Where the pages are scrolled to and how far they are zoomed: the
     /// pages laid out at the view's width ([`Spread`]) are the content at
     /// zoom 1.
@@ -187,6 +200,9 @@ pub const CSS: &str = "
 .pages .card > div { transform-origin: 0 0; }
 .pages .caret { position: absolute; width: 1.5px; background: #1d4ed8; }
 .pages .selected { position: absolute; background: rgba(37, 99, 235, 0.25); }
+.pages .wash { position: absolute; background: rgba(250, 204, 21, 0.32); pointer-events: none; }
+.pages .washmark { position: absolute; width: 10px; height: 10px; border-radius: 5px; cursor: pointer;
+                   background: rgba(202, 138, 4, 0.85); }
 .pages .note { position: absolute; left: 16px; right: 16px; top: 8px; z-index: 1;
                font: 12px system-ui, -apple-system, sans-serif; white-space: pre-wrap; }";
 
@@ -299,6 +315,20 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
         .map(|c| (at(&c.at), c.directive.clone()))
         .collect();
     let selection: Vec<_> = v.selection.iter().map(at).collect();
+    // A highlight's wash; its marker in the page's left margin, level
+    // with its first line.
+    let washes: Vec<_> = v
+        .washes
+        .iter()
+        .map(|w| {
+            let color = w.color.clone().unwrap_or_default();
+            let mark = w.marker.as_ref().map(|m| {
+                let (x, ..) = at(&PageBox { x: 0.0, ..w.at });
+                (x, m.clone())
+            });
+            (at(&w.at), w.id.clone(), color, mark)
+        })
+        .collect();
     let (ox, oy) = (v.scroll.x, v.scroll.y);
     // The scroll bars stop above the host's bars over the view's foot.
     let bar = v.bar_scroll();
@@ -343,6 +373,9 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
         let (line, at) = v.geometry.hit(page, px, py)?;
         if end && v.editing && v.geometry.past_end(page, py) {
             return Some((Target::PastEnd, line));
+        }
+        if !v.geometry.on_text(page, px, py) {
+            return Some((Target::Beside(at), line));
         }
         Some((Target::Offset(at), line))
     };
@@ -440,6 +473,24 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                         onclick: move |e: MouseEvent| e.stop_propagation(),
                         div { style: "width: {w / card_scale}px; height: {h / card_scale}px; transform: scale({card_scale})",
                             {host.draw(&directive)}
+                        }
+                    }
+                }
+                for (i, ((x, y, w, h), id, color, mark)) in washes.into_iter().enumerate() {
+                    div { key: "w{i}", class: "wash {color}",
+                        style: "left: {x}px; top: {y}px; width: {w}px; height: {h}px" }
+                    if let Some((mx, name)) = mark {
+                        div { key: "m{i}", class: "washmark {color}", role: "button",
+                            "aria-label": "{name}",
+                            style: "left: {mx + 4.0}px; top: {y + h / 2.0 - 5.0}px",
+                            onmousedown: move |e: MouseEvent| e.stop_propagation(),
+                            onclick: {
+                                let (host, id) = (host.clone(), id.clone());
+                                move |e: MouseEvent| {
+                                    e.stop_propagation();
+                                    host.highlight(&id);
+                                }
+                            },
                         }
                     }
                 }

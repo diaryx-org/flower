@@ -33,9 +33,19 @@ pub const PAD: f64 = 16.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Target {
     Row(usize),
-    Cell { first: usize, r: usize, c: usize },
-    Block { first: usize },
+    Cell {
+        first: usize,
+        r: usize,
+        c: usize,
+    },
+    Block {
+        first: usize,
+    },
     Offset(usize),
+    /// A byte the host found nearest a press that landed beside the text
+    /// rather than on it — past a line's end, in the gap between lines: the
+    /// caret goes there, and nothing there is followed.
+    Beside(usize),
     PastEnd,
 }
 

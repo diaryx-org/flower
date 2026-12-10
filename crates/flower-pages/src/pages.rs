@@ -80,6 +80,8 @@ pub struct Pages {
     /// The caret and the selection the view last drew, and the revision of
     /// the pages it drew them on.
     drawn: Cell<Option<(usize, Option<usize>, u64)>>,
+    /// The host's highlights the view last drew.
+    washed: RefCell<Vec<flower_doc::Highlight>>,
     /// Which setting of the pages is on show, counting up.
     set: Cell<u64>,
     /// The pictures of the pieces on show, by key.
@@ -142,6 +144,7 @@ impl Pages {
             from: RefCell::new(None),
             lines: Rc::default(),
             drawn: Cell::new(None),
+            washed: RefCell::default(),
             set: Cell::new(0),
             pictures: RefCell::default(),
             laid: RefCell::default(),
@@ -233,6 +236,11 @@ impl Pages {
         let doc = self.host.editor()?.shared_doc();
         let mut d = doc.try_borrow_mut().ok()?;
         Some(f(&mut d))
+    }
+
+    /// A highlight's marker pressed, for the host.
+    pub(crate) fn highlight(&self, id: &str) {
+        self.host.highlight(id);
     }
 
     /// A press on the pages, for the editor.
@@ -605,14 +613,15 @@ impl Pages {
             });
             self.snapped.set(snapped.is_some());
         }
-        let Some((caret, anchor, source)) =
-            self.with_doc(|d| (d.caret, d.anchor, d.source.clone()))
+        let Some((caret, anchor, source, highlights)) =
+            self.with_doc(|d| (d.caret, d.anchor, d.source.clone(), d.highlights().to_vec()))
         else {
             return;
         };
         let now = (caret, anchor, self.set.get());
         let before = self.drawn.replace(Some(now));
-        if before == Some(now) {
+        let rewash = *self.washed.borrow() != highlights || before.map(|b| b.2) != Some(now.2);
+        if before == Some(now) && !rewash {
             return;
         }
         let moved = before.is_none_or(|(c, ..)| c != caret);
@@ -631,11 +640,34 @@ impl Pages {
                 }
                 None => Vec::new(),
             };
+            if rewash {
+                v.washes = highlights
+                    .iter()
+                    .flat_map(|h| {
+                        let (a, b) = (
+                            crate::geometry::through(h.start, &source, &laid),
+                            crate::geometry::through(h.end, &source, &laid),
+                        );
+                        g.selection(a, b)
+                            .into_iter()
+                            .enumerate()
+                            .map(move |(i, at)| crate::view::Wash {
+                                at,
+                                id: h.id.clone(),
+                                color: h.color.clone(),
+                                marker: if i == 0 { h.marker.clone() } else { None },
+                            })
+                    })
+                    .collect();
+            }
             if moved && let Some(b) = v.caret {
                 v.fit();
                 v.reveal(b);
             }
         });
+        if rewash {
+            *self.washed.borrow_mut() = highlights;
+        }
     }
 
     /// Zoom the pages in, out, or to their width, about the view's middle,

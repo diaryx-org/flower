@@ -57,7 +57,7 @@ mod parity;
 pub use geometry::{Geometry, PageBox, PageLines, Piece, Sheet, Spread};
 pub use pages::{Mode, Pages, STAND_IN, data_url, gather};
 pub use templates::{Entry, Template};
-pub use view::{CSS, Card, PagesPane, PagesView, ZOOM_STEP, ZOOMS};
+pub use view::{CSS, Card, PagesPane, PagesView, Wash, ZOOM_STEP, ZOOMS};
 
 use flower_doc_editor::{Editor, Pointer};
 
@@ -141,6 +141,13 @@ pub trait Host {
     /// The number of pages on show changed: `Some` in the page view, `None`
     /// in any other. For a host to show beside the word count.
     fn counted(&self, _pages: Option<usize>) {}
+
+    /// A highlight's marker pressed on the pages: `id` is the host's own
+    /// ([`flower_doc::Highlight::id`]), for it to show what the highlight
+    /// holds.
+    fn highlight(&self, id: &str) {
+        let _ = id;
+    }
 
     /// A press, drag or tap on the pages, for the editor, at the byte it
     /// landed on. The editor's now, unless the host has it wait for a turn

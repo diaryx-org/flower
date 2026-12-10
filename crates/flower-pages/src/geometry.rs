@@ -578,6 +578,21 @@ impl Geometry {
     /// its row's cell in the column it is in ([`Self::hit_cell`]): in a row
     /// whose cells wrap to more lines than another's, a press under the
     /// shorter cell's text is in that cell, not the one beside it.
+    /// Whether a point on `page` is on its text: within a line's height and
+    /// a glyph's width, give or take a little, rather than past a line's
+    /// end or between lines, where [`hit`](Self::hit) still finds the byte
+    /// nearest.
+    pub fn on_text(&self, page: usize, x: f64, y: f64) -> bool {
+        const SLACK: f64 = 2.0;
+        self.lines.iter().filter(|l| l.page == page).any(|l| {
+            y >= l.baseline - l.ascent - SLACK
+                && y <= l.baseline + l.descent + SLACK
+                && l.glyphs
+                    .iter()
+                    .any(|g| x >= g.x - SLACK && x <= g.right() + SLACK)
+        })
+    }
+
     pub fn hit(&self, page: usize, x: f64, y: f64) -> Option<(usize, usize)> {
         let (i, line) = self
             .lines

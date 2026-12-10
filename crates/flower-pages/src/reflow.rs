@@ -779,6 +779,29 @@ mod tests {
         s
     }
 
+    /// A press on a word is on the text; one far past a line's end, or in
+    /// the page's margin, is beside it.
+    #[test]
+    fn a_press_past_a_lines_end_is_beside_the_text() {
+        let src = "A short line.\n\nAnother.\n";
+        let b = blocks(src);
+        let out = lay_out(src, &b, None, &[], &[], &how(), &HashSet::new()).unwrap();
+        let word = out
+            .geometry
+            .caret_box(src.find("short").unwrap() + 2, src)
+            .unwrap();
+        let y = word.top + word.height / 2.0;
+        assert!(out.geometry.on_text(0, word.x, y), "on the word");
+        assert!(
+            !out.geometry.on_text(0, word.x + 300.0, y),
+            "past the line's end"
+        );
+        assert!(
+            !out.geometry.on_text(0, word.x, word.top + 500.0),
+            "below every line"
+        );
+    }
+
     /// With the notes set beside the page by the host, the page ends with
     /// its text: no note is set, and nothing is drawn below the last line.
     #[test]

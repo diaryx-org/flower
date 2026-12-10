@@ -374,6 +374,9 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
         if end && v.editing && v.geometry.past_end(page, py) {
             return Some((Target::PastEnd, line));
         }
+        if !v.geometry.on_text(page, px, py) {
+            return Some((Target::Beside(at), line));
+        }
         Some((Target::Offset(at), line))
     };
     let (press, drag, host) = (pages.clone(), pages.clone(), pages.clone());

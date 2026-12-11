@@ -84,13 +84,8 @@ pub fn viewport_height(physical: u32, scale: f64) -> f64 {
 /// top-left: the box its rows are laid out and scrolled in, the find bar
 /// pinned to its top and the status line to its bottom.
 ///
-/// The editor does not clip to it. Blitz paints the first frame of an
-/// `overflow: hidden` element and not its changes, and skips a child that
-/// hangs past its parent's box (`view.rs`), so the rows scrolled past the
-/// box's top are still drawn above it, and those past its bottom below it,
-/// as far as the window. A host covers what lies outside the box with its own
-/// chrome, each piece in a stacking layer above the editor's — a toolbar over
-/// the top, a sidebar beside it — and the window cuts off the rest.
+/// The rows are clipped to it, top and bottom (`view.rs`). The status line
+/// is drawn under it, outside the box.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Bounds {
     pub left: f64,

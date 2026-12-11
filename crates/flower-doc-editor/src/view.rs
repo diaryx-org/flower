@@ -36,16 +36,11 @@ pub enum Appearance {
 /// settings change or a zoom writes a new one, and the rows are laid out
 /// again for it in the same repaint.
 //
-// Two Blitz behaviours shape this, both found the hard way:
-//
-// - It paints the first frame of an `overflow: hidden` element and not the
-//   changes after it, so the clip is on `body`, never on `.flower`.
-// - It skips painting a child that hangs past its parent's box, so `.flower`
-//   has no fixed height: its box is as tall as the rows in it, shifted up by
-//   the scroll, and the window cuts it off. The status line is pinned to the
-//   bottom of the editor's box over it, and the find bar to its top, each in
-//   a stacking layer of its own (the box is the window's, unless the host
-//   gives it another: `Bounds`).
+// `.flower` is the editor's box and clips the rows, which are shifted up in
+// it by the scroll. The status
+// line is pinned under it and the find bar to its top, each in a stacking
+// layer of its own (the box is the window's, unless the host gives it
+// another: `Bounds`).
 pub fn css(ty: &Type) -> String {
     let Type {
         body,
@@ -318,7 +313,6 @@ fn render(ed: &Editor) -> Element {
     let thumb_w = unit::components::scrollbar::BAR;
     let (bar_left, bar_top) = (bx + box_w as f64 - thumb_w, by + bar_h);
     let bar_len = (height - bar_h).max(0.0);
-    let shown = if look.scroll_bar { "block" } else { "none" };
     let scroller = ed.clone();
 
     rsx! {
@@ -330,7 +324,7 @@ fn render(ed: &Editor) -> Element {
         // cancelling the pointer event stops Blitz dispatching `mousedown`.
         // The element assistive tech is given the document's text as
         // (`access.rs`), by its id.
-        div { class: "flower", id: crate::access::TEXT_ID, style: "width: {column}px; margin-left: {margin}px; position: relative; left: {slide}px",
+        div { class: "flower", id: crate::access::TEXT_ID, style: "width: {column}px; margin-left: {margin}px; position: relative; left: {slide}px; top: {by}px; height: {height}px; overflow: hidden",
             // The wheel and the trackpad, in CSS pixels: a line is 20.
             onwheel: move |e: WheelEvent| {
                 e.prevent_default();
@@ -338,7 +332,7 @@ fn render(ed: &Editor) -> Element {
             },
             onmousedown: move |e: MouseEvent| e.prevent_default(),
             onclick: move |e: MouseEvent| e.prevent_default(),
-            div { style: "height: 0; margin-top: {shift + by}px" }
+            div { style: "height: 0; margin-top: {shift}px" }
             // Every child keyed, and a row's key never a block's: the Dioxus
             // alpha's keyed diff cannot place a child among unkeyed empty
             // ones, nor swap a row for the block that takes its key, and
@@ -357,16 +351,15 @@ fn render(ed: &Editor) -> Element {
             }
         }
         {findbar::render(ed, &bar, &pinned(by))}
-        // Always present, shown or hidden, as the find bar is: Blitz does not
-        // lay out an absolutely positioned element inserted after the first
-        // frame.
         // The scroll bar, down the box's right edge, under the find bar and
         // over the status line: over the rows, and under whatever a host
         // draws over the editor.
-        div { style: "display: {shown}; position: fixed; left: {bar_left}px; top: {bar_top}px; width: {thumb_w}px; height: {bar_len}px; z-index: 1",
-            unit::ScrollBar { axis: unit::Axis::Vertical, scroll: bar_scroll,
-                label: "Document".to_string(),
-                onscroll: move |y| scroller.scroll_to(y),
+        if look.scroll_bar {
+            div { style: "position: fixed; left: {bar_left}px; top: {bar_top}px; width: {thumb_w}px; height: {bar_len}px; z-index: 1",
+                unit::ScrollBar { axis: unit::Axis::Vertical, scroll: bar_scroll,
+                    label: "Document".to_string(),
+                    onscroll: move |y| scroller.scroll_to(y),
+                }
             }
         }
         div { class: "status",
@@ -378,14 +371,9 @@ fn render(ed: &Editor) -> Element {
             if let Some(a) = aside {
                 span { class: "aside", "{a}" }
             }
-            // In an element of its own: a flex row's gap is between its
-            // elements, and Blitz leaves a bare text run out of it, which
-            // ran a host's aside into the count ("177 pages66272 words").
-            span { class: "words",
-                match words {
-                    Some((_, n)) => rsx! { "{n} words" },
-                    None => rsx! { "counting…" },
-                }
+            match words {
+                Some((_, n)) => rsx! { "{n} words" },
+                None => rsx! { "counting…" },
             }
         }
     }

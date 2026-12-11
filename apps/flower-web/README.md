@@ -17,6 +17,15 @@ versions the lockfile names, into the workspace's `target/tools`.
 `cargo xtask web --quick` builds without the fat LTO, in about a minute
 rather than five: for trying a change, not for serving.
 
+## Where it is served
+
+<https://flower.diaryx.org/>, by the Cloudflare Worker `flower-web`
+(`wrangler.jsonc`), which is those four as static assets and no script.
+A pushed `v*` tag deploys it from Tangled's spindle
+(`.tangled/workflows/site.yml`); `scripts/web-deploy.sh` is the deploy, and
+runs here too, with wrangler's login. `NO_DEPLOY=1` builds `target/site` and
+stops.
+
 ## Size
 
 The wasm is 20.4 MB, 5.0 MB with brotli (`brotli -q 11`), and the fonts

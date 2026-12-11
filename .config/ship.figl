@@ -24,8 +24,8 @@ tag_starts
 > > workflow = homebrew.yml
 > > does = builds the `flower` CLI binaries (the terminal data editor) and writes the tap formula
 > *
-> > workflow = pages.yml
-> > does = builds Flower for the browser (`cargo xtask web`) and deploys it to https://diaryx-org.github.io/flower/, in place of what is there
+> > system = Tangled's spindle (.tangled/workflows/site.yml)
+> > does = builds Flower for the browser (`scripts/web-deploy.sh`) and deploys it to https://flower.diaryx.org/, in place of what is there
 
 # CI. Each job has a file in `.tangled/workflows/` that runs it on a spindle as
 # `ship ci <id>`; `ship ci` runs them all here, in this order, with the same

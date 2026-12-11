@@ -288,7 +288,7 @@ pub fn run() {
         .expect("a tokio runtime");
     let _guard = rt.enter();
 
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, feature = "drive"))]
     crate::drive::start({
         let p = proxy.clone();
         move || p.send_event(BlitzShellEvent::embedder_event(()))
@@ -568,7 +568,7 @@ impl App {
     }
 
     /// `FLOWER_DRIVE`'s gestures, to the document window in front.
-    #[cfg(debug_assertions)]
+    #[cfg(any(debug_assertions, feature = "drive"))]
     fn drive(&mut self, event_loop: &dyn ActiveEventLoop) {
         let target = crate::drive::TARGET.lock().unwrap().clone();
         let named = target.and_then(|t| pages().into_iter().find(|p| p.window.title() == t));
@@ -826,7 +826,7 @@ impl ApplicationHandler for App {
             }
         }
         self.drain(event_loop);
-        #[cfg(debug_assertions)]
+        #[cfg(any(debug_assertions, feature = "drive"))]
         self.drive(event_loop);
         self.settle();
     }

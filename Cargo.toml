@@ -181,3 +181,9 @@ winit-appkit = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # moved to the fork on 2026-12-09, where Diaryx and kdbx take it too. It goes
 # when wgpu stops refusing those frames.
 wgpu-hal = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+# The renderer trial (spike/vello-gpu): the four that draw with `vello-gpu`,
+# patched in the fork (patches/*/PATCH.md there) to draw a bitmap emoji.
+anyrender_vello_gpu = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+glifo = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+vello_gpu = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+vello_gpu_shaders = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }

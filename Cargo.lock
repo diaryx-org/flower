@@ -2668,6 +2668,7 @@ dependencies = [
  "accesskit_xplat",
  "anyrender",
  "anyrender_vello",
+ "anyrender_vello_gpu",
  "arboard",
  "base64 0.22.1",
  "blitz-dom",
@@ -3261,8 +3262,7 @@ dependencies = [
 [[package]]
 name = "glifo"
 version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9ae2e3b09ea1cc45c994a405e4d4154901d4caa867d3e1be3a02be641f62fefa"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#390f776220649ac6c5f4836c16c63d5e83cbad8e"
 dependencies = [
  "bytemuck",
  "foldhash 0.2.0",
@@ -9310,8 +9310,7 @@ dependencies = [
 [[package]]
 name = "vello_gpu"
 version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6a1f838f79b2ef62a4acc61057eca19ffadf496c36317093e2d6961836d6c92f"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#390f776220649ac6c5f4836c16c63d5e83cbad8e"
 dependencies = [
  "bytemuck",
  "glifo 0.5.0",
@@ -9329,8 +9328,7 @@ dependencies = [
 [[package]]
 name = "vello_gpu_shaders"
 version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e22815682cf60d24cf8781bd445f309622930e8b8885459b21109b4f6b205b76"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#390f776220649ac6c5f4836c16c63d5e83cbad8e"
 dependencies = [
  "naga 30.0.1",
  "wesl",
@@ -11260,3 +11258,8 @@ dependencies = [
  "syn 3.0.9",
  "winnow 1.0.4",
 ]
+
+[[patch.unused]]
+name = "anyrender_vello_gpu"
+version = "0.12.0"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#390f776220649ac6c5f4836c16c63d5e83cbad8e"

@@ -24,6 +24,14 @@ publish = false
 name = "Flower"
 path = "src/main.rs"
 
+[features]
+# The renderer trial: draw with `vello-gpu` (sparse strips) and not classic
+# vello; and print each frame's times, whichever draws.
+vello-gpu = ["dep:anyrender_vello_gpu"]
+# `FLOWER_DRIVE` in a release build, for timing.
+drive = []
+frame-times = ["anyrender_vello/log_frame_times", "anyrender_vello_gpu?/log_frame_times"]
+
 [dependencies]
 # A dropped file's `file://` URI as its path (`app.rs`). Already in the tree
 # through blitz-shell.
@@ -79,6 +87,9 @@ accesskit = "0.25"
 anyrender = "0.15"
 # The windows' renderer, built here for its antialiasing (`renderer.rs`).
 anyrender_vello = "0.16"
+# The renderer trial (spike/vello-gpu): Blitz's default renderer, in classic
+# vello's place when the `vello-gpu` feature is on.
+anyrender_vello_gpu = { version = "0.12", optional = true }
 vello = { version = "0.12", default-features = false }
 # `apple-font-embolden`: glyphs thickened as macOS thickens its own text, and
 # not hinted, which the system never does — so the editor's text has the

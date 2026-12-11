@@ -90,10 +90,8 @@ impl Editor {
     }
 }
 
-/// The find bar's markup. Always present, shown or hidden, because Blitz does
-/// not lay out an absolutely positioned element inserted after the first
-/// frame. It is `place`d — its left, top and width — at the top of the editor's
-/// box.
+/// The find bar's markup, while it is open. It is `place`d — its left, top
+/// and width — at the top of the editor's box.
 pub fn render(ed: &Editor, bar: &BarView, place: &str) -> Element {
     let click = |what: BarClick| {
         let ed = ed.clone();
@@ -102,10 +100,12 @@ pub fn render(ed: &Editor, bar: &BarView, place: &str) -> Element {
             ed.bar_click(what);
         }
     };
-    let display = if bar.open { "block" } else { "none" };
+    if !bar.open {
+        return rsx! {};
+    }
     let h = bar.height();
     rsx! {
-        div { class: "find", style: "display: {display}; height: {h}px; {place}",
+        div { class: "find", style: "height: {h}px; {place}",
             onmousedown: move |e: MouseEvent| e.prevent_default(),
             div { class: "find-row",
                 span { class: "label", "Find" }

@@ -44,7 +44,7 @@ mod app;
 mod commands;
 mod context;
 mod data;
-#[cfg(debug_assertions)]
+#[cfg(any(debug_assertions, feature = "drive"))]
 mod drive;
 mod front;
 mod guard;

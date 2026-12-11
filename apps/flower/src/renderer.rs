@@ -18,21 +18,39 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use anyrender::{RenderContext, WindowRenderer};
-use anyrender_vello::{VelloRendererOptions, VelloWindowRenderer};
+#[cfg(not(feature = "vello-gpu"))]
+use anyrender_vello::{VelloRendererOptions, VelloWindowRenderer as Inner};
+#[cfg(feature = "vello-gpu")]
+use anyrender_vello_gpu::VelloGpuWindowRenderer as Inner;
+#[cfg(not(feature = "vello-gpu"))]
 use vello::AaConfig;
 
 /// Vello with area antialiasing, shareable as dioxus-native's renderer is:
 /// the view and the document's context hold the same one.
 #[derive(Clone)]
 pub struct Renderer {
-    inner: Rc<RefCell<VelloWindowRenderer>>,
+    inner: Rc<RefCell<Inner>>,
 }
 
 impl Renderer {
+    #[cfg(not(feature = "vello-gpu"))]
     pub fn new() -> Self {
         let options = VelloRendererOptions::new().antialiasing_method(AaConfig::Area);
         Self {
-            inner: Rc::new(RefCell::new(VelloWindowRenderer::with_options(options))),
+            inner: Rc::new(RefCell::new(Inner::with_options(options))),
+        }
+    }
+
+    /// The renderer trial: `vello-gpu`, as it comes.
+    #[cfg(feature = "vello-gpu")]
+    pub fn new() -> Self {
+        Self {
+            inner: Rc::new(RefCell::new(match std::env::var_os("FLOWER_GLYPH_CACHE") {
+                Some(_) => Inner::with_options(
+                    anyrender_vello_gpu::VelloGpuRendererOptions::new().glyph_caching(true),
+                ),
+                None => Inner::new(),
+            })),
         }
     }
 }
@@ -58,7 +76,7 @@ impl RenderContext for Renderer {
 
 impl WindowRenderer for Renderer {
     type ScenePainter<'a>
-        = <VelloWindowRenderer as WindowRenderer>::ScenePainter<'a>
+        = <Inner as WindowRenderer>::ScenePainter<'a>
     where
         Self: 'a;
 

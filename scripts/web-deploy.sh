@@ -1,0 +1,48 @@
+#!/bin/sh
+# Build Flower for the browser and deploy it to https://flower.diaryx.org/,
+# the Worker `flower-web` (apps/flower-web/wrangler.jsonc).
+#
+#     scripts/web-deploy.sh               # build, then deploy
+#     NO_DEPLOY=1 scripts/web-deploy.sh   # build target/site and stop
+#
+# The site is the four things the page is (apps/flower-web/README.md):
+# index.html, the wasm in pkg/, the faces in fonts/ and the demo's picture in
+# media/, copied to target/site so that nothing else in the app's directory
+# is published. Every URL in it is relative.
+#
+# Built by `cargo xtask web`, through forge where forge is installed.
+# Deploying needs wrangler and its credentials: a login here, or
+# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, as on a spindle
+# (.tangled/workflows/site.yml). Where wrangler is not on PATH and nix is,
+# it is nixpkgs's.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+app=$root/apps/flower-web
+site=$root/target/site
+
+cd "$root"
+# forge where it is on PATH, as on Adam's machine, where it supplies the
+# toolchain and its wasm32 target; cargo where it is not, as on a spindle.
+# FLOWER_CARGO=1 makes it cargo, as it does for scripts/cargo.sh.
+if [ -z "${FLOWER_CARGO:-}" ] && command -v forge >/dev/null; then
+    forge xtask web
+else
+    cargo xtask web
+fi
+
+rm -rf "$site"
+mkdir -p "$site"
+cp -R "$app/index.html" "$app/pkg" "$app/fonts" "$app/media" "$site/"
+echo "site: $(du -sh "$site" | cut -f1) in $site"
+[ -z "${NO_DEPLOY:-}" ] || exit 0
+
+if command -v wrangler >/dev/null; then
+    wrangler() { command wrangler "$@"; }
+elif command -v nix >/dev/null; then
+    wrangler() { nix run nixpkgs#wrangler -- "$@"; }
+else
+    echo "web-deploy.sh: wrangler is not on PATH" >&2
+    exit 1
+fi
+wrangler deploy --config "$app/wrangler.jsonc" \
+    --message "$(git describe --tags --always --dirty)"

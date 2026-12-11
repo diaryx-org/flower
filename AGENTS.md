@@ -16,6 +16,10 @@ pushed tag's release workflows (`.github/workflows/`) run. A push of `main`
 or a tag to Tangled is carried there by `.tangled/workflows/mirror.yml`.
 Nothing is merged on GitHub, and nothing else pushes to it.
 
+Flower in a browser is at https://flower.diaryx.org/, a Cloudflare Worker of
+static assets (`apps/flower-web/wrangler.jsonc`). A pushed tag deploys it from
+the spindle (`.tangled/workflows/site.yml`), by `scripts/web-deploy.sh`.
+
 The gate's jobs run on Tangled's spindle for a push to `main` and for a pull
 request: a file per job in `.tangled/workflows/`, each running `ship ci <id>`.
 `tg` is the command line for Tangled, as `gh` is for GitHub

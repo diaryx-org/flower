@@ -130,8 +130,9 @@ release: [`mac-app.yml`](.github/workflows/mac-app.yml) attaches a signed,
 notarised `Flower-<version>-aarch64.dmg` to the release and points the tap's
 `flower-editor` cask at it (`brew install --cask diaryx-org/tap/flower-editor`),
 [`homebrew.yml`](.github/workflows/homebrew.yml) builds the terminal data
-editor and writes the tap's `flower` formula, and
-[`pages.yml`](.github/workflows/pages.yml) deploys the browser build.
+editor and writes the tap's `flower` formula, and Tangled's
+[`site.yml`](.tangled/workflows/site.yml) deploys the browser build to
+<https://flower.diaryx.org/>.
 [docs/releasing.md](docs/releasing.md) is what a release does, step by step.
 The crates are not on crates.io (leaf's last upload was 0.5.0, flower's
 0.6.4, under the names they had then): provui and the

@@ -1,0 +1,88 @@
+# Deploy Flower in a browser (apps/flower-web) to https://flower.diaryx.org/
+# when a version is tagged: `scripts/web-deploy.sh`, which builds the page
+# (`cargo xtask web`) and deploys it as the Cloudflare Worker `flower-web`
+# (apps/flower-web/wrangler.jsonc). What a deploy does is written in that
+# script and nowhere else; this file only brings a machine up for it.
+#
+# The token is the spindle's secret CLOUDFLARE_API_TOKEN (Settings ->
+# Pipelines -> Secrets): an API token of the account below, made from
+# Cloudflare's "Edit Cloudflare Workers" template and narrowed to the zone
+# diaryx.org, which lets it write the Worker and its route and nothing else
+# of the zone's.
+when:
+  - event: ["push"]
+    tag: ["v*"]
+
+# A container, not a microVM, as the gate's jobs are (web.yml): the fat LTO
+# of the `web` profile needs the cores and more than 15 minutes from an empty
+# cache.
+engine: nixery
+
+# web.yml's list, for the same build, and wrangler to deploy with. The list
+# is the image's name, which may be 255 characters long.
+dependencies:
+  nixpkgs:
+    - gcc
+    - pkg-config
+    - fontconfig.dev
+    - openssl.dev
+    - freetype.dev
+    - zlib.dev
+    - bzip2.dev
+    - libpng.dev
+    - brotli.dev
+    - expat.dev
+    - python3
+    - rustup
+    - gnugrep
+    - gnused
+    - findutils
+    - diffutils
+    - wrangler
+
+# Every step is a new container over the same workspace, so what must last
+# from one step to the next (cargo's and rustup's homes) is kept inside it.
+environment:
+  CARGO_HOME: /tangled/workspace/.cache/cargo
+  RUSTUP_HOME: /tangled/workspace/.cache/rustup
+  PKG_CONFIG_PATH: /lib/pkgconfig
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  CARGO_TERM_COLOR: always
+  # Adam's Cloudflare account, which has the zone diaryx.org. Not a secret.
+  CLOUDFLARE_ACCOUNT_ID: 5608fd9fa5a4383dfd4bc47f8fece64e
+  # wrangler asks nothing and reports nothing.
+  WRANGLER_SEND_METRICS: "false"
+
+# target/ holds wasm-bindgen too, which the xtask installs into target/tools
+# at the lockfile's version the first time.
+cache:
+  - key: cargo-site
+    hash:
+      - Cargo.lock
+    fallback: true
+    when: always
+    paths:
+      - .cache/cargo/registry/index
+      - .cache/cargo/registry/cache
+      - .cache/cargo/git/db
+      - .cache/rustup
+      - target
+
+steps:
+  - name: Add the wasm target
+    command: rustup target add wasm32-unknown-unknown
+
+  - name: Build the site
+    command: NO_DEPLOY=1 scripts/web-deploy.sh
+
+  # Deployed as a step of its own, so a failed build is not read as a failed
+  # deploy. The build above is kept: the xtask's second run compiles nothing.
+  - name: Deploy to flower.diaryx.org
+    command: |
+      set -euo pipefail
+      if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+        echo "CLOUDFLARE_API_TOKEN is not set: add it under Settings -> Pipelines -> Secrets" >&2
+        exit 1
+      fi
+      scripts/web-deploy.sh

@@ -77,9 +77,21 @@ pub struct Pages {
     from: RefCell<Option<Setting>>,
     /// The page view's lines, which the editor moves by while it is shown.
     lines: Rc<PageLines>,
-    /// The caret and the selection the view last drew, and the revision of
-    /// the pages it drew them on.
-    drawn: Cell<Option<(usize, Option<usize>, u64)>>,
+    /// The caret and the selection the view last drew, the setting of the
+    /// pages it drew them on, and the revision of the source they were
+    /// drawn through.
+    drawn: Cell<Option<Drawn>>,
+    /// The revision the pages on show were set from, and the caret and the
+    /// selection the document had when their setting began.
+    shown: Cell<Shown>,
+    /// The caret and the selection of the setting under way, [`shown`]'s
+    /// once it is taken.
+    ///
+    /// [`shown`]: Self::shown
+    setting: Cell<(usize, Option<usize>)>,
+    /// The edit the caret is held for ([`HOLD`]): its revision, and when
+    /// the hold began.
+    hold: Cell<Option<(u64, std::time::Instant)>>,
     /// The host's highlights the view last drew.
     washed: RefCell<Vec<flower_doc::Highlight>>,
     /// Which setting of the pages is on show, counting up.
@@ -98,6 +110,25 @@ pub struct Pages {
     /// each one's bytes of the source, and what the host is given to draw.
     asked: RefCell<Vec<(Range<usize>, Directive)>>,
 }
+
+/// A caret and a selection as drawn: the two, the setting of the pages they
+/// were drawn on, and the revision of the source they were drawn through.
+type Drawn = (usize, Option<usize>, u64, u64);
+
+/// What the pages on show were set from: the revision, and the caret and
+/// the selection the document had then.
+type Shown = (u64, usize, Option<usize>);
+
+/// How long the caret waits for the pages of an edit before it is drawn
+/// through the edit onto the pages on show.
+///
+/// An edit's pages are set on the worker and come a frame or so after the
+/// key. Drawn at once, the caret is a frame ahead of the letter typed, which
+/// in quick typing shows as a caret running on over a blank. Held, the two
+/// are drawn in one frame. A setting that takes longer than this (a long
+/// document's) is not waited for: the caret goes on, as it did, and the
+/// letter follows.
+const HOLD: std::time::Duration = std::time::Duration::from_millis(12);
 
 /// Everything the pages depend on but the source: what decides whether
 /// they need setting again.
@@ -144,6 +175,9 @@ impl Pages {
             from: RefCell::new(None),
             lines: Rc::default(),
             drawn: Cell::new(None),
+            shown: Cell::default(),
+            setting: Cell::default(),
+            hold: Cell::new(None),
             washed: RefCell::default(),
             set: Cell::new(0),
             pictures: RefCell::default(),
@@ -466,6 +500,7 @@ impl Pages {
                 };
                 let chunked = chunked && matches!(d.format, Format::Markdown | Format::Djot);
                 (self.from.borrow().as_ref() != Some(&setting)).then(|| {
+                    self.setting.set((d.caret, d.anchor));
                     let blocks = chunked.then(|| d.top_level());
                     (d.source.clone(), setting, blocks, asked, d.table_cells())
                 })
@@ -479,6 +514,7 @@ impl Pages {
         self.busy.set(true);
         let known: HashSet<u128> = self.pictures.borrow().keys().copied().collect();
         let started = std::time::Instant::now();
+        let revision = setting.revision;
         let inbox: Arc<Mutex<Option<Answer>>> = Arc::default();
         let me = Rc::downgrade(self);
         let answered = Arc::clone(&inbox);
@@ -491,6 +527,8 @@ impl Pages {
             p.busy.set(false);
             if set.is_ok() {
                 *p.laid.borrow_mut() = Rc::from(source);
+                let (caret, anchor) = p.setting.get();
+                p.shown.set((revision, caret, anchor));
             }
             p.take(set);
             flower_doc_editor::trace(|| {
@@ -517,7 +555,7 @@ impl Pages {
     /// The pages as set, or why they could not be: a piece the window has
     /// the picture of already keeps it, and only the pictures of these pages
     /// are kept.
-    fn take(&self, set: Result<Set, String>) {
+    fn take(self: &Rc<Self>, set: Result<Set, String>) {
         let set = match set {
             Ok(set) => set,
             Err(e) => {
@@ -599,8 +637,10 @@ impl Pages {
 
     /// Draw the editor's caret and selection on the pages, if either, or the
     /// pages under them, has changed since they were last drawn; and scroll
-    /// the caret into view if it moved.
-    fn caret(&self) {
+    /// the caret into view if it moved. After an edit whose pages are yet to
+    /// come, not for [`HOLD`]: until then the caret stays with the pages on
+    /// show.
+    fn caret(self: &Rc<Self>) {
         // A document opens with its caret at its first byte, which in the rich
         // view may be hidden markup (a heading's `# `), where typing would type
         // before the marker: put it on the first letter, as a press there would.
@@ -613,28 +653,57 @@ impl Pages {
             });
             self.snapped.set(snapped.is_some());
         }
-        let Some((caret, anchor, source, highlights)) =
-            self.with_doc(|d| (d.caret, d.anchor, d.source.clone(), d.highlights().to_vec()))
-        else {
+        let Some((caret, anchor, source, highlights, revision)) = self.with_doc(|d| {
+            (
+                d.caret,
+                d.anchor,
+                d.source.clone(),
+                d.highlights().to_vec(),
+                d.revision(),
+            )
+        }) else {
             return;
         };
-        let now = (caret, anchor, self.set.get());
+        let laid = self.laid.borrow().clone();
+        // The caret, the selection, and the source they are places in: the
+        // document's, or while an edit's pages are waited for, those the
+        // pages on show were set with.
+        let (set_from, set_caret, set_anchor) = self.shown.get();
+        let (caret, anchor, through, of) = if revision == set_from {
+            self.hold.set(None);
+            (caret, anchor, &*source, revision)
+        } else {
+            let since = match self.hold.get() {
+                Some((r, since)) if r == revision => since,
+                _ => {
+                    let since = std::time::Instant::now();
+                    self.hold.set(Some((revision, since)));
+                    self.release(revision);
+                    since
+                }
+            };
+            if since.elapsed() < HOLD {
+                (set_caret, set_anchor, &*laid, set_from)
+            } else {
+                (caret, anchor, &*source, revision)
+            }
+        };
+        let now = (caret, anchor, self.set.get(), of);
         let before = self.drawn.replace(Some(now));
         let rewash = *self.washed.borrow() != highlights || before.map(|b| b.2) != Some(now.2);
         if before == Some(now) && !rewash {
             return;
         }
         let moved = before.is_none_or(|(c, ..)| c != caret);
-        let laid = self.laid.borrow().clone();
         self.with_view(|mut v| {
             let mut v = v.write();
             let g = v.geometry.clone();
-            v.caret = g.caret_through(caret, &source, &laid);
+            v.caret = g.caret_through(caret, through, &laid);
             v.selection = match anchor.filter(|&a| a != caret) {
                 Some(a) => {
                     let (a, c) = (
-                        crate::geometry::through(a, &source, &laid),
-                        crate::geometry::through(caret, &source, &laid),
+                        crate::geometry::through(a, through, &laid),
+                        crate::geometry::through(caret, through, &laid),
                     );
                     g.selection(a.min(c), a.max(c))
                 }
@@ -668,6 +737,22 @@ impl Pages {
         if rewash {
             *self.washed.borrow_mut() = highlights;
         }
+    }
+
+    /// Draw the caret once [`HOLD`] is over, if it is still held for the
+    /// edit that made `revision`: its pages have not come.
+    fn release(self: &Rc<Self>, revision: u64) {
+        let me = Rc::downgrade(self);
+        self.scoped(|| {
+            spawn(async move {
+                tokio::time::sleep(HOLD).await;
+                let Some(p) = me.upgrade() else { return };
+                if p.hold.get().is_some_and(|(r, _)| r == revision) {
+                    p.caret();
+                    p.host.redraw();
+                }
+            });
+        });
     }
 
     /// Zoom the pages in, out, or to their width, about the view's middle,

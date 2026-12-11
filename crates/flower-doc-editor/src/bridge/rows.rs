@@ -19,6 +19,7 @@
 //! The rows then hold no offsets, so an edit changes only the rows whose
 //! *text* changed.
 
+use std::borrow::Cow;
 use std::rc::Rc;
 
 use flower_doc::{Glyph, VRow, VisualMap};
@@ -196,7 +197,7 @@ pub fn row_view(vrow: &VRow, row: usize, marks: &Marks, opts: Opts) -> RowView {
                 class.push_str(" hl");
                 if let Some(name) = ink(marks.highlights[i].color.as_deref()) {
                     class.push(' ');
-                    class.push_str(name);
+                    class.push_str(&name);
                 }
             }
             if composing {
@@ -231,16 +232,43 @@ pub fn row_view(vrow: &VRow, row: usize, marks: &Marks, opts: Opts) -> RowView {
     }
 }
 
-/// A highlight's ink as a class name: its colour when that is a name — the
-/// seven a `==mark==` takes (`red`, `green`, …), or one of the host's own,
-/// which its stylesheet inks — and `None` for the default wash. A `#RRGGBB`
-/// colour, which core also allows, is drawn in the default wash: a run has a
-/// class and no style of its own.
-pub fn ink(color: Option<&str>) -> Option<&str> {
-    color.filter(|c| {
-        c.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
-            && c.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-    })
+/// A highlight's colour as the class its runs carry. A name is itself: one
+/// of the seven a `==mark==` takes (`red`, `green`, …), or one of the host's
+/// own, which its stylesheet inks. A `#RRGGBB` code is `ink-rrggbb`, which
+/// [`ink_rules`] inks. Anything else is no class: the default wash.
+pub fn ink(color: Option<&str>) -> Option<Cow<'_, str>> {
+    let c = color?;
+    if let Some(hex) = code(c) {
+        return Some(Cow::Owned(format!("ink-{hex}")));
+    }
+    (c.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
+        && c.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+    .then_some(Cow::Borrowed(c))
+}
+
+/// A `#RRGGBB` colour code's six digits, lowercased; `None` for anything
+/// else.
+pub fn code(color: &str) -> Option<String> {
+    let hex = color.strip_prefix('#')?;
+    (hex.len() == 6 && hex.chars().all(|c| c.is_ascii_hexdigit())).then(|| hex.to_ascii_lowercase())
+}
+
+/// The wash for each colour code the rows' highlights carry: the colour at
+/// the strength a named mark's wash is (`--flower-mark-red`, 0.28). One
+/// rule a code, however many runs carry it.
+pub fn ink_rules<'a>(rows: impl IntoIterator<Item = &'a RowView>) -> String {
+    let mut codes: Vec<&str> = rows
+        .into_iter()
+        .flat_map(|r| r.runs.iter())
+        .flat_map(|r| r.class.split(' '))
+        .filter_map(|c| c.strip_prefix("ink-"))
+        .collect();
+    codes.sort_unstable();
+    codes.dedup();
+    codes
+        .iter()
+        .map(|hex| format!(".flower .hl.ink-{hex} {{ background: #{hex}47; }}\n"))
+        .collect()
 }
 
 fn within(g: &Glyph, range: Option<(usize, usize)>) -> bool {
@@ -320,7 +348,7 @@ mod tests {
             .iter()
             .map(|r| (r.text.as_str(), r.class.as_str()))
             .collect();
-        // A hex colour is the default wash: a run has no style to carry it.
+        // A colour code is a class of its own, which `ink_rules` inks.
         assert_eq!(
             runs,
             [
@@ -328,7 +356,7 @@ mod tests {
                 (" ", "g"),
                 ("two", "g hl green"),
                 (" ", "g"),
-                ("three", "g hl"),
+                ("three", "g hl ink-ff0000"),
             ]
         );
     }
@@ -393,5 +421,36 @@ mod tests {
         let b = RowHandle::new(RowView::default());
         assert_eq!(a, a.clone(), "the same Rc is the same row");
         assert_ne!(a, b, "equal contents behind different Rcs are not pooled");
+    }
+
+    #[test]
+    fn an_ink_is_a_name_or_a_colour_code() {
+        assert_eq!(ink(Some("green")).as_deref(), Some("green"));
+        assert_eq!(ink(Some("#1E3A8A")).as_deref(), Some("ink-1e3a8a"));
+        assert_eq!(ink(Some("#1e3a8")), None);
+        assert_eq!(ink(Some("red; x")), None);
+        assert_eq!(ink(None), None);
+    }
+
+    #[test]
+    fn each_colour_code_in_sight_gets_one_wash() {
+        let run = |class: &str| Run {
+            text: "x".into(),
+            class: class.into(),
+            src: None,
+        };
+        let row = RowView {
+            runs: vec![
+                run("g hl ink-1e3a8a"),
+                run("g hl green"),
+                run("g hl ink-1e3a8a sel"),
+                run("g hl ink-92400e"),
+            ],
+            ..RowView::default()
+        };
+        assert_eq!(
+            ink_rules([&row]),
+            ".flower .hl.ink-1e3a8a { background: #1e3a8a47; }\n.flower .hl.ink-92400e { background: #92400e47; }\n"
+        );
     }
 }

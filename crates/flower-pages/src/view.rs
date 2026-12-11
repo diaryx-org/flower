@@ -321,12 +321,27 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
         .washes
         .iter()
         .map(|w| {
-            let color = w.color.clone().unwrap_or_default();
+            // A name is a class the host's stylesheet inks; a `#RRGGBB`
+            // code is the wash's own colour, at the strength the default
+            // wash is, and the marker's in full.
+            let code = w.color.as_deref().and_then(flower_doc_editor::ink_code);
+            let color = if code.is_some() {
+                String::new()
+            } else {
+                w.color.clone().unwrap_or_default()
+            };
+            let (wash, dot) = match &code {
+                Some(hex) => (
+                    format!("; background: #{hex}52"),
+                    format!("; background: #{hex}"),
+                ),
+                None => (String::new(), String::new()),
+            };
             let mark = w.marker.as_ref().map(|m| {
                 let (x, ..) = at(&PageBox { x: 0.0, ..w.at });
                 (x, m.clone())
             });
-            (at(&w.at), w.id.clone(), color, mark)
+            (at(&w.at), w.id.clone(), color, mark, wash, dot)
         })
         .collect();
     let (ox, oy) = (v.scroll.x, v.scroll.y);
@@ -476,13 +491,13 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                         }
                     }
                 }
-                for (i, ((x, y, w, h), id, color, mark)) in washes.into_iter().enumerate() {
+                for (i, ((x, y, w, h), id, color, mark, wash, dot)) in washes.into_iter().enumerate() {
                     div { key: "w{i}", class: "wash {color}",
-                        style: "left: {x}px; top: {y}px; width: {w}px; height: {h}px" }
+                        style: "left: {x}px; top: {y}px; width: {w}px; height: {h}px{wash}" }
                     if let Some((mx, name)) = mark {
                         div { key: "m{i}", class: "washmark {color}", role: "button",
                             "aria-label": "{name}",
-                            style: "left: {mx + 4.0}px; top: {y + h / 2.0 - 5.0}px",
+                            style: "left: {mx + 4.0}px; top: {y + h / 2.0 - 5.0}px{dot}",
                             onmousedown: move |e: MouseEvent| e.stop_propagation(),
                             onclick: {
                                 let (host, id) = (host.clone(), id.clone());

@@ -76,6 +76,7 @@ mod viewport;
 
 pub use access::{TEXT_ID, is_text_run};
 pub use blocks::{Directive, locate as locate_media};
+pub use bridge::rows::code as ink_code;
 pub use editor::{Bounds, Editor, Look, STATUS, Status, use_editor, use_shared_editor};
 pub use host::{Around, Clipboard, Host, InputArea, Lines, Picture, Request};
 pub use input::{TableCommand, ZoomCommand};

@@ -324,6 +324,9 @@ fn render(ed: &Editor) -> Element {
     rsx! {
         style { {themed(STYLESHEET, look.appearance)} }
         style { {themed(&css(&look.ty), look.appearance)} }
+        // A wash for each colour code the highlights in sight carry: every
+        // row in the window, a block's too.
+        style { {crate::bridge::rows::ink_rules(rows.get(first..last).unwrap_or_default().iter().map(|r| &*r.0))} }
         // The mouse's default actions are cancelled: they are Blitz's own
         // text selection, drawn over flower's, and the focus changes that made
         // `onkeydown` unreliable (see `keys.rs`). Not `onpointerdown`:

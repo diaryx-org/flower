@@ -7,9 +7,10 @@
 //! focus in it, and turns what it hears into what the editor takes from
 //! winit on the Mac:
 //!
-//! - **Keys** (`keydown`): the editor's bindings — arrows, Return, ⌘B — go to
-//!   [`Editor::key_taken`], and their default is cancelled only when the
-//!   editor took them, so ⌘R and ⌘L still reach the browser. A key that types
+//! - **Keys** (`keydown`): the page's bindings — arrows, Return, ⌘B, ⌘O — go
+//!   to the page shown ([`Page::key`]), as a window's keys do, and their
+//!   default is cancelled only when something there took them, so ⌘R and ⌘L
+//!   still reach the browser. A key that types
 //!   is left to the field, whose `beforeinput` says what it typed after the
 //!   layout and any dead key have had their say.
 //! - **Input** (`beforeinput`): what was typed, or what a phone's keyboard
@@ -28,8 +29,8 @@
 //!
 //! - **Dropping** (`drop` on the page): text or HTML from another page or
 //!   app goes in where it lands, as a paste would; a picture file goes into
-//!   the page's memory ([`Pictures::keep`]) and into the document as a
-//!   picture of its own, on its own line; a document file is opened.
+//!   the page's memory (`pictures.rs`) and into the document as a picture
+//!   of its own, on its own line; a document or a data file is opened.
 //!
 //! The field holds the document's text as shown around the caret — its
 //! words without their markup, a line a row — with the document's selection
@@ -40,6 +41,11 @@
 //! itself before an input — an autocorrection names the word it replaces
 //! that way — the document's selection follows it first
 //! ([`Editor::select_shown`]).
+//!
+//! The field hears keys only while it has the focus, which it takes back
+//! from the canvas whenever a press gives it away — except while a text
+//! field of the page's own is being typed in (a dialog's), whose keys are
+//! the canvas's, through winit and Blitz.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -47,6 +53,7 @@ use std::str::FromStr;
 
 use dioxus::html::{Code, Key, Modifiers, NamedKey};
 use dioxus_native::winit::event::{Ime, WindowEvent};
+use dioxus_native::winit::keyboard::ModifiersState;
 use flower_doc_editor::{Around, Clipboard, Editor, InputArea};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
@@ -56,9 +63,8 @@ use web_sys::{
     InputEvent, KeyboardEvent,
 };
 
-use crate::files::Files;
-use crate::pictures::Pictures;
-use crate::web::Ed;
+use crate::app;
+use crate::page::Page;
 
 /// The field, and what the page's clipboard holds.
 pub struct Field {
@@ -88,7 +94,7 @@ struct Mirror {
 }
 
 impl Field {
-    /// The field, added to the page. Nothing reaches the editor until
+    /// The field, added to the page. Nothing reaches the page until
     /// [`Field::listen`].
     pub fn new() -> Rc<Self> {
         let doc = document();
@@ -183,14 +189,11 @@ impl Field {
         let _ = self.area.focus_with_options(&opts);
     }
 
-    /// Send the field's events to the editor, and keep the focus here when
-    /// the canvas takes it.
-    pub fn listen(self: &Rc<Self>, ed: Rc<Ed>, pictures: Rc<Pictures>, files: Rc<Files>) {
+    /// Send the field's events to the page shown, and keep the focus here
+    /// when the canvas takes it.
+    pub fn listen(self: &Rc<Self>) {
         let cx = Rc::new(Cx {
             field: self.clone(),
-            ed,
-            pictures,
-            files,
         });
         let on = |name: &str, f: Box<dyn FnMut(web_sys::Event)>| {
             let f = Closure::<dyn FnMut(web_sys::Event)>::wrap(f);
@@ -252,6 +255,11 @@ impl Field {
             let canvas = e
                 .target()
                 .and_then(|t| t.dyn_into::<web_sys::HtmlCanvasElement>().ok());
+            // A text field of the page's own has the keys: they are the
+            // canvas's.
+            if typing() {
+                return;
+            }
             if let (Some(_), Some(window)) = (canvas, web_sys::window()) {
                 window.queue_microtask(take.as_ref().unchecked_ref());
             }
@@ -259,26 +267,64 @@ impl Field {
         let _ = document()
             .add_event_listener_with_callback("focusin", refocus.as_ref().unchecked_ref());
         refocus.forget();
+        // And when nothing has it — what had it has left the page — the
+        // next key brings it back: that key is lost, and no other.
+        let field = self.clone();
+        let stray = Closure::<dyn FnMut(KeyboardEvent)>::new(move |e: KeyboardEvent| {
+            let on_body = e
+                .target()
+                .is_some_and(|t| t.dyn_ref::<web_sys::HtmlTextAreaElement>().is_none())
+                && document()
+                    .active_element()
+                    .is_none_or(|a| a.tag_name() == "BODY");
+            if on_body && !typing() {
+                field.focus();
+            }
+        });
+        let _ =
+            document().add_event_listener_with_callback("keydown", stray.as_ref().unchecked_ref());
+        stray.forget();
         self.focus();
     }
 }
 
-/// What a listener needs: the field and the editor; and the pictures and
-/// files, for what is dropped and for ⌘O.
+/// The page shown: the document's, or the data file's.
+fn page() -> Option<Rc<Page>> {
+    super::main_page().and_then(app::page)
+}
+
+/// Whether a text field of the page's own has the keys.
+fn typing() -> bool {
+    page()
+        .and_then(|p| p.unit())
+        .is_some_and(|unit| unit.typing())
+}
+
+/// What a listener needs: the field.
 struct Cx {
     field: Rc<Field>,
-    ed: Rc<Ed>,
-    pictures: Rc<Pictures>,
-    files: Rc<Files>,
 }
 
 impl Cx {
-    fn run<R>(&self, f: impl FnOnce(&Editor) -> R) -> R {
-        self.ed.run(f)
+    /// `f` on the document's editor; `None` when the page shows no
+    /// document.
+    fn run<R>(&self, f: impl FnOnce(&Editor) -> R) -> Option<R> {
+        page()?.with_editor(|ed, _| f(ed))
     }
 
+    /// A chord, as the keyboard has it, to the page shown: whether
+    /// anything there took it. One that is a text field's of the page's own
+    /// goes to the canvas, which has the keys from then on.
     fn chord(&self, key: Key, code: Code, mods: Modifiers) -> bool {
-        self.run(|ed| ed.key_taken(key, code, mods))
+        let Some(page) = page() else { return false };
+        let mods = super::app_mods(&code, mods);
+        match page.key(key, code, mods, None) {
+            Some(taken) => taken,
+            None => {
+                super::focus_canvas(&page);
+                false
+            }
+        }
     }
 
     fn named(&self, key: NamedKey, code: Code, mods: Modifiers) -> bool {
@@ -307,20 +353,14 @@ impl Cx {
             // Typed: the field's `beforeinput` says what it typed.
             return;
         }
-        // ⌘O and ⇧⌘S: the page's open and Save As, not the browser's.
-        if command && !e.alt_key() && code == Code::KeyO && !e.shift_key() {
-            e.prevent_default();
-            self.files.open();
-            return;
-        }
-        if command && !e.alt_key() && code == Code::KeyS && e.shift_key() {
-            e.prevent_default();
-            self.files.save(true);
-            return;
-        }
         // The clipboard's chords are the browser's, whose `copy`, `cut` and
-        // `paste` carry the data.
-        if command && !e.alt_key() && matches!(code, Code::KeyC | Code::KeyX | Code::KeyV) {
+        // `paste` carry the data — over a document's text. A menu or a
+        // dialog open has them as its keys.
+        let open = page()
+            .and_then(|p| p.unit())
+            .is_some_and(|unit| unit.is_open());
+        if command && !open && !e.alt_key() && matches!(code, Code::KeyC | Code::KeyX | Code::KeyV)
+        {
             self.field.plain.set(e.shift_key());
             return;
         }
@@ -396,11 +436,13 @@ impl Cx {
             "deleteSoftLineBackward" | "deleteHardLineBackward" => {
                 self.named(NamedKey::Backspace, Code::Backspace, cmd);
             }
-            "deleteSoftLineForward" | "deleteHardLineForward" => self.run(|ed| {
-                ed.doc().delete_to_line_end();
-                ed.refresh();
-                ed.ime_area();
-            }),
+            "deleteSoftLineForward" | "deleteHardLineForward" => {
+                self.run(|ed| {
+                    ed.doc().delete_to_line_end();
+                    ed.refresh();
+                    ed.ime_area();
+                });
+            }
             "historyUndo" => {
                 self.chord(Key::Character("z".into()), Code::KeyZ, cmd);
             }
@@ -447,16 +489,21 @@ impl Cx {
 
     fn composition(&self, e: &CompositionEvent, end: bool) {
         let text = e.data().unwrap_or_default();
-        self.run(|ed| {
-            let len = text.len();
-            ed.window_event(&WindowEvent::Ime(Ime::Preedit(
+        let Some(page) = page() else { return };
+        // As a window's input method's events reach the page.
+        let mods = ModifiersState::default();
+        let len = text.len();
+        page.window_event(
+            &WindowEvent::Ime(Ime::Preedit(
                 if end { String::new() } else { text.clone() },
                 (!end).then_some((len, len)),
-            )));
-            if end && !text.is_empty() {
-                ed.window_event(&WindowEvent::Ime(Ime::Commit(text)));
-            }
-        });
+            )),
+            mods,
+        );
+        if end && !text.is_empty() {
+            page.window_event(&WindowEvent::Ime(Ime::Commit(text)), mods);
+        }
+        app::poll(page.window.id());
     }
 
     /// Something dropped on the page, at the point it was dropped: picture
@@ -468,18 +515,16 @@ impl Cx {
             return;
         };
         let (x, y) = (e.client_x() as f64, e.client_y() as f64);
-        let at = self.run(|ed| ed.offset_at_point(x, y));
+        let at = self.run(|ed| ed.offset_at_point(x, y)).flatten();
         self.field.focus();
         let files: Vec<web_sys::File> = data
             .files()
             .map(|list| (0..list.length()).filter_map(|i| list.get(i)).collect())
             .unwrap_or_default();
-        // A document dropped is opened, in this page's place.
-        if let Some(file) = files
-            .iter()
-            .find(|f| crate::files::format_of(&f.name()).is_some())
-        {
-            self.files.open_file(file.clone());
+        // A document or a data file dropped is opened, in the place of
+        // the one shown.
+        if let Some(file) = files.iter().find(|f| super::opens(&f.name())) {
+            super::open_file(file.clone());
             return;
         }
         let pictures: Vec<_> = files
@@ -495,7 +540,7 @@ impl Cx {
                         continue;
                     };
                     let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
-                    names.push(cx.pictures.keep(&file.name(), bytes));
+                    names.push(super::keep_picture(&file.name(), bytes));
                 }
                 cx.run(|ed| {
                     {
@@ -533,13 +578,15 @@ impl Cx {
         let (Some(data), mods) = (e.clipboard_data(), command_key()) else {
             return;
         };
-        let (text, html) = {
-            let doc = self.ed.editor().shared_doc();
-            let mut d = doc.borrow_mut();
-            let Some(text) = d.selected_text().map(str::to_owned) else {
-                return;
-            };
-            (text, d.selection_html())
+        // A data file's page has no selection of text to give.
+        let selected = page().and_then(|p| {
+            p.with_doc(|d| {
+                let text = d.selected_text().map(str::to_owned)?;
+                Some((text, d.selection_html()))
+            })
+        });
+        let Some((text, html)) = selected.flatten() else {
+            return;
         };
         e.prevent_default();
         let _ = data.set_data("text/plain", &text);
@@ -641,12 +688,7 @@ fn modifiers(e: &KeyboardEvent) -> Modifiers {
 /// Whether the browser runs on a Mac, an iPhone or an iPad, whose command key
 /// is ⌘ — the widget's own rule (`input.rs`).
 fn mac() -> bool {
-    thread_local! {
-        static MAC: bool = web_sys::window()
-            .and_then(|w| w.navigator().user_agent().ok())
-            .is_some_and(|ua| ["Macintosh", "iPhone", "iPad"].iter().any(|p| ua.contains(p)));
-    }
-    MAC.with(|m| *m)
+    super::mac_keys()
 }
 
 fn command_key() -> Modifiers {

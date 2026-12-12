@@ -18,11 +18,15 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use anyrender::{RenderContext, WindowRenderer};
-#[cfg(not(feature = "vello-gpu"))]
+#[cfg(all(not(feature = "vello-gpu"), not(target_arch = "wasm32")))]
 use anyrender_vello::{VelloRendererOptions, VelloWindowRenderer as Inner};
-#[cfg(feature = "vello-gpu")]
+#[cfg(all(feature = "vello-gpu", not(target_arch = "wasm32")))]
 use anyrender_vello_gpu::VelloGpuWindowRenderer as Inner;
-#[cfg(not(feature = "vello-gpu"))]
+// In a browser tab, dioxus-native's own: the GPU renderer Blitz's wasm
+// examples draw with, which classic vello is not built for.
+#[cfg(target_arch = "wasm32")]
+use dioxus_native::DioxusNativeWindowRenderer as Inner;
+#[cfg(all(not(feature = "vello-gpu"), not(target_arch = "wasm32")))]
 use vello::AaConfig;
 
 /// Vello with area antialiasing, shareable as dioxus-native's renderer is:
@@ -33,7 +37,14 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    #[cfg(not(feature = "vello-gpu"))]
+    #[cfg(target_arch = "wasm32")]
+    pub fn new() -> Self {
+        Self {
+            inner: Rc::new(RefCell::new(Inner::new())),
+        }
+    }
+
+    #[cfg(all(not(feature = "vello-gpu"), not(target_arch = "wasm32")))]
     pub fn new() -> Self {
         let options = VelloRendererOptions::new().antialiasing_method(AaConfig::Area);
         Self {
@@ -42,7 +53,7 @@ impl Renderer {
     }
 
     /// The renderer trial: `vello-gpu`, as it comes.
-    #[cfg(feature = "vello-gpu")]
+    #[cfg(all(feature = "vello-gpu", not(target_arch = "wasm32")))]
     pub fn new() -> Self {
         Self {
             inner: Rc::new(RefCell::new(match std::env::var_os("FLOWER_GLYPH_CACHE") {

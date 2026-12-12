@@ -55,7 +55,16 @@ impl Shell {
 
     /// A key, from the window or replayed by a menu item.
     pub fn key(&self, ed: &Editor, key: Key, code: Code, mods: Modifiers) {
-        ed.key(key, code, mods);
+        self.key_taken(ed, key, code, mods);
+    }
+
+    /// [`Self::key`], answering whether the key was one of the editor's.
+    pub fn key_taken(&self, ed: &Editor, key: Key, code: Code, mods: Modifiers) -> bool {
+        // In a tab the app's chords are the Mac's, and the editor reads
+        // the keyboard the browser runs on.
+        #[cfg(target_arch = "wasm32")]
+        let mods = platform::editor_mods(mods);
+        ed.key_taken(key, code, mods)
     }
 
     /// ⌘+, ⌘−, ⌘0: the text set larger or smaller, and the column with it,
@@ -125,6 +134,18 @@ impl Host for Shell {
 
     fn repainted(&self, _doc: &Doc) {
         self.stale.set(true);
+    }
+
+    /// A tab's keyboard is a text field of the page's, kept at the caret.
+    #[cfg(target_arch = "wasm32")]
+    fn input_area(&self, area: &flower_doc_editor::InputArea) {
+        platform::input_area(area);
+    }
+
+    /// A tab has no disk to read a picture from: the page loads it.
+    #[cfg(target_arch = "wasm32")]
+    fn picture(&self, _doc: &Doc, dest: &str) -> Option<flower_doc_editor::Picture> {
+        platform::picture(dest)
     }
 }
 

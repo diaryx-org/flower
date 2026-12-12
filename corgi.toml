@@ -231,8 +231,9 @@ packages = ["stylo"]
 # corgi resolves the whole workspace as one, which is how every lane but the
 # browser's builds it. In a browser the host and the widget are each built
 # alone, as `cargo clippy -p` builds them: `web` is the host
-# (apps/flower-web), which takes the widget without the system clipboard and
-# on the hybrid renderer, and `web-widget` the widget by itself, in the
+# (apps/flower-web), which takes the app, and through it the widgets without
+# the system clipboard and on the GPU renderer, and `web-widget` the widget
+# by itself, in the
 # features a browser host gives it. `.config/ship.figl`'s `web` job passes
 # them; scripts/cargo.sh drops `--root` where it runs cargo.
 [roots.web]

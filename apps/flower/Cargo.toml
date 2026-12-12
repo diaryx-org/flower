@@ -39,11 +39,7 @@ url = "2"
 # Diaryx's feature set for the crates under Blitz, so corgi's store builds
 # the stack once for flower, Diaryx and kdbx (crates/flower-stack).
 flower-stack = { path = "../../crates/flower-stack" }
-# The editor: everything drawn in a document window but the toolbar.
-flower-doc-editor = { path = "../../crates/flower-doc-editor" }
-# A data file's window (`data.rs`): the structural editor for JSON, YAML,
-# TOML, ZON and figl, and its model, which reads a file's text into a tree.
-flower-data-editor = { path = "../../crates/flower-data-editor" }
+# A data file's model, which reads its text into a tree (`data.rs`).
 flower-data.workspace = true
 # diaryx-org's components for Dioxus, which work on Blitz and are read by
 # assistive tech: the toolbar's buttons and menus, the context menu, the
@@ -56,6 +52,45 @@ dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
     "signals",
     "hooks",
 ] }
+# What dioxus-native's `launch` assembles, assembled here once per window.
+# The versions dioxus-native 0.8.0-alpha.4 pins.
+dioxus-vdom = "=0.8.0-alpha.4"
+# Each window's `document` context (`head.rs`).
+dioxus-document = { version = "=0.8.0-alpha.4", default-features = false }
+blitz-shell = { version = "=0.3.0-beta.6", default-features = false }
+blitz-dom = { version = "=0.3.0-beta.6", default-features = false }
+blitz-net = "=0.3.0-beta.6"
+blitz-traits = "=0.3.0-beta.6"
+# The renderer's scene (`renderer.rs`).
+anyrender = "0.15"
+# The renderer trial (spike/vello-gpu): Blitz's default renderer, in classic
+# vello's place when the `vello-gpu` feature is on.
+anyrender_vello_gpu = { version = "0.12", optional = true }
+# `apple-font-embolden`: glyphs thickened as macOS thickens its own text, and
+# not hinted, which the system never does — so the editor's text has the
+# weight of the text around it.
+blitz-paint = { version = "=0.3.0-beta.6", default-features = false, features = ["apple-font-embolden"] }
+skrifa = "0.44"
+# The font `Editor::font_at` answers with, for Look Up.
+parley = "=0.13.0"
+# What a typesetter is asked, and answers, a line each (`typeset.rs`).
+serde_json = "1"
+# A PDF from the typesetter, on the wire (`typeset.rs`).
+base64 = "0.22"
+raw-window-handle = "0.6"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# What a browser has another of, or none (`platform/web`): the editor with
+# the system's clipboard, the renderer, the files, the accessibility tree,
+# Typst Universe and tokio's threads.
+# The editor: everything drawn in a document window but the toolbar.
+flower-doc-editor = { path = "../../crates/flower-doc-editor" }
+# A data file's window (`data.rs`): the structural editor for JSON, YAML,
+# TOML, ZON and figl.
+flower-data-editor = { path = "../../crates/flower-data-editor" }
+# The Reflow and Pages views, and the preview beside the source: the
+# document set by Typst, edited on its pages (`pages.rs` hosts them).
+flower-pages = { path = "../../crates/flower-pages" }
 # The document type and Blitz's pieces, with the editor's features (its
 # Cargo.toml says why each): classic `vello` for emoji, `system-fonts`, `net`
 # for pictures read from `file:` URLs, `svg`. No `launch`: the app runs its
@@ -68,39 +103,15 @@ flower-doc = { path = "../../crates/flower-doc", default-features = false, featu
     "fs",
     "syntax",
 ] }
-# What dioxus-native's `launch` assembles, assembled here once per window.
-# The versions dioxus-native 0.8.0-alpha.4 pins.
-dioxus-vdom = "=0.8.0-alpha.4"
-# Each window's `document` context (`head.rs`).
-dioxus-document = { version = "=0.8.0-alpha.4", default-features = false }
-blitz-shell = { version = "=0.3.0-beta.6", default-features = false }
-blitz-dom = { version = "=0.3.0-beta.6", default-features = false }
-blitz-net = "=0.3.0-beta.6"
-blitz-traits = "=0.3.0-beta.6"
 # Assistive tech's requests (a press), carried out by blitz-shell's
 # `View::accessibility_action_events` through the app's own window events:
 # the version blitz-shell's `accessibility` uses.
 accesskit_xplat = "0.2"
 # The tree itself, where the editor's text goes in (`access.rs`).
 accesskit = "0.25"
-# The renderer's scene (`renderer.rs`).
-anyrender = "0.15"
 # The windows' renderer, built here for its antialiasing (`renderer.rs`).
 anyrender_vello = "0.16"
-# The renderer trial (spike/vello-gpu): Blitz's default renderer, in classic
-# vello's place when the `vello-gpu` feature is on.
-anyrender_vello_gpu = { version = "0.12", optional = true }
 vello = { version = "0.12", default-features = false }
-# `apple-font-embolden`: glyphs thickened as macOS thickens its own text, and
-# not hinted, which the system never does — so the editor's text has the
-# weight of the text around it.
-blitz-paint = { version = "=0.3.0-beta.6", default-features = false, features = ["apple-font-embolden"] }
-skrifa = "0.44"
-# The font `Editor::font_at` answers with, for Look Up.
-parley = "=0.13.0"
-# The Reflow and Pages views, and the preview beside the source: the
-# document set by Typst, edited on its pages (`pages.rs` hosts them).
-flower-pages = { path = "../../crates/flower-pages" }
 # Export as PDF, Print and the PDF preview (`pdf.rs`): the document set by
 # Typst, as every paged format Diaryx writes is. `pdf` without `network`: a
 # document's Typst never reaches Typst Universe from the app. `svg`: the
@@ -112,19 +123,50 @@ twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "mai
 # Fetching a template: the client and TLS blitz-net already brings, blocking,
 # off the UI's thread.
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "blocking"] }
-# What a typesetter is asked, and answers, a line each (`typeset.rs`).
-serde_json = "1"
-# A PDF from the typesetter, on the wire (`typeset.rs`).
-base64 = "0.22"
 # Blitz's network provider and the editor's timers run on tokio.
 tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "time"] }
-raw-window-handle = "0.6"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# In a browser tab (`platform/web`, started by apps/flower-web): the same
+# app, with what a browser has in place of a desktop's. The editor without
+# arboard, which has no browser; Blitz on the GPU renderer its own wasm
+# examples draw with, classic vello's place taken by `vello-gpu`; a document
+# with no file system under it; twig-export without Typst Universe.
+flower-doc-editor = { path = "../../crates/flower-doc-editor", default-features = false }
+# Without their default, classic vello, which dioxus-native would then
+# draw with, in the GPU renderer's place.
+flower-data-editor = { path = "../../crates/flower-data-editor", default-features = false }
+flower-pages = { path = "../../crates/flower-pages", default-features = false }
+dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [
+    "net", "svg", "system-fonts", "vello-gpu",
+] }
+flower-doc = { path = "../../crates/flower-doc", default-features = false, features = ["syntax"] }
+twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["pdf", "svg"] }
+# The page's own APIs: its pickers, its storage, its clipboard and input
+# events, its fetches (`platform/web`).
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "Clipboard", "ClipboardEvent", "CompositionEvent", "CssStyleDeclaration", "DataTransfer",
+    "Document", "Element", "FocusEvent", "FocusOptions", "HtmlCanvasElement", "HtmlElement",
+    "HtmlTextAreaElement", "InputEvent", "KeyboardEvent", "Navigator", "Window", "DragEvent",
+    "File", "FileList", "Blob", "BlobPropertyBag", "Response", "Storage", "Url",
+    "HtmlAnchorElement", "HtmlInputElement", "Location", "MediaQueryList",
+] }
+wasm-bindgen-futures = "0.4"
+# A picture's format, for the `data:` URI Blitz decodes it from
+# (`platform/web/pictures.rs`).
+image = { version = "0.25", default-features = false }
+# A panic, in the browser's console rather than as `unreachable`.
+console_error_panic_hook = "0.1"
+# `Instant`, which std has none of in a browser.
+web-time = "1"
 
 [target.'cfg(unix)'.dependencies]
 # A typesetter's memory limit (`typeset.rs`).
 libc = "0.2"
 
-[target.'cfg(not(target_os = "macos"))'.dependencies]
+[target.'cfg(not(any(target_os = "macos", target_arch = "wasm32")))'.dependencies]
 # Linux's and Windows' Open and Save dialogs (`platform/desktop`): the XDG
 # desktop portal on Linux, so the dialog is the desktop's own, GNOME's or
 # KDE's or the compositor's.

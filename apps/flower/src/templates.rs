@@ -20,10 +20,15 @@
 //! ([`installed`]) when it starts (`main.rs`).
 
 use std::path::PathBuf;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::RwLock;
 
-use twig_export::templates::{self as tx, Spec};
+#[cfg(not(target_arch = "wasm32"))]
+use twig_export::templates as tx;
+use twig_export::templates::Spec;
 
+// `entry` names an installed template, which a tab has none of.
+#[cfg_attr(target_arch = "wasm32", allow(unused_imports))]
 pub use flower_pages::templates::{Entry, all, entry};
 
 /// The folder templates are installed in, laid out as Typst's own: the
@@ -40,7 +45,7 @@ fn data_dir() -> PathBuf {
     home.join("Library/Application Support/Flower")
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
 fn data_dir() -> PathBuf {
     std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
@@ -50,10 +55,39 @@ fn data_dir() -> PathBuf {
         .join("flower")
 }
 
+/// A tab has no folder to install a template in.
+#[cfg(target_arch = "wasm32")]
+fn data_dir() -> PathBuf {
+    PathBuf::new()
+}
+
+/// A tab has twig-export's own templates, and no others.
+#[cfg(target_arch = "wasm32")]
+pub fn installed() -> Vec<Entry> {
+    Vec::new()
+}
+
+/// View ▸ Template ▸ Install Template…: not in a tab, which has nowhere
+/// to keep one and no other process to set one in.
+#[cfg(target_arch = "wasm32")]
+pub fn prompt_install(page: &crate::page::Page) {
+    let Some(unit) = page.unit() else { return };
+    let dialog = unit::Dialog::new("Templates Are Installed in the App")
+        .message(
+            "Flower in a browser sets a document in its own templates. \
+             A template from Typst Universe is installed in the app for \
+             the Mac or Linux.",
+        )
+        .alert("OK");
+    page.in_scope(|| unit.open_dialog(dialog, |_| {}));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 static INSTALLED: RwLock<Option<Vec<Entry>>> = RwLock::new(None);
 
 /// The templates installed, by label, read from the folder the first time
 /// asked.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn installed() -> Vec<Entry> {
     if let Some(found) = INSTALLED.read().ok().and_then(|g| g.clone()) {
         return found;
@@ -78,6 +112,7 @@ pub fn installed() -> Vec<Entry> {
 }
 
 /// Read the folder again, after an install.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn reload() {
     if let Ok(mut g) = INSTALLED.write() {
         *g = None;
@@ -95,6 +130,7 @@ pub fn spec_of(text: &str) -> Option<Spec> {
 /// Install the template `spec`: fetch it and what it imports, adapt it if
 /// it is a Universe template, and check it sets. Answers the key a setting
 /// names it by. Blocks on the network: call it off the UI's thread.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn install(spec: &Spec) -> Result<String, String> {
     let dir = packages();
     std::fs::create_dir_all(&dir).map_err(|e| format!("making {}: {e}", dir.display()))?;
@@ -128,6 +164,7 @@ pub fn install(spec: &Spec) -> Result<String, String> {
 
 /// View ▸ Template ▸ Install Template…: ask for a template's name and
 /// version, install it off the UI's thread, and set the document in it.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn prompt_install(page: &crate::page::Page) {
     use unit::{Answer, Dialog};
     let Some(unit) = page.unit() else { return };
@@ -179,6 +216,7 @@ pub fn prompt_install(page: &crate::page::Page) {
 }
 
 /// A notice in the window `id`.
+#[cfg(not(target_arch = "wasm32"))]
 fn alert(id: dioxus_native::winit::window::WindowId, title: &str, message: String) {
     let Some(page) = crate::app::page(id) else {
         return;
@@ -189,8 +227,10 @@ fn alert(id: dioxus_native::winit::window::WindowId, title: &str, message: Strin
 }
 
 /// What fetches a package: the app's HTTP client.
+#[cfg(not(target_arch = "wasm32"))]
 struct Fetch(reqwest::blocking::Client);
 
+#[cfg(not(target_arch = "wasm32"))]
 impl Fetch {
     fn new() -> Result<Fetch, String> {
         reqwest::blocking::Client::builder()
@@ -202,6 +242,7 @@ impl Fetch {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl twig_export::install::Downloader for Fetch {
     fn stream(
         &self,

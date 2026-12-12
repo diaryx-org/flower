@@ -170,8 +170,13 @@ pub fn file() -> Vec<Node> {
         Sep,
         I("Open Sample Document", Command::OpenSample),
         I("Settings…", Command::Settings),
+        // A tab's document goes when another takes its place, and a tab is
+        // closed by its browser.
+        #[cfg(not(target_arch = "wasm32"))]
         Sep,
+        #[cfg(not(target_arch = "wasm32"))]
         I("Close", Command::Close),
+        #[cfg(not(target_arch = "wasm32"))]
         I("Quit", Command::Quit),
     ]
 }

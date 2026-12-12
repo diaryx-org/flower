@@ -20,8 +20,8 @@
 <body>
 <div id="loading">Loading Flower…</div>
 <script type="module">
-  // wasm-pack's `--target web` output, and the faces the editor sets its
-  // text in, fetched in parallel with it. `start` runs the editor, which
+  // wasm-bindgen's `--target web` output, and the faces the app sets its
+  // text in, fetched in parallel with it. `start` runs the app, which
   // appends the canvas it draws into. The body's face first: SVG text falls
   // back to the first face given.
   import init, { start } from "./pkg/flower_web.js";
@@ -35,6 +35,28 @@
     if (!response.ok) throw new Error(`${name}: ${response.status}`);
     return new Uint8Array(await response.arrayBuffer());
   };
+  // Where the page is served from a host that takes no file as large as the
+  // wasm (Cloudflare's static assets stop at 25 MiB), the deploy cuts it
+  // into parts and says how many (`scripts/web-deploy.sh`): fetched side by
+  // side and put together again here. Each is named `.wasm`, so each is
+  // compressed on its way. Served whole, as `cargo xtask web --serve` serves
+  // it, there is no `parts.json`, and the glue fetches the one file.
+  const wasm = async () => {
+    const said = await fetch("./pkg/parts.json").catch(() => null);
+    if (!said || !said.ok) return undefined;
+    const count = await said.json();
+    const part = async (i) => {
+      const response = await fetch(`./pkg/flower_web_bg.${i}.wasm`);
+      if (!response.ok) throw new Error(`the wasm's part ${i}: ${response.status}`);
+      return response.arrayBuffer();
+    };
+    const parts = await Promise.all(Array.from({ length: count }, (_, i) => part(i)));
+    return {
+      module_or_path: new Response(new Blob(parts), {
+        headers: { "Content-Type": "application/wasm" },
+      }),
+    };
+  };
   // Blitz draws through WebGPU; its WebGL 2 path does not work yet
   // (README.md). Say so, rather than leave a blank page and a panic.
   const adapter = navigator.gpu && (await navigator.gpu.requestAdapter().catch(() => null));
@@ -42,7 +64,7 @@
     document.getElementById("loading").textContent =
       "Flower needs WebGPU, which this browser does not offer.";
   } else {
-    Promise.all([init(), Promise.all(FONTS.map(font))])
+    Promise.all([wasm().then(init), Promise.all(FONTS.map(font))])
       .then(([, fonts]) => start(fonts))
       .catch((e) => {
         document.getElementById("loading").textContent = `Flower could not start: ${e}`;

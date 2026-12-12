@@ -268,7 +268,7 @@ pub struct Page {
     touchpad: RefCell<Touchpad>,
     held: Cell<Option<Held>>,
     /// When the page was made: what the wheel's times count from.
-    since: std::time::Instant,
+    since: flower_doc_editor::clock::Instant,
 }
 
 impl Page {
@@ -283,7 +283,7 @@ impl Page {
             pointer: Cell::new(None),
             touchpad: RefCell::default(),
             held: Cell::new(None),
-            since: std::time::Instant::now(),
+            since: flower_doc_editor::clock::Instant::now(),
         }
     }
 
@@ -466,46 +466,22 @@ impl Page {
                 let Some((k, code, m)) = pressed(key, mods) else {
                     return true;
                 };
-                if let Some(unit) = self.unit() {
-                    if (unit.is_open() || unit.focused().is_some())
-                        && self.in_scope(|| unit.key(&k, m))
-                    {
-                        return true;
+                // A tab's canvas has the keys only while a text field of
+                // the page's own is typed in, or just after: the chords are
+                // the keyboard's own, and the keys go back to the page's
+                // field once that field is done with them.
+                #[cfg(target_arch = "wasm32")]
+                let m = {
+                    if !self.unit().is_some_and(|u| u.typing()) {
+                        platform::focus_field();
                     }
-                    if unit.typing() {
-                        return false;
-                    }
-                }
-                if let Some(front) = self.front() {
-                    if !platform::shortcut(self, &code, m) {
-                        self.in_scope(|| front.key(k, code, as_command(m)));
-                    }
-                    return true;
-                }
-                if self.data().is_some() {
-                    // Where there is no menu bar, the keys of its commands;
-                    // the rest are the editor's.
-                    if !platform::shortcut(self, &code, m) {
-                        self.with_data(|ed| ed.key(k, code, as_command(m)));
-                    }
-                    return true;
-                }
-                if self.init().is_none() {
-                    return false;
-                }
-                // Where there is no menu bar, the keys of its commands.
-                if platform::shortcut(self, &code, m) {
-                    return true;
-                }
+                    platform::app_mods(&code, m)
+                };
                 let typed =
                     (key.state == ElementState::Pressed && !mods.meta_key() && !mods.control_key())
                         .then(|| key.text.as_ref().map(|t| t.to_string()))
                         .flatten();
-                self.with_editor(|ed, shell| shell.key(ed, k, code, m));
-                if let Some(t) = typed {
-                    platform::spelling::after_typing(self, &t);
-                }
-                true
+                self.key(k, code, m, typed).is_some()
             }
             WindowEvent::Ime(ime) => {
                 if let (Ime::Commit(text), Some(unit)) = (ime, self.unit().filter(Unit::is_open))
@@ -605,6 +581,61 @@ impl Page {
         }
     }
 
+    /// A key pressed, from the window — or, in a browser tab, from the
+    /// page's text field, which has the keyboard there (`platform/web`).
+    /// `None` if it is not the page's to take: a text field of the page's
+    /// own types through Blitz, and the Settings window has no keys.
+    /// Otherwise whether anything took it, which a tab asks so that the
+    /// browser keeps the keys nothing here answers (⌘R, ⌘L).
+    ///
+    /// The page's controls have the key first — an open menu or dialog, then
+    /// a control the keys were given to by a press or Tab; then the
+    /// frontmatter's editor or a data file's; then a document's commands
+    /// where there is no menu bar to take their keys, and its editor.
+    /// `typed` is the text the key typed, for the spelling checker.
+    pub fn key(
+        &self,
+        k: dioxus::html::Key,
+        code: dioxus::html::Code,
+        m: dioxus::html::Modifiers,
+        typed: Option<String>,
+    ) -> Option<bool> {
+        if let Some(unit) = self.unit() {
+            if (unit.is_open() || unit.focused().is_some()) && self.in_scope(|| unit.key(&k, m)) {
+                return Some(true);
+            }
+            if unit.typing() {
+                return None;
+            }
+        }
+        if let Some(front) = self.front() {
+            if !platform::shortcut(self, &code, m) {
+                self.in_scope(|| front.key(k, code, as_command(m)));
+            }
+            return Some(true);
+        }
+        if self.data().is_some() {
+            // Where there is no menu bar, the keys of its commands; the
+            // rest are the editor's.
+            if !platform::shortcut(self, &code, m) {
+                self.with_data(|ed| ed.key(k, code, as_command(m)));
+            }
+            return Some(true);
+        }
+        self.init()?;
+        // Where there is no menu bar, the keys of its commands.
+        if platform::shortcut(self, &code, m) {
+            return Some(true);
+        }
+        let taken = self
+            .with_editor(|ed, shell| shell.key_taken(ed, k, code, m))
+            .unwrap_or(false);
+        if let Some(t) = typed {
+            platform::spelling::after_typing(self, &t);
+        }
+        Some(taken)
+    }
+
     /// A touchpad's scroll, which the page takes from Blitz where the
     /// system says when the fingers come down and lift (Wayland, not X11):
     /// the view under the pointer, the editor or the pages, follows the
@@ -614,7 +645,8 @@ impl Page {
     /// a throw under way, and Blitz scrolls by it. Whether the page took the
     /// event.
     fn touchpad(&self, delta: &MouseScrollDelta, phase: TouchPhase) -> bool {
-        if cfg!(target_os = "macos") {
+        // Nor in a browser tab, whose wheel is the browser.s.
+        if cfg!(any(target_os = "macos", target_arch = "wasm32")) {
             return false;
         }
         let now = self.since.elapsed().as_secs_f64() * 1000.0;
@@ -677,7 +709,7 @@ impl Page {
         self.in_scope(|| {
             spawn(async move {
                 let wait = std::time::Duration::from_millis(PAUSE as u64 + 10);
-                tokio::time::sleep(wait).await;
+                flower_doc_editor::clock::sleep(wait).await;
                 let Some(page) = app::page(id) else { return };
                 if page.touchpad.borrow().last != at || page.held.get().is_none() {
                     return;
@@ -784,7 +816,7 @@ impl Page {
         if !init.shell.stale.replace(false) {
             return;
         }
-        let t0 = std::time::Instant::now();
+        let t0 = flower_doc_editor::clock::Instant::now();
         let Some(mut chrome) = self.with_doc(Chrome::of) else {
             init.shell.stale.set(true);
             return;
@@ -1118,7 +1150,7 @@ impl Page {
 /// menus' is Ctrl.
 fn as_command(m: dioxus::html::Modifiers) -> dioxus::html::Modifiers {
     use dioxus::html::Modifiers;
-    if cfg!(target_os = "macos") || !m.contains(Modifiers::CONTROL) {
+    if cfg!(any(target_os = "macos", target_arch = "wasm32")) || !m.contains(Modifiers::CONTROL) {
         return m;
     }
     (m - Modifiers::CONTROL) | Modifiers::META

@@ -91,7 +91,7 @@ pub struct Pages {
     setting: Cell<(usize, Option<usize>)>,
     /// The edit the caret is held for ([`HOLD`]): its revision, and when
     /// the hold began.
-    hold: Cell<Option<(u64, std::time::Instant)>>,
+    hold: Cell<Option<(u64, flower_doc_editor::clock::Instant)>>,
     /// The host's highlights the view last drew.
     washed: RefCell<Vec<flower_doc::Highlight>>,
     /// Which setting of the pages is on show, counting up.
@@ -513,7 +513,7 @@ impl Pages {
         *self.asked.borrow_mut() = asked;
         self.busy.set(true);
         let known: HashSet<u128> = self.pictures.borrow().keys().copied().collect();
-        let started = std::time::Instant::now();
+        let started = flower_doc_editor::clock::Instant::now();
         let revision = setting.revision;
         let inbox: Arc<Mutex<Option<Answer>>> = Arc::default();
         let me = Rc::downgrade(self);
@@ -523,7 +523,7 @@ impl Pages {
             let Some((source, set)) = answered.lock().ok().and_then(|mut a| a.take()) else {
                 return;
             };
-            let arrived = std::time::Instant::now();
+            let arrived = flower_doc_editor::clock::Instant::now();
             p.busy.set(false);
             if set.is_ok() {
                 *p.laid.borrow_mut() = Rc::from(source);
@@ -543,12 +543,21 @@ impl Pages {
             // them, now, not at the next event that happens to poll it.
             p.scoped(|| ());
         }));
-        tokio::task::spawn_blocking(move || {
+        let set = move || {
             let answer = set(source, &setting, blocks.as_deref(), &cells, &known);
             if let Ok(mut a) = inbox.lock() {
                 *a = Some(answer);
             }
             wake();
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        tokio::task::spawn_blocking(set);
+        // A tab has the one thread: the pages are set on it, on a turn of
+        // their own, so the edit they are set for is drawn first.
+        #[cfg(target_arch = "wasm32")]
+        wasm_bindgen_futures::spawn_local(async move {
+            flower_doc_editor::clock::sleep(std::time::Duration::ZERO).await;
+            set();
         });
     }
 
@@ -676,7 +685,7 @@ impl Pages {
             let since = match self.hold.get() {
                 Some((r, since)) if r == revision => since,
                 _ => {
-                    let since = std::time::Instant::now();
+                    let since = flower_doc_editor::clock::Instant::now();
                     self.hold.set(Some((revision, since)));
                     self.release(revision);
                     since
@@ -745,7 +754,7 @@ impl Pages {
         let me = Rc::downgrade(self);
         self.scoped(|| {
             spawn(async move {
-                tokio::time::sleep(HOLD).await;
+                flower_doc_editor::clock::sleep(HOLD).await;
                 let Some(p) = me.upgrade() else { return };
                 if p.hold.get().is_some_and(|(r, _)| r == revision) {
                     p.caret();
@@ -823,16 +832,16 @@ impl Pages {
         let me = Rc::downgrade(self);
         self.scoped(|| {
             spawn(async move {
-                let mut last = std::time::Instant::now();
+                let mut last = flower_doc_editor::clock::Instant::now();
                 loop {
-                    tokio::time::sleep(std::time::Duration::from_millis(8)).await;
+                    flower_doc_editor::clock::sleep(std::time::Duration::from_millis(8)).await;
                     let Some(p) = me.upgrade() else {
                         return;
                     };
                     if p.glide.get() != id {
                         return;
                     }
-                    let now = std::time::Instant::now();
+                    let now = flower_doc_editor::clock::Instant::now();
                     let dt = now.duration_since(last).as_secs_f64() * 1000.0;
                     last = now;
                     g.max = p.peek(|v| v.scroll.range().1.1);
@@ -902,7 +911,7 @@ fn set(
             supply: Arc::clone(&s.supply),
             notes: s.notes,
         };
-        let t = std::time::Instant::now();
+        let t = flower_doc_editor::clock::Instant::now();
         let laid = crate::reflow::lay_out(&source, blocks, s.hole, &holes, cells, &how, known);
         let t_lay = t.elapsed();
         let set = laid.map(|r| Set {

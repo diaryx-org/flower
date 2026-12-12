@@ -58,9 +58,15 @@ kamadak-exif = "0.6"
 # A network provider's interface, for the in-order loader (`net.rs`): the
 # version dioxus-native's Blitz uses.
 blitz-traits = "=0.3.0-beta.6"
-# A setting runs on tokio's blocking pool, and a throw's frames on its
-# timer: the runtime dioxus-native starts and enters.
-tokio = { version = "1", default-features = false, features = ["rt", "time"] }
+
+# A setting runs on tokio's blocking pool: the runtime dioxus-native starts
+# and enters.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { version = "1", default-features = false, features = ["rt"] }
+
+# A browser tab has one thread: a setting runs on it, on a turn of its own.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen-futures = "0.4"
 
 [dev-dependencies]
 # The page view and the PDF drawn side by side (`parity.rs`): a piece's SVG

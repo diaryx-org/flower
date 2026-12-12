@@ -9,7 +9,7 @@
 
 use std::time::Duration;
 
-pub use web_time::Instant;
+pub use web_time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// Milliseconds since the first time this was asked: the times a finger's
 /// throw is read from (`unit::scroll::Tracker`).

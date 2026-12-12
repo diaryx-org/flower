@@ -1,9 +1,14 @@
 # Flower in a browser
 
-The flower-doc-editor editor (`crates/flower-doc-editor`) in a browser tab: compiled to
-`wasm32-unknown-unknown`, laid out and drawn by Blitz into a canvas through
-WebGPU. It is the same editor as the Mac app's, on a document in memory
-(`demo.md`).
+The app (`apps/flower`) in a browser tab: compiled to
+`wasm32-unknown-unknown`, laid out and drawn by Blitz into a canvas. It is
+the app a window on the Mac or on Linux holds — the toolbar and its menus, a
+document under the caret in its Reflow, Pages and Source views, its
+frontmatter and a data file under the tree editor, Settings, Export as PDF
+— with what a browser has in a desktop's place: the app's `platform/web`.
+This crate is the binary the page loads, which starts the app with the
+faces the page fetched, and the page's own files; a first visit opens on
+`demo.md`.
 
 ```sh
 cargo xtask web --serve 8000     # then open http://localhost:8000
@@ -28,8 +33,15 @@ stops.
 
 ## Size
 
-The wasm is 20.4 MB, 5.0 MB with brotli (`brotli -q 11`), and the fonts
-another 0.9 MB, fetched in parallel with it. Measured on 2026-10-27.
+The wasm is 49.9 MB, 16.3 MB with brotli (`brotli -q 9`), and the fonts
+another 0.9 MB, fetched in parallel with it. Measured on 2026-12-11. It was
+20.4 MB, 5.0 MB with brotli, while the page held the document's editor
+alone (2026-10-27): the rest is the app, and most of that Typst and the
+faces it sets in, which the Reflow and Pages views and a PDF are set by.
+
+A static asset on Cloudflare may be 25 MiB, so the deploy cuts the wasm into
+parts of 20 MiB (`scripts/web-deploy.sh`), which the page fetches side by
+side and puts together again (`index.html`).
 
 - **Not split.** `cargo xtask web --split` moves the Mermaid renderer into
   a module of its own (`xtask/src/web.rs`, the steps of `dx build
@@ -47,7 +59,7 @@ another 0.9 MB, fetched in parallel with it. Measured on 2026-10-27.
 - **No `wasm-opt`**: `-Oz` saved 1.7 MB before compression and added 0.1 MB
   after it, for a minute a build.
 
-What is left is mostly the engine the first frame needs: Stylo (2.7 MB),
+Of the editor's own 20 MB, what is left is mostly the engine the first frame needs: Stylo (2.7 MB),
 Blitz, parley, Vello and wgpu. Syntax highlighting (syntect and two-face's
 definitions, about 1.8 MB) and math (RaTeX and the KaTeX faces, about
 0.9 MB) could follow Mermaid once a split is sound, but both are called from inside a frame's
@@ -65,23 +77,41 @@ keys, input method and pointer code (`keys.rs`, `dispatch.rs`, `ime.rs`) read
 winit's events, which dioxus-web does not have. Through Blitz, the widget
 builds for wasm32 with one change (`clock.rs`: no `std::time::Instant` and no
 tokio timer in a browser), and measures and draws with one engine, as on the
-Mac.
+Mac. And the app around it is drawn by the same engine, so a tab has the
+app's own toolbar, menus and dialogs, not another set written for the DOM.
 
 What the canvas costs is what the browser does for a text field and does not
 do for a canvas: its input method, its accessibility tree, its find, and the
 clipboard's paste event. The page gets the first and the last back by
-keeping a text field of its own beside the caret (`field.rs`); the list
-below says where the rest stand.
+keeping a text field of its own beside the caret (the app's
+`platform/web/field.rs`); the list below says where the rest stand.
 
 ## What works
 
-Tried in Chrome on a Mac, through WebGPU:
+The editor, tried in Chrome on a Mac; the app around it, in a headless
+Chromium on Linux, driven through its DevTools protocol:
+
+- The app's toolbar, as a window off the Mac has it: File ▾, the paragraph's
+  style, **B** *I* U, Format ▾, Lists ▾, Insert ▾, Undo and Redo, the views
+  and Aa ▾. A menu shows each command's key as the keyboard the browser
+  runs on has it.
+- The Reflow and Pages views, and the pages beside the source: the document
+  set by Typst in the tab, on its one thread, a turn after the edit they
+  are set for is drawn. Export as PDF sets the PDF there too, and downloads
+  it.
+- A data file — JSON, YAML, TOML, ZON or figl — under the tree editor, and a
+  document's frontmatter in the document's place.
+- One document a tab: New, Open and Open Sample Document put a document in
+  the place of the one shown, and ask first if that would lose changes no
+  file holds.
+- Settings, as a panel over the page; the choices are kept in
+  `localStorage`. A press beside the panel closes it.
 
 - Typing and Return, and the key chords: ⌘ on a Mac, iPhone or iPad, Ctrl
   elsewhere, read from the browser (`input.rs`). ⌘B, ⌘I, ⌘Z, ⌘C and ⌘V
   tried. A chord the editor does not take (⌘R, ⌘L) is the browser's.
 - The input method, through a hidden text field that keeps the focus and
-  follows the caret (`field.rs`): its keys, its `beforeinput` and its
+  follows the caret (`platform/web/field.rs`): its keys, its `beforeinput` and its
   composition events become the editor's keys and winit's `Ime` events. A
   dead key, a composition (Japanese, tried through Chrome's DevTools
   protocol), an autocorrection that replaces the word behind the caret, and
@@ -103,21 +133,21 @@ Tried in Chrome on a Mac, through WebGPU:
   page or app brings its HTML in as formatting (⇧⌘V, its text alone).
 
 - Pictures, which the page loads itself, since the editor's way — reading
-  the file from disk — has no disk to read (`pictures.rs`, through the
-  widget's `Host::picture`): a path relative to the page (the demo's
+  the file from disk — has no disk to read (`platform/web/pictures.rs`,
+  through the widget's `Host::picture`): a path relative to the page (the demo's
   `media/leaf.svg`), a `data:` URI, or a web address that allows it (CORS).
 - Dropping: text and HTML from another page or app go in where they land,
   as a paste would, and a picture file goes in as a picture on its own
   line, kept in the page's memory under its file name.
 
-- Opening and saving (`files.rs`). The page keeps the document in
-  `localStorage` as it changes and opens on it next time (`?demo` opens the
-  demo instead). ⌘S writes it to a file through the browser's save picker,
-  and to the same file after; where there is no picker (Safari, Firefox) it
-  downloads it. ⇧⌘S asks again. ⌘O, or a document dropped on the page,
-  opens Markdown, Djot, HTML, AsciiDoc or XML by its extension. The
-  pickers tried in Chrome through stand-ins, since a headless browser shows
-  none.
+- Opening and saving (`platform/web/document.rs`). The page keeps the
+  document in `localStorage` as it changes and opens on it next time
+  (`?demo` opens the demo instead). Save writes it to a file through the
+  browser's save picker, and to the same file after; where there is no
+  picker (Safari, Firefox) it downloads it. Save As asks again. Open, or a
+  file dropped on the page, opens Markdown, Djot, HTML, AsciiDoc or XML, or
+  a data file, by its extension. The pickers tried in Chromium through
+  stand-ins, since a headless browser shows none.
 
 - A finger: a tap places the caret, and on a link or footnote follows it
   (`motion.rs`, in the widget); a drag scrolls. Tried with Chrome's touch
@@ -130,6 +160,16 @@ Not tried yet: Safari, Firefox, a phone or tablet,
 and a document long enough to test how fast it scrolls.
 
 ## What does not work yet
+
+- **Installing a template.** A tab has twig-export's own templates and
+  nowhere to keep another, nor another process to set one in.
+- **The Settings' faces.** The text is drawn in the faces the page brings,
+  whichever is chosen: a browser shows Blitz no system font to choose.
+- **A long document's pages.** Typst sets them on the tab's one thread,
+  which draws nothing else meanwhile; a window sets them on another.
+- **Insert ▸ Image… and a dropped file** are ported with the rest and not
+  tried: each needs a file from a chooser or a drag, and the headless
+  browser gives neither.
 
 - **A real phone's keyboard, dictation, and Safari's and Firefox's input
   methods**: the field's events are the standard ones, but only Chrome's

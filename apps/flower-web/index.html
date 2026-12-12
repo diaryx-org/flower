@@ -11,7 +11,14 @@
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
   body { background: #fbfaf7; }
   @media (prefers-color-scheme: dark) { body { background: #1d1d1f; } }
-  canvas { display: block; width: 100%; height: 100%; outline: none; }
+  /* Every touch is the app's own: left to the browser, a finger's drag is
+     taken for a scroll of the page after a few pixels and cancelled, so
+     what was dragged stops under it and a scroll comes in fits; and a
+     finger held still selects, or calls up the browser's own menu. (Found
+     on an iPhone in unit's gallery, which is drawn the same way.) */
+  canvas { display: block; width: 100%; height: 100%; outline: none;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center;
     font: 14px system-ui, sans-serif; color: #888; }
   canvas ~ #loading, #loading:has(~ canvas) { display: none; }

@@ -24,3 +24,10 @@ through the Dioxus widgets, the browser build does too, and
 `apps/flower-data-tui` is archived or kept on purpose, with `homebrew.yml`
 pointing at whichever binary is `flower`. The task "Ship the Dioxus terminal
 editor as leaf" is the document half of the same question.
+
+**Since 2026-12-11.** The browser's half is done: `apps/flower-web` no
+longer hosts `flower-doc-editor` itself but starts the app, which builds for
+`wasm32-unknown-unknown` with a platform of its own (`apps/flower`'s
+`platform/web`), so a tab opens a document or a data file as a window does.
+`flower-data-editor`'s classic `vello` is a default feature now, which the
+browser's build turns off. The terminal's half is as it was.

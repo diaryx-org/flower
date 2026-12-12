@@ -2677,6 +2677,7 @@ dependencies = [
  "blitz-shell",
  "blitz-traits",
  "block2 0.6.2",
+ "console_error_panic_hook",
  "dioxus",
  "dioxus-document",
  "dioxus-native",
@@ -2688,6 +2689,8 @@ dependencies = [
  "flower-doc-editor",
  "flower-pages",
  "flower-stack",
+ "image",
+ "js-sys",
  "libc",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -2706,6 +2709,10 @@ dependencies = [
  "unit",
  "url",
  "vello",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
 ]
 
 [[package]]
@@ -2850,6 +2857,7 @@ dependencies = [
  "tokio",
  "twig-export",
  "unit",
+ "wasm-bindgen-futures",
 ]
 
 [[package]]
@@ -2925,19 +2933,10 @@ dependencies = [
 name = "flower-web"
 version = "0.6.4"
 dependencies = [
- "base64 0.22.1",
- "blitz-dom",
- "console_error_panic_hook",
- "dioxus",
- "dioxus-native",
- "flower-doc",
+ "flower-app",
  "flower-doc-editor",
- "image",
  "js-sys",
- "parley",
  "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
 ]
 
 [[package]]

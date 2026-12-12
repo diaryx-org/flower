@@ -158,7 +158,7 @@ pub fn lay_out(
     how: &How,
     known: &HashSet<u128>,
 ) -> Result<Reflowed, String> {
-    let started = std::time::Instant::now();
+    let started = flower_doc_editor::clock::Instant::now();
     let blocks = with_hole(blocks, hole);
     let (chunks, notes) = plan(source, &blocks);
     let notes = notes.filter(|_| how.notes);
@@ -199,31 +199,33 @@ pub fn lay_out(
             how.ty.dark
         )
     });
-    let made: Vec<(u64, Result<Set, String>)> = if missing.len() <= 1 {
-        missing
-            .iter()
-            .map(|(k, c, h)| (*k, set_chunk(c, source, h, cells, how, known)))
-            .collect()
-    } else {
-        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-        let next = std::sync::atomic::AtomicUsize::new(0);
-        let out = Mutex::new(Vec::new());
-        std::thread::scope(|s| {
-            for _ in 0..threads.min(missing.len()) {
-                s.spawn(|| {
-                    loop {
-                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        let Some((k, c, h)) = missing.get(i) else {
-                            break;
-                        };
-                        let set = set_chunk(c, source, h, cells, how, known);
-                        out.lock().expect("the chunks set").push((*k, set));
-                    }
-                });
-            }
-        });
-        out.into_inner().expect("the chunks set")
-    };
+    // A browser tab has one core to set them on.
+    let made: Vec<(u64, Result<Set, String>)> =
+        if missing.len() <= 1 || cfg!(target_arch = "wasm32") {
+            missing
+                .iter()
+                .map(|(k, c, h)| (*k, set_chunk(c, source, h, cells, how, known)))
+                .collect()
+        } else {
+            let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+            let next = std::sync::atomic::AtomicUsize::new(0);
+            let out = Mutex::new(Vec::new());
+            std::thread::scope(|s| {
+                for _ in 0..threads.min(missing.len()) {
+                    s.spawn(|| {
+                        loop {
+                            let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            let Some((k, c, h)) = missing.get(i) else {
+                                break;
+                            };
+                            let set = set_chunk(c, source, h, cells, how, known);
+                            out.lock().expect("the chunks set").push((*k, set));
+                        }
+                    });
+                }
+            });
+            out.into_inner().expect("the chunks set")
+        };
     for (k, set) in made {
         kept.sets.insert(k, (Arc::new(set?), now));
     }

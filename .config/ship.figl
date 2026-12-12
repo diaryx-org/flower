@@ -102,10 +102,12 @@ job
 > > name = Swift bindings
 > > run = bash scripts/gen-bindings.sh --check
 > *
-> > # The web host (apps/flower-web, the document editor in a browser tab) and
-> > # the widget as it builds there: for `wasm32-unknown-unknown`, without the
-> > # system clipboard, on Blitz's hybrid renderer, with its Mermaid split
-> > # point. Off the web the host is empty, so the jobs above see none of it.
+> > # The web host (apps/flower-web: the app in a browser tab, so apps/flower
+> > # as it builds there, its `platform/web`) and the widget as it builds
+> > # there: for `wasm32-unknown-unknown`, without the system clipboard, on
+> > # Blitz's GPU renderer, with its Mermaid split point. Off the web the host
+> > # is empty and the app has another platform, so the jobs above see none
+> > # of it.
 > > # Linted only: it runs in a browser, which `cargo test` has none of, and
 > > # its split build (`cargo xtask web`) is slow; its README says how to try
 > > # it. Last because it compiles Blitz and wgpu for another target: the

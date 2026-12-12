@@ -297,8 +297,9 @@ pub fn root(path: Option<&Path>) -> &Path {
 
 /// Today's date, in UTC, as (year, month, day).
 fn today() -> (i32, u8, u8) {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    // The editor's clock: std has none in a browser tab.
+    let secs = flower_doc_editor::clock::SystemTime::now()
+        .duration_since(flower_doc_editor::clock::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
     // Howard Hinnant's days-to-civil.
     let z = (secs / 86_400) as i64 + 719_468;

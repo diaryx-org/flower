@@ -51,7 +51,7 @@
 mod access;
 mod blocks;
 mod bridge;
-mod clock;
+pub mod clock;
 mod dispatch;
 mod editor;
 mod find;

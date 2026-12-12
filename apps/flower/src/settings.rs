@@ -202,14 +202,19 @@ impl Default for Settings {
 impl Settings {
     /// The type these choices set the text in, at `zoom`.
     pub fn ty(&self, zoom: f32) -> Type {
-        Type {
+        #[allow(unused_mut)]
+        let mut ty = Type {
             body: family(BODY_FACES, &self.body, "serif"),
             mono: family(MONO_FACES, &self.mono, "monospace"),
             size: self.size.px() * zoom,
             leading: self.spacing.ratio(),
             grid: None,
             faces: Default::default(),
-        }
+        };
+        // A tab draws in the faces its page brings, whatever is chosen.
+        #[cfg(target_arch = "wasm32")]
+        crate::platform::typed(&mut ty);
+        ty
     }
 
     /// The choices stored, or a first launch's.

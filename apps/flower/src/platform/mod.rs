@@ -27,14 +27,20 @@
 //!   there is no menu bar to take them first.
 //!
 //! The Mac's is `macos`, AppKit through objc2; Linux's and Windows' is
-//! `desktop`, the app keeping its own files.
+//! `desktop`, the app keeping its own files; a browser tab's is `web`, the
+//! page keeping the document, and the browser's pickers its files.
 
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::*;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
 mod desktop;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
 pub use desktop::*;
+
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(target_arch = "wasm32")]
+pub use web::*;

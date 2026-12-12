@@ -168,6 +168,7 @@ pub fn poll(id: WindowId) {
 /// A window's network provider: blitz-net's, with the pages' `data:` URLs
 /// loaded in order (`flower_pages::net`); and blitz-net's own under it, which
 /// the window's root context holds.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn net(
     waker: Arc<dyn blitz_traits::net::NetWaker>,
 ) -> (Arc<flower_pages::net::Ordered>, Arc<blitz_net::Provider>) {
@@ -186,12 +187,15 @@ pub fn proxy() -> BlitzShellProxy {
             impl EventLoopProxyProvider for Nowhere {
                 fn wake_up(&self) {}
             }
-            let rt = tokio::runtime::Builder::new_multi_thread()
-                .enable_all()
-                .build()
-                .expect("a tokio runtime");
-            std::mem::forget(rt.enter());
-            std::mem::forget(rt);
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                let rt = tokio::runtime::Builder::new_multi_thread()
+                    .enable_all()
+                    .build()
+                    .expect("a tokio runtime");
+                std::mem::forget(rt.enter());
+                std::mem::forget(rt);
+            }
             BlitzShellProxy::new(EventLoopProxy::new(Arc::new(Nowhere))).0
         })
         .clone()
@@ -282,13 +286,16 @@ pub fn run() {
 
     // Blitz's network provider reads pictures on tokio, and the editor's
     // word count waits on its timer; entered for the life of the app.
+    // A browser tab has neither: its fetches and its timers are the page.s.
+    #[cfg(not(target_arch = "wasm32"))]
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .expect("a tokio runtime");
+    #[cfg(not(target_arch = "wasm32"))]
     let _guard = rt.enter();
 
-    #[cfg(any(debug_assertions, feature = "drive"))]
+    #[cfg(all(any(debug_assertions, feature = "drive"), not(target_arch = "wasm32")))]
     crate::drive::start({
         let p = proxy.clone();
         move || p.send_event(BlitzShellEvent::embedder_event(()))
@@ -413,15 +420,24 @@ impl App {
         for c in contexts {
             vdom.insert_any_root_context(c);
         }
-        let (net, fetches) = net(Arc::new(proxy.clone()));
-        vdom.provide_root_context(fetches);
-        let document = DioxusDocument::new(
-            vdom,
+        #[cfg(not(target_arch = "wasm32"))]
+        let config = {
+            let (net, fetches) = net(Arc::new(proxy.clone()));
+            vdom.provide_root_context(fetches);
             DocumentConfig {
                 net_provider: Some(net as _),
                 ..Default::default()
-            },
-        );
+            }
+        };
+        // A tab's fetches are the browser's, and its faces the page's own:
+        // a browser shows Blitz no system font.
+        #[cfg(target_arch = "wasm32")]
+        let config = DocumentConfig {
+            net_provider: Some(platform::net(&proxy)),
+            font_ctx: Some(platform::font_context()),
+            ..Default::default()
+        };
+        let document = DioxusDocument::new(vdom, config);
         let runtime = document.vdom.runtime();
         let renderer = Renderer::new();
         let config =
@@ -441,6 +457,7 @@ impl App {
             });
             doc.initial_build();
         }
+        #[cfg(not(target_arch = "wasm32"))]
         crate::access::install(&mut view, window.id());
         view.resume();
         view.request_redraw();
@@ -547,6 +564,9 @@ impl App {
             attributes,
         );
         let id = window.id();
+        // A tab has no second window: Settings is a panel over the page.
+        #[cfg(target_arch = "wasm32")]
+        platform::panel(&*window, crate::prefs::SIZE);
         let page = Rc::new(Page::new(window, runtime, PageKind::Settings(made)));
         PAGES.with_borrow_mut(|p| p.insert(id, page.clone()));
         page.place();
@@ -565,10 +585,12 @@ impl App {
         if let Some(page) = page {
             page.closed();
         }
+        #[cfg(target_arch = "wasm32")]
+        platform::closed(id);
     }
 
     /// `FLOWER_DRIVE`'s gestures, to the document window in front.
-    #[cfg(any(debug_assertions, feature = "drive"))]
+    #[cfg(all(any(debug_assertions, feature = "drive"), not(target_arch = "wasm32")))]
     fn drive(&mut self, event_loop: &dyn ActiveEventLoop) {
         let target = crate::drive::TARGET.lock().unwrap().clone();
         let named = target.and_then(|t| pages().into_iter().find(|p| p.window.title() == t));
@@ -623,7 +645,7 @@ fn redraw(event_loop: &dyn ActiveEventLoop, view: &mut View<Renderer>, frame: &m
     if owed {
         view.is_visible = true;
     }
-    let start = std::time::Instant::now();
+    let start = flower_doc_editor::clock::Instant::now();
     view.handle_winit_event(event_loop, WindowEvent::RedrawRequested);
     flower_doc_editor::trace(|| format!("redraw {:.1} ms", start.elapsed().as_secs_f64() * 1000.0));
     if owed {
@@ -633,6 +655,7 @@ fn redraw(event_loop: &dyn ActiveEventLoop, view: &mut View<Renderer>, frame: &m
     // rebuilds it on a poll that finds changes, which this app's own
     // resolves have often taken first. A no-op while no assistive tech is
     // listening.
+    #[cfg(not(target_arch = "wasm32"))]
     view.build_accessibility_tree();
     // Blitz paints nothing while a stylesheet or font the page waits on is
     // still loading; its arrival asks for another redraw.
@@ -696,6 +719,9 @@ impl ApplicationHandler for App {
                     self.drops.insert(serial, window_id);
                 }
             }
+            // A tab is told of a drop by the page (`platform/web`), which
+            // has the files themselves and no paths to them.
+            #[cfg(not(target_arch = "wasm32"))]
             WindowEvent::DataTransferReceived { serial, value, .. } => {
                 if self.drops.get(serial) == Some(&window_id)
                     && let Ok(uris) = value.try_as_uris()
@@ -773,6 +799,7 @@ impl ApplicationHandler for App {
             // through this app's own handling of window events, so the page
             // and the editor see it as they see a hand's.
             // What it asks of the document's text is the editor's.
+            #[cfg(not(target_arch = "wasm32"))]
             if let BlitzShellEvent::Accessibility { window_id, data } = &event
                 && let accesskit_xplat::WindowEvent::ActionRequested(request) = &**data
             {
@@ -802,7 +829,7 @@ impl ApplicationHandler for App {
                 // Blitz's own handling of these, noting which windows'
                 // pages changed, for `redraw`.
                 BlitzShellEvent::Poll { window_id } => {
-                    let start = std::time::Instant::now();
+                    let start = flower_doc_editor::clock::Instant::now();
                     if let Some(view) = self.blitz.windows.get_mut(&window_id)
                         && guard(|| view.poll()).unwrap_or(false)
                     {
@@ -826,7 +853,7 @@ impl ApplicationHandler for App {
             }
         }
         self.drain(event_loop);
-        #[cfg(any(debug_assertions, feature = "drive"))]
+        #[cfg(all(any(debug_assertions, feature = "drive"), not(target_arch = "wasm32")))]
         self.drive(event_loop);
         self.settle();
     }

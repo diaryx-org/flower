@@ -171,7 +171,7 @@ fn Body() -> Element {
     use_hook(|| {
         *init.editor.borrow_mut() = Some(ed.clone());
         // A toast's and a long press's time.
-        unit.set_timer(|d| Box::pin(tokio::time::sleep(d)));
+        unit.set_timer(|d| Box::pin(flower_doc_editor::clock::sleep(d)));
     });
     let trailing = rsx! { Toolbar { editor: ed.clone() } };
     rsx! {
@@ -223,6 +223,39 @@ fn Toolbar(editor: Editor) -> Element {
             normal && m.redo_len() > 0,
         )
     };
+    // File ▾, in a tab: there is no menu bar to hold its commands, and no
+    // other window to reach them from.
+    #[cfg(target_arch = "wasm32")]
+    let file = {
+        use crate::commands::Command;
+        let id = dioxus_native::use_window().id();
+        let chrome = crate::page::Chrome::of_data(false, undo, redo);
+        // The file's own commands and the app's: the rest of the menu is a
+        // document's.
+        let nodes: Vec<_> = crate::menus::file()
+            .into_iter()
+            .filter(|n| match n {
+                crate::menus::Node::Item(_, c) => {
+                    c.is_app() || matches!(c, Command::Save | Command::SaveAs)
+                }
+                _ => true,
+            })
+            .collect();
+        let (entries, commands) = crate::menus::entries(&nodes, Some(&chrome), &app::app_state());
+        let commands = Rc::new(commands);
+        rsx! {
+            unit::MenuButton { label: "File", refuses_keys: true, entries,
+                onpick: move |i: usize| {
+                    if let Some(c) = commands.get(i).cloned() {
+                        app::post(app::AppEvent::Command(id, c));
+                    }
+                },
+                "File ▾"
+            }
+        }
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    let file = rsx! {};
     let selected = budget_index(editor.budget());
     let mut options = vec!["Fit".to_string()];
     options.extend(BUDGETS.iter().map(|(n, ..)| n.to_string()));
@@ -233,6 +266,7 @@ fn Toolbar(editor: Editor) -> Element {
         editor.clone(),
     );
     rsx! {
+        {file}
         Segmented { options, selected: Some(selected), label: "Inline",
             disabled: !normal,
             onchange: move |n: usize| {

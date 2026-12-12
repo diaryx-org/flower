@@ -39,6 +39,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 pub mod geometry;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod net;
 mod pages;
 pub mod pdf;

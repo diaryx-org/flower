@@ -91,6 +91,33 @@ fn keyboard_up() -> bool {
 }
 
 thread_local! {
+    /// Whether the field was given the keys by a hand: a tap on the
+    /// document, or a key. Until then, and once it has let go of them, a
+    /// page under a finger shows no caret.
+    static ENGAGED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the caret is hidden: what points at the page is a finger, and
+/// the field has not the keys by a hand's doing, so there is no keyboard
+/// to type with. A phone's page opens so, and is so again once the
+/// keyboard is put away.
+pub fn idle() -> bool {
+    crate::page::touch() && !ENGAGED.get()
+}
+
+/// The field took the keys by a hand's doing (`on`), or let go of them.
+pub fn engage(on: bool) {
+    if ENGAGED.replace(on) != on {
+        super::later(|| {
+            for page in crate::app::pages() {
+                page.with_editor(|ed, _| ed.set_idle(idle()));
+                page.window.request_redraw();
+            }
+        });
+    }
+}
+
+thread_local! {
     /// How much of the canvas's foot a keyboard covers, in CSS pixels.
     static COVERED: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
 }
@@ -154,6 +181,19 @@ pub fn listen(field: &Rc<Field>) {
         );
         f.forget();
     };
+    // The field let go of the keys, and has not taken them straight back
+    // (as it does from the canvas, `field.rs`): the keyboard was put away.
+    let left = field.clone();
+    let blurred = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+        let field = left.clone();
+        super::later(move || {
+            if !field.has_focus() {
+                engage(false);
+            }
+        });
+    });
+    field.on_blur(blurred.as_ref().unchecked_ref());
+    blurred.forget();
     // A keyboard came up or went down over the page.
     cover();
     let covered = Closure::<dyn FnMut(web_sys::Event)>::new(|_| cover());
@@ -249,6 +289,7 @@ pub fn listen(field: &Rc<Field>) {
                 field.blur();
             }
             field.focus();
+            engage(true);
         }
     });
     let _ = window.add_event_listener_with_callback_and_bool(

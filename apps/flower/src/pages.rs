@@ -350,6 +350,15 @@ mod tests {
                 ed.pointer(tap);
             }
             assert_eq!(selected().as_deref(), Some("First"));
+            // A host hides the caret where typing would go nowhere, and a
+            // document only to be read has none.
+            assert!(ed.shows_caret());
+            ed.set_idle(true);
+            assert!(!ed.shows_caret());
+            ed.set_idle(false);
+            ed.doc().set_read_only(true);
+            assert!(!ed.shows_caret());
+            ed.doc().set_read_only(false);
             // A host that shows a menu of its own asks for none of this.
             ed.set_touch_menu(false);
             ed.doc().select_range(0, 0);

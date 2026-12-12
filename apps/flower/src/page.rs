@@ -192,6 +192,9 @@ pub fn DocumentPage() -> Element {
     use_hook(|| {
         // A finger's menu is the page's own, asked for by the editor.
         ed.set_touch_menu(true);
+        // On a phone there is no caret until a tap raises the keyboard.
+        #[cfg(target_arch = "wasm32")]
+        ed.set_idle(platform::idle());
         *init.made.editor.borrow_mut() = Some(ed.clone());
         init.made.chrome.set(Some(chrome));
     });

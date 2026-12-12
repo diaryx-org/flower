@@ -414,7 +414,14 @@ impl Editor {
                 .last_press
                 .get()
                 .is_some_and(|l| Instant::now() - l.at < MULTI_CLICK);
-            if (inside || on_caret) && !counting {
+            // A tap on a selection whose menu a tap has already opened is
+            // done with it: the caret goes where it lands, as it would off
+            // the selection. With everything selected there is no off it.
+            let again = inside && st.menued.get() == doc.selection();
+            if again {
+                st.menued.set(None);
+            }
+            if (inside || on_caret) && !counting && !again {
                 mode = PressMode::Context;
                 stays = on_caret;
                 waits = true;
@@ -512,6 +519,8 @@ impl Editor {
                 .is_some_and(|l| l.at == press.at && l.count == press.count);
             let now = st.doc.try_borrow().ok().map(|d| (d.anchor, d.caret));
             if same && now == Some(stood) {
+                st.menued
+                    .set(st.doc.try_borrow().ok().and_then(|d| d.selection()));
                 ed.context_menu();
                 st.window.request_redraw();
             }

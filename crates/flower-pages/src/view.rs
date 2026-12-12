@@ -82,6 +82,9 @@ pub struct PagesView {
     /// Whether the selection has grab handles at its ends: the editor was
     /// last touched by a finger ([`flower_doc_editor::Editor::touching`]).
     pub grips: bool,
+    /// Whether the caret is drawn: the editor shows it
+    /// ([`flower_doc_editor::Editor::shows_caret`]).
+    pub carets: bool,
     /// The host's highlights ([`flower_doc::Highlight`]), a box for each
     /// line of each.
     pub washes: Vec<Wash>,
@@ -333,7 +336,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
         let (x, y, w, h) = v.content_box(b);
         (x * z, y * z, w * z, h * z)
     };
-    let caret = v.caret.map(|b| at(&b));
+    let caret = v.caret.filter(|_| v.carets).map(|b| at(&b));
     // The host draws a card at the editor's scale, a CSS pixel to three
     // quarters of a point; on the pages it is scaled as they are.
     let card_scale = s * z * 0.75;

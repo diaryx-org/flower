@@ -247,6 +247,11 @@ pub struct State {
     /// The last finger stayed where it came down for as long as a long
     /// press takes: the tap Blitz sends as it comes up asks for the menu.
     pub held: Cell<bool>,
+    /// The host has the caret hidden ([`Editor::set_idle`]).
+    pub idle: Cell<bool>,
+    /// The selection a tap last opened the menu over: a tap on it again
+    /// places the caret.
+    pub menued: Cell<Option<(usize, usize)>>,
     /// The runtime and the component the editor was made in, where a glide
     /// runs: it ends with them.
     pub home: Option<(Rc<dioxus::core::Runtime>, dioxus::core::ScopeId)>,
@@ -271,6 +276,8 @@ pub struct Signals {
     pub words: Signal<Option<(u64, usize)>>,
     /// What the host shows beside the word count; see [`Editor::set_aside`].
     pub aside: Signal<Option<String>>,
+    /// Whether the caret is hidden; see [`Editor::shows_caret`].
+    pub idle: Signal<bool>,
     /// What the find bar draws.
     pub bar: Signal<BarView>,
     /// The viewport: how far down the document it starts, and how tall it
@@ -309,6 +316,7 @@ impl Signals {
             status: use_signal(String::new),
             words: use_signal(|| None),
             aside: use_signal(|| None),
+            idle: use_signal(|| false),
             bar: use_signal(BarView::default),
             top: use_signal(|| 0.0),
             height: use_signal(|| viewport_height(size.height, scale)),
@@ -467,6 +475,8 @@ impl Editor {
             caught: Cell::new(false),
             touch_menu: Cell::new(false),
             held: Cell::new(false),
+            idle: Cell::new(false),
+            menued: Cell::new(None),
             home: dioxus::core::Runtime::try_current()
                 .and_then(|rt| rt.try_current_scope_id().map(|id| (rt, id))),
             described: RefCell::default(),
@@ -503,6 +513,10 @@ impl Editor {
             }
             trace(|| format!("repaint, not drawn: {:.1?}", t0.elapsed()));
             return None;
+        }
+        let hidden = st.idle.get() || doc.read_only();
+        if *self.sig.idle.peek() != hidden {
+            set(self.sig.idle, hidden);
         }
         // While composing, the caret is drawn at the input method's cursor
         // and the marked text underlined; see `ime.rs`.
@@ -920,6 +934,23 @@ impl Editor {
     /// own over the selection leaves this off, as it starts.
     pub fn set_touch_menu(&self, on: bool) {
         self.st.touch_menu.set(on);
+    }
+
+    /// Hide the caret (`idle`), or show it again: for a host where typing
+    /// would go nowhere for now, such as a page on a phone until a tap has
+    /// raised its keyboard. The selection is drawn as ever, and the caret is
+    /// where it was when it is shown again.
+    pub fn set_idle(&self, idle: bool) {
+        if self.st.idle.replace(idle) != idle {
+            self.repaint();
+        }
+    }
+
+    /// Whether the caret is drawn: not while the host has it hidden
+    /// ([`Editor::set_idle`]), and not in a document only to be read, which
+    /// has nowhere to type. A host that draws the caret itself asks.
+    pub fn shows_caret(&self) -> bool {
+        !self.st.idle.get() && !self.st.doc.borrow().read_only()
     }
 
     /// Show `aside` in the status line, before the word count: a host's

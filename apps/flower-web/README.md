@@ -161,7 +161,11 @@ Chromium on Linux, driven through its DevTools protocol:
   the word under it and opens the menu a right-click does (Cut, Copy,
   Paste), as does a tap on the selection or on the caret, and letting go
   of one of the selection's handles (the widget's `set_touch_menu`), which
-  the pages draw at its ends and a finger drags. The menu opens under what
+  the pages draw at its ends and a finger drags. A second tap on a
+  selection, once its menu has been shown, places the caret: with
+  everything selected there is nowhere else to tap. Under a finger there is
+  no caret until a tap on the document has raised the keyboard, nor once it
+  is put away (the widget's `set_idle`); a document only to be read has none. The menu opens under what
   it is for, or over it where there is no room under. While a menu or a
   dialog is open a finger is its alone, and scrolls nothing behind it. The keyboard on an
   iPhone, by hand; the rest with Chrome's touch emulation.

@@ -678,6 +678,11 @@ impl Pages {
         if self.peek(|v| v.grips) != touch {
             self.with_view(|mut v| v.write().grips = touch);
         }
+        // And no caret where the editor shows none.
+        let carets = self.with_editor(|ed| ed.shows_caret()).unwrap_or(true);
+        if self.peek(|v| v.carets) != carets {
+            self.with_view(|mut v| v.write().carets = carets);
+        }
         let laid = self.laid.borrow().clone();
         // The caret, the selection, and the source they are places in: the
         // document's, or while an edit's pages are waited for, those the

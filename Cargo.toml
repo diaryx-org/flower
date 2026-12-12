@@ -81,7 +81,7 @@ flower-ratatui = { path = "crates/flower-ratatui" }
 debug = "line-tables-only"
 
 # Dependencies unoptimised in a debug build, as Diaryx and kdbx build them:
-# corgi keys a crate on its profile's flags, so one opt-level apart and
+# Forge's store keys a crate on its profile's flags, so one opt-level apart and
 # Blitz, Stylo and wgpu are compiled once per workspace rather than once for
 # the three. The cost is the debug app's speed: Stylo, parley and Vello take
 # some 11 ms to draw a frame the release build draws in 1.4, and mmdr's

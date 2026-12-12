@@ -28,40 +28,38 @@ request: a file per job in `.tangled/workflows/`, each running `ship ci <id>`.
 ## The gate
 
 `ship ci` is the gate: rustfmt, clippy with warnings denied, the workspace's
-tests, each crate checked alone (`cargo xtask package-isolation`), the Swift
+tests, each crate checked alone (`forge xtask package-isolation`), the Swift
 binding against `crates/flower-ffi`, and the web host linted for
 `wasm32-unknown-unknown`. `ship ci <id>` runs one job, `ship ci --list` names
 them, and `.config/ship.figl` is where they are written.
 
-## Building with corgi
+## Building with Forge
 
-**flower builds under corgi where corgi is installed** (`corgi.toml`,
-https://corgi.build): one build store for every checkout on the machine, the
-one unit and diaryx build in, so Blitz, Stylo and wgpu are built once for all
-three. The gate's lanes call `scripts/cargo.sh`, which runs corgi where it is
-on PATH and cargo where it is not, as on a spindle. Formatting,
-`cargo xtask` itself and `scripts/gen-bindings.sh` are cargo's everywhere.
-`FLOWER_CARGO=1` makes the script use cargo.
+**flower builds under Forge where Forge is installed**
+(https://github.com/0xtlt/forge): cargo with another code generation backend
+and one build store for every checkout on the machine, the one unit, diaryx
+and kdbx build in, so Blitz, Stylo and wgpu are built once for all of them.
+`forge` stands wherever `cargo` is written here: `forge test -p flower-app
+data`, `forge xtask web`. The gate's lanes call `scripts/cargo.sh`, which
+runs Forge where it is on PATH and cargo where it is not, as on a spindle;
+`FLOWER_CARGO=1` makes the script use cargo. What ships is built the same
+way (`scripts/web-deploy.sh`).
 
-- Iterate under corgi too: `corgi test -p flower-app data`,
-  `corgi clippy --workspace --all-targets -- -D warnings`. Its packages
-  resolve together but for the browser's build, which has two `[roots]`:
-  `corgi clippy --root web -p flower-web --target wasm32-unknown-unknown`,
-  and `--root web-widget -p flower-doc-editor` for the widget alone.
-- corgi keeps a test pass until something the test read changes, and the
-  environment is not one of those things. A run that sets a `FLOWER_*`
-  variable (`FLOWER_THEME`, `FLOWER_TRACE`, `FLOWER_PDF_OUT`) needs
-  `corgi test --force`; `scripts/cargo.sh test` adds it itself.
-- corgi shows a compile only its crate's `.rs` files. A file a build script,
-  an `include_str!` or a test reads is declared under `[extra-inputs]` in
-  `corgi.toml`, or an edit to it leaves a stale pass in the store. The
-  libraries and the Python there are unit's and diaryx's, to the hash: keep
-  them so.
-- A binary may not name its checkout: `env!("CARGO_MANIFEST_DIR")` in a test
-  is refused. Read the directory at run time (`crate::manifest_dir()` in
-  `apps/flower`), or take the test's working directory, which is its
-  package's.
-- Never delete or reset the store; `corgi clean` trims it.
+- The toolchain is the org's pin, Rust 1.100.1 (`rust-toolchain.toml`):
+  Forge's backend is a plugin built for one rustc, so the pin moves only to
+  a version Forge has one for, with the org's.
+- The store shares a crate between workspaces only while they build it
+  identically: the same features, profiles, `[env]` and lock file versions.
+  `crates/flower-stack`, `[profile.dev.package."*"]` and
+  `.cargo/config.toml` keep flower in step with diaryx and kdbx; a change
+  to any of them rebuilds Blitz for flower alone, and fails nothing. Forge's
+  last line says how many units came from the store, and
+  `forge store explain PACKAGE` how a package's stored variants differ.
+- A binary may not name its checkout, or one build could not serve them
+  all: no `env!("CARGO_MANIFEST_DIR")` in a test. Read the directory at run
+  time (`crate::manifest_dir()` in `apps/flower`), or take the test's
+  working directory, which is its package's.
+- Never delete or reset the store; `forge store gc` prunes it.
 
 ## The Mac, from Linux
 

@@ -914,8 +914,8 @@ impl Editor {
 
     /// Whether a finger calls up the host's menu ([`Host::context_menu`]),
     /// which a mouse does by its secondary button: by a long press, which
-    /// selects the word under it unless it lands in the selection, and by a
-    /// tap that leaves a selection (a second tap, on a word). For a host
+    /// selects the word under it unless it lands in the selection, by a tap
+    /// on the selection, and by letting go of one of its handles. For a host
     /// whose menu is the editor's to ask for; one that shows a platform's
     /// own over the selection leaves this off, as it starts.
     pub fn set_touch_menu(&self, on: bool) {

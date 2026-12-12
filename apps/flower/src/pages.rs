@@ -309,6 +309,22 @@ mod tests {
             ed.window_event(&finger(ElementState::Released));
             ed.pointer(tap);
             assert_eq!(selected().as_deref(), Some("First"));
+            // A tap on the selection leaves it selected, for the menu; one
+            // off it places the caret.
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            ed.window_event(&finger(ElementState::Pressed));
+            ed.window_event(&finger(ElementState::Released));
+            ed.pointer(tap);
+            assert_eq!(selected().as_deref(), Some("First"));
+            // Two taps take a word, and open nothing over it.
+            ed.doc().select_range(0, 0);
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            for _ in 0..2 {
+                ed.window_event(&finger(ElementState::Pressed));
+                ed.window_event(&finger(ElementState::Released));
+                ed.pointer(tap);
+            }
+            assert_eq!(selected().as_deref(), Some("First"));
             // A host that shows a menu of its own asks for none of this.
             ed.set_touch_menu(false);
             ed.doc().select_range(0, 0);

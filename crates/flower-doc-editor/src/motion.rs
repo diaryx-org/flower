@@ -324,6 +324,7 @@ impl Editor {
             } => !st.touch_mode.get() && st.doc.borrow().read_only(),
             _ => false,
         } && on_text;
+        let tapped = matches!(p, Pointer::Tap { .. });
         let p = match p {
             // A finger let go of a grab handle, not tapped the text.
             Pointer::Tap { .. } if st.gripped.get() => return,
@@ -389,10 +390,26 @@ impl Editor {
                 (first, off, Spot::Offset(off))
             }
         };
-        let mode = match p {
+        let mut mode = match p {
             Pointer::Press { mode, .. } => mode,
             Pointer::Drag { .. } | Pointer::Tap { .. } => PressMode::Place,
         };
+        // A finger's tap on the selection asks for the menu over it and
+        // leaves it selected, as a phone's text view does: once the taps
+        // that made the selection are over, since a tap on a word just
+        // taken is the third of them, for the block.
+        if tapped && mode == PressMode::Place && st.touch_menu.get() {
+            let doc = st.doc.borrow();
+            let at = spot_offset(&doc, spot);
+            let inside = doc.selection().is_some_and(|(s, e)| s <= at && at <= e);
+            let counting = st
+                .last_press
+                .get()
+                .is_some_and(|l| Instant::now() - l.at < MULTI_CLICK);
+            if inside && !counting {
+                mode = PressMode::Context;
+            }
+        }
         if mode != PressMode::Place {
             st.last_press.set(Some(Press {
                 at: Instant::now(),
@@ -443,10 +460,6 @@ impl Editor {
                         // caret left where the click put it.
                         self.offer_footnote_label();
                     }
-                } else if st.touch_mode.get() && st.touch_menu.get() {
-                    // A finger's tap that left a selection (its second, on a
-                    // word): the menu over it, as a phone's text view shows.
-                    self.context_menu();
                 }
             }
             PressMode::Follow => {

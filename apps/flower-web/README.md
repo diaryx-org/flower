@@ -159,10 +159,14 @@ Chromium on Linux, driven through its DevTools protocol:
   document and by nothing else (the app's `platform/web/touch.rs`): a
   scroll does not raise it, and leaves it up where it is. A long press takes
   the word under it and opens the menu a right-click does (Cut, Copy,
-  Paste), as does a second tap on a word and letting go of a selection's
-  handle (the widget's `set_touch_menu`); while a menu or a dialog is open a
+  Paste), as does a tap on the selection and letting go of one of its
+  handles (the widget's `set_touch_menu`); while a menu or a dialog is open a
   finger is its alone, and scrolls nothing behind it. The keyboard on an
   iPhone, by hand; the rest with Chrome's touch emulation.
+- A keyboard that covers the page rather than shortening it (Safari's):
+  the canvas is made as tall as the visual viewport leaves (`index.html`),
+  so the app lays out above the keyboard and follows the caret there.
+  `?keyboard=N` pretends one. Not yet seen on a phone.
 - `?trace` in the address writes the editor's trace (`FLOWER_TRACE`, on a
   desktop) to the console.
 - The editor's own find bar (⌘F), in the browser's find's place.

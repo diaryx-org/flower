@@ -124,8 +124,8 @@ is the Swift editor's defaults.
   winit-appkit = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
   ```
 - **Blitz features.** The crate turns on the dioxus-native features the
-  editor needs to draw correctly — classic `vello` (the default
-  `vello-hybrid` cannot draw a colour emoji), `system-fonts`, `net` and
+  editor needs to draw correctly — `vello-gpu` (from Blitz's fork, where it
+  draws a colour emoji), `system-fonts`, `net` and
   `svg` — and leaves the rest to the host.
 - **A box of its own, if the window is not.** By default the editor fills
   the window. `Editor::set_bounds` gives it a box instead — beside a
@@ -148,10 +148,10 @@ is the Swift editor's defaults.
   document only to be read. A drag scrolls, and a sideways drag, where `Editor::set_turns` allows it,
   slides the page and is `Host::turn` when let go far enough. The keyboard is
   not asked for until that first tap.
-- **The renderer is a feature.** `vello`, on by default, is Blitz's classic
-  renderer, which draws colour emoji. A host where it cannot run — the iOS
-  Simulator — turns default features off and picks `dioxus-native`'s
-  `vello-hybrid` itself.
+- **The renderer is a feature.** `vello-gpu`, on by default, is Blitz's
+  renderer, taken from its fork (`[patch.crates-io]`), where it draws colour
+  emoji. A host that wants Blitz's classic renderer turns default features
+  off and picks `vello`.
 - **A debug build can trip a Blitz assertion.** With `debug_assertions`,
   blitz-dom checks its layout tree after every change, and closing the find
   bar after a search has been seen to fail it ("layout child … is not in the

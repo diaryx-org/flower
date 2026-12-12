@@ -29,12 +29,12 @@ path = "src/lib.rs"
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 # Blitz's file input and its dialog, the woff decoder, ICU's text-transform,
 # Blitz's HTML parser and the Mac's emboldening: Diaryx's app enables them
-# through dioxus-native. And `vello`, the renderer flower's app draws with
+# through dioxus-native. And `vello-gpu`, the renderer flower's app draws with
 # (apps/flower), which adds nothing to the app's build: dioxus-native
 # compiles with no renderer chosen only as a compile error, and this crate is
 # checked alone (`cargo xtask package-isolation`).
 dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [
-    "apple-font-embolden", "file-dialog", "html", "text-transform-icu", "vello", "woff",
+    "apple-font-embolden", "file-dialog", "html", "text-transform-icu", "vello-gpu", "woff",
 ] }
 blitz-dom = { version = "=0.3.0-beta.6", features = ["file-input", "woff"] }
 blitz-shell = { version = "=0.3.0-beta.6", default-features = false, features = ["file-dialog"] }

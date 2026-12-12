@@ -24,7 +24,7 @@ use anyhow::bail;
 /// what the Dioxus widget takes, turning on only the features it uses.
 ///
 /// The Dioxus widget's second shape is a host's that brings its own
-/// clipboard: without `system-clipboard`, its renderer, `vello`, turned back
+/// clipboard: without `system-clipboard`, its renderer, `vello-gpu`, turned back
 /// on, since dioxus-native needs one. Its shape in a browser, and the web
 /// app's, are for `wasm32-unknown-unknown`: `.config/ship.figl`'s `web` job.
 ///
@@ -44,7 +44,7 @@ const ISOLATED: &[&[&str]] = &[
         "flower-doc-editor",
         "--no-default-features",
         "--features",
-        "vello",
+        "vello-gpu",
     ],
     &["-p", "flower-pages"],
     &["-p", "flower-data"],

@@ -68,11 +68,11 @@ job
 > > # Warnings are errors here because they are errors in review — a lint that
 > > # only fires on someone else's machine is a lint found too late. The
 > > # document editor's widget is linted without `system-clipboard` too (its
-> > # renderer, `vello`, turned back on: dioxus-native needs one), the shape a
+> > # renderer, `vello-gpu`, turned back on: dioxus-native needs one), the shape a
 > > # host with its own clipboard builds.
 > > id = clippy
 > > name = Clippy
-> > run = scripts/cargo.sh clippy --workspace --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-doc-editor --all-targets --no-default-features --features vello -- -D warnings
+> > run = scripts/cargo.sh clippy --workspace --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-doc-editor --all-targets --no-default-features --features vello-gpu -- -D warnings
 > > runner
 > > > components = clippy
 > > > apt = libfontconfig-dev

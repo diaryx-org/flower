@@ -59,7 +59,7 @@ const ISOLATED: &[&[&str]] = &[
     &["-p", "xtask"],
 ];
 
-/// What builds a check: `scripts/cargo.sh`, which is corgi where corgi is
+/// What builds a check: `scripts/cargo.sh`, which is Forge where Forge is
 /// installed and cargo where it is not.
 fn builder() -> std::process::Command {
     let script = crate::util::root().join("scripts/cargo.sh");

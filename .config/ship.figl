@@ -43,9 +43,9 @@ tag_starts
 # Cheapest and most likely to fail first, so the run that is going to fail
 # fails in seconds rather than after everything compiles.
 #
-# The lanes that compile go through scripts/cargo.sh: corgi where it is
-# installed (corgi.toml: one build store for every checkout, the one unit and
-# diaryx build in), cargo where it is not, as on a spindle.
+# The lanes that compile go through scripts/cargo.sh: Forge where it is
+# installed (one build store for every checkout, the one unit and diaryx
+# build in), cargo where it is not, as on a spindle.
 #
 # Every job but the first compiles Blitz and wgpu: the workspace is one, on
 # Dioxus's native renderer. fontique, under Blitz's text, links fontconfig on
@@ -60,7 +60,7 @@ job
 > *
 > > id = fmt
 > > name = Format
-> > run = cargo fmt --all --check
+> > run = scripts/cargo.sh fmt --all --check
 > > runner
 > > > components = rustfmt
 > > > builds = false
@@ -90,7 +90,7 @@ job
 > > # each feature shape a host builds. The list is in the xtask.
 > > id = package-isolation
 > > name = Package isolation
-> > run = cargo xtask package-isolation
+> > run = scripts/cargo.sh xtask package-isolation
 > > runner
 > > > apt = libfontconfig-dev
 > *
@@ -114,6 +114,6 @@ job
 > > # slowest job, and the least likely to be the one that fails.
 > > id = web
 > > name = Web host
-> > run = scripts/cargo.sh clippy --root web -p flower-web --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy --root web-widget -p flower-doc-editor --target wasm32-unknown-unknown --no-default-features --features dioxus-native/vello-gpu,wasm-split -- -D warnings
+> > run = scripts/cargo.sh clippy -p flower-web --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-doc-editor --target wasm32-unknown-unknown --no-default-features --features dioxus-native/vello-gpu,wasm-split -- -D warnings
 > > runner
 > > > components = clippy

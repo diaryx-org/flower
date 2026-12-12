@@ -14,7 +14,7 @@ xtask = "run --quiet --package xtask --"
 
 # The C tools and deployment target for the Apple targets, the same as
 # Diaryx's and kdbx's (their .cargo/config.toml): `[env]` is in every crate's
-# build environment, so corgi keys every crate on it, and one value apart the
+# build environment, so Forge's store keys every crate on it, and one value apart the
 # three workspaces build nothing in common. On a Mac they are the system's
 # own tools; flower's minimum is macOS 14, above the 13.0 named here.
 [env]

@@ -28,7 +28,7 @@
 # (`platform::APP_ID` in apps/flower), which is how a dock finds the icon for
 # a window. Run again to update: every file is replaced.
 #
-# The build goes through scripts/cargo.sh: corgi where it is installed.
+# The build goes through scripts/cargo.sh: Forge where it is installed.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

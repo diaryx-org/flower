@@ -79,7 +79,7 @@ mod typeset;
 pub use platform::start_in_page as start;
 
 /// The package's directory in a checkout, for what a run from one reads out
-/// of it (the sample, a test's pictures): cargo's and corgi's
+/// of it (the sample, a test's pictures): cargo's
 /// `CARGO_MANIFEST_DIR` as the process has it, not as the compiler did, so
 /// the binary names no checkout and one build serves them all. Without it,
 /// where the process runs: a test's working directory is its package's.

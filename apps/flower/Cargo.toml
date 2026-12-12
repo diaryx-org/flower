@@ -36,7 +36,7 @@ frame-times = ["anyrender_vello/log_frame_times", "anyrender_vello_gpu?/log_fram
 # A dropped file's `file://` URI as its path (`app.rs`). Already in the tree
 # through blitz-shell.
 url = "2"
-# Diaryx's feature set for the crates under Blitz, so corgi's store builds
+# Diaryx's feature set for the crates under Blitz, so Forge's store builds
 # the stack once for flower, Diaryx and kdbx (crates/flower-stack).
 flower-stack = { path = "../../crates/flower-stack" }
 # A data file's model, which reads its text into a tree (`data.rs`).

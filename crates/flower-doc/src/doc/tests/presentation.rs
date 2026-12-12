@@ -847,8 +847,14 @@ fn set_directive_rows_reserves_filler_rows_for_a_host_drawing() {
             .map(|m| m.rows),
         Some(4)
     );
-    for r in span.start + 1..span.end {
-        let row = &d.vmap.rows[r];
+    for (r, row) in d
+        .vmap
+        .rows
+        .iter()
+        .enumerate()
+        .take(span.end)
+        .skip(span.start + 1)
+    {
         assert!(row.decoration && row.glyphs.is_empty(), "filler {r}");
         assert!(row.leaf_directive.is_none(), "only the first row is marked");
     }

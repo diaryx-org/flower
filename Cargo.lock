@@ -126,7 +126,7 @@ dependencies = [
 [[package]]
 name = "accesskit_xplat"
 version = "0.2.2"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "accesskit",
  "accesskit_android",
@@ -298,7 +298,7 @@ dependencies = [
 [[package]]
 name = "anyrender_svg"
 version = "0.16.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "anyrender",
  "image",
@@ -310,7 +310,7 @@ dependencies = [
 [[package]]
 name = "anyrender_vello"
 version = "0.16.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "anyrender",
  "anyrender_vello_cpu",
@@ -348,8 +348,7 @@ dependencies = [
 [[package]]
 name = "anyrender_vello_gpu"
 version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f7023e8d45673c4cef4971b0d6b9c53aefb88015c878d723207215169404f51"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "anyrender",
  "debug_timer",
@@ -360,6 +359,7 @@ dependencies = [
  "pollster 1.0.3",
  "raw-window-handle",
  "rustc-hash 2.1.3",
+ "skrifa 0.49.0",
  "vello_common 0.4.0",
  "vello_gpu",
  "wasm-bindgen",
@@ -413,7 +413,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
  "wl-clipboard-rs",
  "x11rb 0.13.2",
 ]
@@ -831,7 +831,7 @@ dependencies = [
 [[package]]
 name = "blitz-dom"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "accesskit",
  "anyrender",
@@ -883,7 +883,7 @@ dependencies = [
 [[package]]
 name = "blitz-html"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "blitz-dom",
  "blitz-traits",
@@ -894,7 +894,7 @@ dependencies = [
 [[package]]
 name = "blitz-net"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "blitz-traits",
  "data-url",
@@ -906,10 +906,11 @@ dependencies = [
 [[package]]
 name = "blitz-paint"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "anyrender",
  "anyrender_svg",
+ "anyrender_vello_cpu",
  "blitz-dom",
  "blitz-traits",
  "bytemuck",
@@ -926,7 +927,7 @@ dependencies = [
 [[package]]
 name = "blitz-shell"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "accesskit",
  "accesskit_xplat",
@@ -957,7 +958,7 @@ dependencies = [
 [[package]]
 name = "blitz-traits"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "atomic_refcell",
  "bitflags 2.13.2",
@@ -973,7 +974,7 @@ dependencies = [
 [[package]]
 name = "blitz-tui"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "blitz-dom",
  "blitz-traits",
@@ -1818,7 +1819,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 [[package]]
 name = "debug_timer"
 version = "0.1.3"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 
 [[package]]
 name = "deranged"
@@ -2010,7 +2011,7 @@ dependencies = [
 [[package]]
 name = "dioxus-native"
 version = "0.8.0-alpha.4"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "android-activity",
  "anyrender",
@@ -2044,7 +2045,7 @@ dependencies = [
 [[package]]
 name = "dioxus-native-dom"
 version = "0.8.0-alpha.4"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "blitz-dom",
  "blitz-traits",
@@ -2421,7 +2422,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3261,7 +3262,7 @@ dependencies = [
 [[package]]
 name = "glifo"
 version = "0.5.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "bytemuck",
  "foldhash 0.2.0",
@@ -5365,7 +5366,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.45.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6064,7 +6065,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6723,7 +6724,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6780,7 +6781,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7579,7 +7580,7 @@ dependencies = [
 [[package]]
 name = "stylo_taffy"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "bitflags 2.13.2",
  "stylo",
@@ -7808,7 +7809,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9022,7 +9023,7 @@ dependencies = [
 [[package]]
 name = "unit"
 version = "0.0.0"
-source = "git+https://github.com/diaryx-org/unit?branch=main#8da443bf0c424fe285f36b3a5d6255d4da6fbb97"
+source = "git+https://github.com/diaryx-org/unit?branch=main#797783da6ac1ee6a2326f7003965da3d6c29610b"
 dependencies = [
  "dioxus",
  "js-sys",
@@ -9312,7 +9313,7 @@ dependencies = [
 [[package]]
 name = "vello_gpu"
 version = "0.4.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "bytemuck",
  "glifo 0.5.0",
@@ -9330,7 +9331,7 @@ dependencies = [
 [[package]]
 name = "vello_gpu_shaders"
 version = "0.4.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "naga 30.0.1",
  "wesl",
@@ -9342,7 +9343,7 @@ dependencies = [
 [[package]]
 name = "vello_shaders"
 version = "0.12.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "bytemuck",
  "log",
@@ -9980,7 +9981,7 @@ dependencies = [
 [[package]]
 name = "wgpu-hal"
 version = "30.0.1"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -10154,7 +10155,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -10546,7 +10547,7 @@ dependencies = [
 [[package]]
 name = "winit-appkit"
 version = "0.31.0-beta.4"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#c5483071530e4cfe015444335a6edf73a776104f"
 dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",
@@ -11260,8 +11261,3 @@ dependencies = [
  "syn 3.0.9",
  "winnow 1.0.4",
 ]
-
-[[patch.unused]]
-name = "anyrender_vello_gpu"
-version = "0.12.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#5da4dc702203c5ec75ffd88e00695d6deaa60e45"

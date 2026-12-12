@@ -23,7 +23,7 @@ use unit::{Button, MenuButton, ToggleButton};
 use crate::app::{self, AppEvent};
 use crate::commands::{CMD, Command, SHIFT};
 use crate::menus::{self, Node};
-use crate::page::{Chrome, DocInit, TOOLBAR, chrome_height};
+use crate::page::{Chrome, DocInit, chrome_height, toolbar, touch};
 
 /// The toolbar's look, beside the editor's stylesheet: its colours are the
 /// editor's chrome's, set for both appearances.
@@ -61,7 +61,15 @@ pub const CSS: &str = "
 .toolbar .b { font-weight: 700; font-family: Georgia, serif; font-size: 15px; }
 .toolbar .i { font-style: italic; font-family: Georgia, serif; font-size: 15px; }
 .toolbar .u { text-decoration: underline; font-family: Georgia, serif; font-size: 15px; }
-.toolbar .caret { font-size: 9px; padding-left: 4px; opacity: 0.7; }";
+.toolbar .caret { font-size: 9px; padding-left: 4px; opacity: 0.7; }
+/* Under a finger: tools a finger can hit, and the row slides sideways under
+   one where the window is too narrow for them all, none of them clipped. */
+.toolbar.touch { font-size: 16px; }
+.toolbar.touch .tools { gap: 4px; padding: 0 8px; overflow-x: auto; overflow-y: hidden; }
+.toolbar.touch .tool { height: 40px; min-width: 40px; padding: 0 11px; border-radius: 9px; }
+.toolbar.touch .middle { flex: none; overflow: visible; gap: 4px; }
+.toolbar.touch .b, .toolbar.touch .i, .toolbar.touch .u { font-size: 19px; }
+.toolbar.touch .caret { font-size: 11px; }";
 
 /// An arrow turning back to the left, and its mirror.
 const UNDO: &str = "M5.5 3.5 L2.5 6.5 L5.5 9.5 M2.5 6.5 H10 A3.5 3.5 0 0 1 10 13.5 H7";
@@ -142,7 +150,7 @@ fn Toolbar(props: ToolbarProps) -> Element {
                 refuses_keys: true,
                 entries,
                 top: Some(chrome_height() + 2.0),
-                height: 26.0,
+                height: if touch() { 40.0 } else { 26.0 },
                 onpick: move |i: usize| {
                     if let Some(cmd) = commands.get(i).cloned() {
                         app::post(AppEvent::Command(id, cmd));
@@ -165,10 +173,12 @@ fn Toolbar(props: ToolbarProps) -> Element {
     let rich = !c.source_view;
     let m = |k| c.marks.contains(k);
     let height = chrome_height();
+    let row = toolbar();
+    let class = if touch() { "toolbar touch" } else { "toolbar" };
     rsx! {
-        div { class: "toolbar", style: "height: {height}px",
+        div { class, style: "height: {height}px",
             onmousedown: move |e: MouseEvent| e.prevent_default(),
-            div { class: "tools", style: "height: {TOOLBAR}px",
+            div { class: "tools", style: "height: {row}px",
                 {file}
                 {popup(style, "Style", menus::style())}
                 span { class: "gap" }

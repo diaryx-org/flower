@@ -31,6 +31,7 @@ mod pictures;
 pub mod print;
 #[path = "../desktop/spelling.rs"]
 pub mod spelling;
+mod touch;
 
 use std::cell::RefCell;
 use std::path::PathBuf;

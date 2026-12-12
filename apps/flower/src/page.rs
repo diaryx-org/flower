@@ -190,6 +190,8 @@ pub fn DocumentPage() -> Element {
         || init.shell.clone() as Rc<dyn Host>,
     );
     use_hook(|| {
+        // A finger's menu is the page's own, asked for by the editor.
+        ed.set_touch_menu(true);
         *init.made.editor.borrow_mut() = Some(ed.clone());
         init.made.chrome.set(Some(chrome));
     });
@@ -749,12 +751,29 @@ impl Page {
         if self.front().is_some() {
             return None;
         }
+        // Under an open menu or dialog a finger is the menu's: it scrolls a
+        // long one, and neither the pages nor the editor behind it.
+        if self.unit().is_some_and(|u| u.is_open()) {
+            *self.fingers.borrow_mut() = Fingers::default();
+            self.held.set(None);
+            return Some(false);
+        }
+        // Where a menu the finger calls up opens.
+        if pressed.is_some() {
+            self.pointer.set(Some(at));
+        }
         let pages = self.pages()?.clone();
         let now = flower_doc_editor::clock::ms();
         let heard = self
             .fingers
             .borrow_mut()
             .hear(id, at, pressed, primary, pages.under(at), now);
+        // The editor under the pages hears a finger of theirs come down and
+        // lift, and nothing between: that its taps are a finger's, that a
+        // glide of its own stops, and how long the finger stayed.
+        if pressed.is_some() && heard != Fingered::Editors {
+            self.with_editor(|ed, _| ed.window_event(event));
+        }
         match heard {
             Fingered::Editors => return None,
             Fingered::Quiet => {}

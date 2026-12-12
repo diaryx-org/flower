@@ -242,6 +242,11 @@ pub struct State {
     /// Whether the page was gliding when the last finger went down: that
     /// finger caught it, and the tap Blitz sends as it comes up is not one.
     pub caught: Cell<bool>,
+    /// Whether a finger calls up the host's menu ([`Editor::set_touch_menu`]).
+    pub touch_menu: Cell<bool>,
+    /// The last finger stayed where it came down for as long as a long
+    /// press takes: the tap Blitz sends as it comes up asks for the menu.
+    pub held: Cell<bool>,
     /// The runtime and the component the editor was made in, where a glide
     /// runs: it ends with them.
     pub home: Option<(Rc<dioxus::core::Runtime>, dioxus::core::ScopeId)>,
@@ -460,6 +465,8 @@ impl Editor {
             tracker: RefCell::default(),
             glide: Cell::new(0),
             caught: Cell::new(false),
+            touch_menu: Cell::new(false),
+            held: Cell::new(false),
             home: dioxus::core::Runtime::try_current()
                 .and_then(|rt| rt.try_current_scope_id().map(|id| (rt, id))),
             described: RefCell::default(),
@@ -903,6 +910,16 @@ impl Editor {
     /// forward. A drag let go far enough that way is [`Host::turn`].
     pub fn set_turns(&self, back: bool, forward: bool) {
         self.st.turns.set((back, forward));
+    }
+
+    /// Whether a finger calls up the host's menu ([`Host::context_menu`]),
+    /// which a mouse does by its secondary button: by a long press, which
+    /// selects the word under it unless it lands in the selection, and by a
+    /// tap that leaves a selection (a second tap, on a word). For a host
+    /// whose menu is the editor's to ask for; one that shows a platform's
+    /// own over the selection leaves this off, as it starts.
+    pub fn set_touch_menu(&self, on: bool) {
+        self.st.touch_menu.set(on);
     }
 
     /// Show `aside` in the status line, before the word count: a host's

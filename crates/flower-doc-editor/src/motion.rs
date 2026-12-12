@@ -336,7 +336,12 @@ impl Editor {
                     line,
                     x,
                     extend: false,
-                    mode: PressMode::Place,
+                    // A long press is a finger's secondary button.
+                    mode: if st.held.replace(false) {
+                        PressMode::Context
+                    } else {
+                        PressMode::Place
+                    },
                 }
             }
             Pointer::Tap { .. } => return,
@@ -413,6 +418,12 @@ impl Editor {
                     .is_some_and(|a| a.min(doc.caret) <= at && at <= a.max(doc.caret));
                 if !inside {
                     place(&mut doc, spot, false);
+                    // A finger's long press takes the word it is on, as a
+                    // phone's text view does: there is something to copy.
+                    if st.touch_mode.get() {
+                        let at = doc.caret;
+                        doc.select_word_at(at);
+                    }
                 }
             }
         }
@@ -432,6 +443,10 @@ impl Editor {
                         // caret left where the click put it.
                         self.offer_footnote_label();
                     }
+                } else if st.touch_mode.get() && st.touch_menu.get() {
+                    // A finger's tap that left a selection (its second, on a
+                    // word): the menu over it, as a phone's text view shows.
+                    self.context_menu();
                 }
             }
             PressMode::Follow => {

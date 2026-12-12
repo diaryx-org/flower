@@ -157,7 +157,11 @@ Chromium on Linux, driven through its DevTools protocol:
   (`pointer: coarse`), and slides sideways under it where the window is too
   narrow for its tools. A phone's keyboard is raised by a tap on the
   document and by nothing else (the app's `platform/web/touch.rs`): a
-  scroll does not raise it, and leaves it up where it is. The keyboard on an
+  scroll does not raise it, and leaves it up where it is. A long press takes
+  the word under it and opens the menu a right-click does (Cut, Copy,
+  Paste), as does a second tap on a word and letting go of a selection's
+  handle (the widget's `set_touch_menu`); while a menu or a dialog is open a
+  finger is its alone, and scrolls nothing behind it. The keyboard on an
   iPhone, by hand; the rest with Chrome's touch emulation.
 - `?trace` in the address writes the editor's trace (`FLOWER_TRACE`, on a
   desktop) to the console.

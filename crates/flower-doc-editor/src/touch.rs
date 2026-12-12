@@ -29,6 +29,11 @@ pub const KEYBOARD_ON_TAP: bool = cfg!(any(target_os = "ios", target_os = "andro
 /// a tap: the caret stays where it was.
 const SLOP: f64 = 8.0;
 
+/// A finger that stays where it came down this long, in milliseconds, has
+/// pressed long: the menu, where the host has the editor ask for it
+/// ([`Editor::set_touch_menu`]).
+const HOLD: f64 = 450.0;
+
 /// How far from a grab handle's knob, in CSS pixels, a finger still takes
 /// it: the 44-point target a phone gives a control, for a knob of ten.
 const REACH: f64 = 22.0;
@@ -52,6 +57,8 @@ pub struct Touch {
     x: f64,
     y: f64,
     top: f64,
+    /// When it came down, by [`crate::clock::ms`].
+    at: f64,
     scrolling: bool,
     /// Dragged sideways first: the page is being turned, not scrolled.
     turning: bool,
@@ -80,10 +87,12 @@ impl Editor {
             let grip = st.touch_mode.get().then(|| self.grip_at(x, y)).flatten();
             st.touch_mode.set(true);
             st.gripped.set(grip.is_some());
+            st.held.set(false);
             st.touch.set(Some(Touch {
                 x,
                 y,
                 top: self.top(),
+                at: crate::clock::ms(),
                 scrolling: false,
                 turning: false,
                 grip,
@@ -101,6 +110,9 @@ impl Editor {
         if st.touch.get().is_some_and(|t| t.grip.is_some()) {
             st.touch.set(None);
             self.repaint();
+            if st.touch_menu.get() {
+                self.context_menu();
+            }
             return;
         }
         // A turn let go: far enough is a turn, short of it a change of mind,
@@ -125,7 +137,15 @@ impl Editor {
             self.start_glide(vel);
             return;
         }
-        st.touch.set(None);
+        // It stayed where it came down, and long enough: the tap Blitz makes
+        // of it is a long press's. A host that scrolls what is over the
+        // editor itself sends the press and the lift and no move between, so
+        // how far apart the two are is asked here too.
+        if let Some(t) = st.touch.take() {
+            let still = (x - t.x).hypot(y - t.y) <= SLOP;
+            st.held
+                .set(st.touch_menu.get() && still && crate::clock::ms() - t.at >= HOLD);
+        }
     }
 
     /// A finger moved, to `at` in physical pixels.

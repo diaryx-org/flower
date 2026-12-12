@@ -483,13 +483,17 @@ fn set_media_rows_reserves_blank_filler_rows_the_frontend_paints_over() {
         d.vmap.rows[span.start].media.is_some(),
         "mark rides the first row"
     );
-    for r in (span.start + 1)..span.end {
-        assert!(d.vmap.rows[r].decoration, "filler row {r} is decoration");
-        assert!(d.vmap.rows[r].glyphs.is_empty(), "filler row {r} is blank");
-        assert!(
-            d.vmap.rows[r].media.is_none(),
-            "only the first row is marked"
-        );
+    for (r, row) in d
+        .vmap
+        .rows
+        .iter()
+        .enumerate()
+        .take(span.end)
+        .skip(span.start + 1)
+    {
+        assert!(row.decoration, "filler row {r} is decoration");
+        assert!(row.glyphs.is_empty(), "filler row {r} is blank");
+        assert!(row.media.is_none(), "only the first row is marked");
     }
 }
 

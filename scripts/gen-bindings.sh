@@ -16,7 +16,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/packages/flower-swift/uniffi-generated"
 
 echo "▸ Building flower-ffi (host) for bindgen introspection…"
-cargo build --manifest-path "$ROOT/Cargo.toml" -p flower-ffi
+"$ROOT/scripts/cargo.sh" build -p flower-ffi
 
 # The host cdylib the generator introspects: .dylib on macOS, .so on Linux. The
 # generated Swift is identical either way — it comes from the embedded UniFFI
@@ -32,7 +32,7 @@ echo "▸ Generating UniFFI Swift binding + C module…"
 mkdir -p "$STAGE/out/Sources/FlowerFFI" "$STAGE/out/headers"
 # --no-format: the committed output must not depend on whether this machine
 # happens to have swiftformat on PATH — CI's runner never does.
-cargo run -q --manifest-path "$ROOT/Cargo.toml" -p flower-ffi --features bindgen --bin uniffi-bindgen -- \
+"$ROOT/scripts/cargo.sh" run -q -p flower-ffi --features bindgen --bin uniffi-bindgen -- \
   generate "$LIB" --language swift --no-format --out-dir "$STAGE/gen"
 mv "$STAGE/gen/flower_ffi.swift" "$STAGE/out/Sources/FlowerFFI/flower_ffi.swift"
 cp "$STAGE/gen/flower_ffiFFI.h" "$STAGE/out/headers/"

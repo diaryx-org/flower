@@ -1,15 +1,16 @@
 # Features for crates under Blitz that Diaryx's app enables and flower's own
-# dependencies do not, so that corgi unifies them the same way in the three
+# dependencies do not, so that they are unified the same way in the three
 # workspaces that build Blitz (flower, ~/Projects/diaryx's app,
-# ~/Projects/kdbx's window). corgi keys an artifact on its crate's features
-# and on every dependency's, so one feature apart near the bottom rebuilds
-# Stylo, Blitz and wgpu above it rather than taking them from corgi's shared
-# store. Nothing here is called; it is a workspace-hack, as cargo-hakari
+# ~/Projects/kdbx's window). Forge's store keys an artifact on its crate's
+# features and on every dependency's, so one feature apart near the bottom
+# rebuilds Stylo, Blitz and wgpu above it rather than taking them from the
+# store the three share. Nothing here is called; it is a workspace-hack, as cargo-hakari
 # would generate one, against the other workspaces. Diaryx's
 # apps/diaryx/Cargo.toml and kdbx's app/stack carry flower's features the
 # other way; keep the three in step. To regenerate when a lock file moves:
-# build each app with corgi and compare their reports' units in
-# ~/.cache/corgi/reports (each unit's `features`), for the crates
+# build each app with Forge, whose last line says how many units came from
+# the store and how many it compiled, and ask `forge store explain PACKAGE`
+# how a rebuilt package's stored variants differ, for the crates
 # dioxus-native depends on.
 [package]
 name = "flower-stack"
@@ -18,19 +19,22 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Features only: the feature set flower shares with Diaryx and kdbx for the crates under Blitz, so corgi builds the stack once."
+description = "Features only: the feature set flower shares with Diaryx and kdbx for the crates under Blitz, so the shared store builds the stack once."
 
 [lib]
 path = "src/lib.rs"
 
-# Only on the desktops the three build for: a browser's build resolves apart
-# (corgi.toml's roots), and nothing here is built there.
+# Only on the desktops the three build for: a browser's build resolves apart,
+# and nothing here is built there.
 [target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
 # Blitz's file input and its dialog, the woff decoder, ICU's text-transform,
 # Blitz's HTML parser and the Mac's emboldening: Diaryx's app enables them
-# through dioxus-native.
+# through dioxus-native. And `vello`, the renderer flower's app draws with
+# (apps/flower), which adds nothing to the app's build: dioxus-native
+# compiles with no renderer chosen only as a compile error, and this crate is
+# checked alone (`cargo xtask package-isolation`).
 dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [
-    "apple-font-embolden", "file-dialog", "html", "text-transform-icu", "woff",
+    "apple-font-embolden", "file-dialog", "html", "text-transform-icu", "vello", "woff",
 ] }
 blitz-dom = { version = "=0.3.0-beta.6", features = ["file-input", "woff"] }
 blitz-shell = { version = "=0.3.0-beta.6", default-features = false, features = ["file-dialog"] }

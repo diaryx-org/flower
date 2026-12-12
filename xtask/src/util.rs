@@ -23,7 +23,7 @@ use std::process::Command;
 /// alias in `.cargo/config.toml` hands us the truth for free. The walk up from
 /// the executable covers a binary invoked directly out of `target/`. There is
 /// no compile-time last resort: a binary that named its checkout could not be
-/// kept in corgi's store, which every checkout builds from.
+/// shared from Forge's store, which every checkout builds from.
 pub fn root() -> PathBuf {
     from_manifest_dir(std::env::var_os("CARGO_MANIFEST_DIR").map(PathBuf::from))
         .or_else(|| {

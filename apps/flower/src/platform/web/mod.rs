@@ -143,6 +143,11 @@ pub fn net(proxy: &BlitzShellProxy) -> Arc<dyn blitz_traits::net::NetProvider> {
     blitz_net::Provider::shared(Some(Arc::new(proxy.clone()) as _))
 }
 
+/// How much of the page's foot an on-screen keyboard covers, in CSS pixels.
+pub fn covered() -> f64 {
+    touch::covered()
+}
+
 /// Run `f` on the handler's next turn.
 pub fn later(f: impl FnOnce() + 'static) {
     app::on_turn(f);

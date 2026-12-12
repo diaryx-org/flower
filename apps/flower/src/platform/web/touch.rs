@@ -90,6 +90,38 @@ fn keyboard_up() -> bool {
     }
 }
 
+thread_local! {
+    /// How much of the canvas's foot a keyboard covers, in CSS pixels.
+    static COVERED: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
+
+/// How much of the page's foot an on-screen keyboard covers, in CSS pixels:
+/// the page lays out above it ([`crate::page::Page::size`]). The page around
+/// the canvas measures it (`index.html`).
+pub fn covered() -> f64 {
+    COVERED.get()
+}
+
+/// Read what the page says is covered; the pages are laid out again if it
+/// has changed.
+fn cover() {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let now = js_sys::Reflect::get(&window, &"__flowerCovered".into())
+        .ok()
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0);
+    if COVERED.replace(now) != now {
+        super::later(|| {
+            for page in crate::app::pages() {
+                page.place();
+                page.window.request_redraw();
+            }
+        });
+    }
+}
+
 /// Whether a focus the canvas takes now is a finger's that came down while
 /// no keyboard was up: the canvas keeps it, and none rises.
 pub fn keeps_canvas() -> bool {
@@ -122,6 +154,12 @@ pub fn listen(field: &Rc<Field>) {
         );
         f.forget();
     };
+    // A keyboard came up or went down over the page.
+    cover();
+    let covered = Closure::<dyn FnMut(web_sys::Event)>::new(|_| cover());
+    let _ =
+        window.add_event_listener_with_callback("flower-covered", covered.as_ref().unchecked_ref());
+    covered.forget();
     let finger = |e: &PointerEvent| e.pointer_type() == "touch";
 
     let held = field.clone();

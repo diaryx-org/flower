@@ -926,11 +926,19 @@ impl Page {
         }
     }
 
-    /// The page's size in CSS pixels.
+    /// The page's size in CSS pixels: the window's, less what a keyboard
+    /// covers of it in a browser that draws one over the page.
     pub fn size(&self) -> (f64, f64) {
         let size = self.window.surface_size();
         let s = self.window.scale_factor();
-        (size.width as f64 / s, size.height as f64 / s)
+        #[cfg(target_arch = "wasm32")]
+        let covered = platform::covered();
+        #[cfg(not(target_arch = "wasm32"))]
+        let covered = 0.0;
+        (
+            size.width as f64 / s,
+            (size.height as f64 / s - covered).max(0.0),
+        )
     }
 
     /// Put the editor's box below the toolbar, the window's width less the

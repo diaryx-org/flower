@@ -256,6 +256,121 @@ mod tests {
         });
     }
 
+    /// A finger that stays put for a long press takes the word under it,
+    /// for the menu the host is then asked for; one that comes straight up
+    /// places the caret and takes nothing.
+    #[test]
+    fn a_fingers_long_press_takes_the_word_under_it() {
+        use dioxus_native::winit::dpi::PhysicalPosition;
+        use dioxus_native::winit::event::{ButtonSource, ElementState, FingerId, WindowEvent};
+        use dioxus_vdom::ScopeId;
+
+        let src = "First word.\n";
+        let (document, ed, _) = crate::sheet::offscreen(
+            src,
+            flower_doc::Format::Markdown,
+            flower_doc_editor::Look::default(),
+            Some((800.0, 600.0)),
+        )
+        .expect("an editor");
+        let finger = |state: ElementState| WindowEvent::PointerButton {
+            device_id: None,
+            state,
+            position: PhysicalPosition::new(60.0, 40.0),
+            primary: true,
+            button: ButtonSource::Touch {
+                finger_id: FingerId::from_raw(0),
+                force: None,
+            },
+            is_macos_activation_click: false,
+        };
+        let tap = Pointer::Tap {
+            at: Target::Row(0),
+            line: 0,
+            x: 20.0,
+        };
+        let selected = || {
+            let d = ed.doc();
+            d.selection().map(|(s, e)| d.source[s..e].to_string())
+        };
+        document.vdom.runtime().in_scope(ScopeId::ROOT, || {
+            ed.set_touch_menu(true);
+            ed.doc().select_range(0, 0);
+            // A tap: down and straight up.
+            ed.window_event(&finger(ElementState::Pressed));
+            ed.window_event(&finger(ElementState::Released));
+            ed.pointer(tap);
+            assert_eq!(selected(), None);
+            // Long enough for another tap there not to be a second one, then
+            // a finger that stays.
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            ed.window_event(&finger(ElementState::Pressed));
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            ed.window_event(&finger(ElementState::Released));
+            ed.pointer(tap);
+            assert_eq!(selected().as_deref(), Some("First"));
+            // A tap on the selection leaves it selected, for the menu; one
+            // off it places the caret.
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            ed.window_event(&finger(ElementState::Pressed));
+            ed.window_event(&finger(ElementState::Released));
+            ed.pointer(tap);
+            assert_eq!(selected().as_deref(), Some("First"));
+            // A tap beside the caret, once the taps that put it there are
+            // over, is one on it: the menu, and the caret left where it is.
+            ed.doc().select_range(0, 0);
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            ed.window_event(&finger(ElementState::Pressed));
+            ed.window_event(&finger(ElementState::Released));
+            ed.pointer(tap);
+            let put = ed.doc().caret;
+            ed.doc().select_range(put + 1, put + 1);
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            ed.window_event(&finger(ElementState::Pressed));
+            ed.window_event(&finger(ElementState::Released));
+            ed.pointer(tap);
+            let caret = ed.doc().caret;
+            assert_eq!((caret, selected()), (put + 1, None));
+            // A handle a host draws itself, taken by a finger: that end
+            // goes where it is dragged, and never past the other.
+            ed.doc().select_range(0, 5);
+            assert!(ed.take_grip(true));
+            ed.drag_grip_to(10);
+            assert_eq!(selected().as_deref(), Some("First word"));
+            ed.drag_grip_to(0);
+            assert_eq!(selected().as_deref(), Some("First word"));
+            ed.window_event(&finger(ElementState::Released));
+            assert!(!ed.dragging_grip());
+            // Two taps take a word, and open nothing over it.
+            ed.doc().select_range(0, 0);
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            for _ in 0..2 {
+                ed.window_event(&finger(ElementState::Pressed));
+                ed.window_event(&finger(ElementState::Released));
+                ed.pointer(tap);
+            }
+            assert_eq!(selected().as_deref(), Some("First"));
+            // A host hides the caret where typing would go nowhere, and a
+            // document only to be read has none.
+            assert!(ed.shows_caret());
+            ed.set_idle(true);
+            assert!(!ed.shows_caret());
+            ed.set_idle(false);
+            ed.doc().set_read_only(true);
+            assert!(!ed.shows_caret());
+            ed.doc().set_read_only(false);
+            // A host that shows a menu of its own asks for none of this.
+            ed.set_touch_menu(false);
+            ed.doc().select_range(0, 0);
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            ed.window_event(&finger(ElementState::Pressed));
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            ed.window_event(&finger(ElementState::Released));
+            ed.pointer(tap);
+            assert_eq!(selected(), None);
+        });
+    }
+
     /// A press on the pages is the editor's own: placed at the byte the
     /// page found, and a second on the same line selects the word, by the
     /// editor's counting.

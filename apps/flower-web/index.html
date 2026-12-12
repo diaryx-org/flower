@@ -64,6 +64,39 @@
       }),
     };
   };
+  // A phone's keyboard, where it covers the page rather than shortening it
+  // (Safari): the window stays as tall as it was and only the visual
+  // viewport says what is left to see. The app is told how much of the
+  // canvas's foot is covered (`window.__flowerCovered`, and an event when it
+  // changes) and lays itself out in what shows, its status line on the
+  // keyboard and the caret followed into view. The canvas keeps its size:
+  // made shorter, it showed its last frame squeezed until the next was
+  // drawn. `?keyboard=N` pretends one N pixels tall, to try it where there
+  // is none.
+  const seen = window.visualViewport;
+  const pretend = Number(new URLSearchParams(location.search).get("keyboard")) || 0;
+  window.__flowerCovered = 0;
+  if (seen) {
+    const fit = () => {
+      const whole = document.documentElement.clientHeight;
+      const under = whole - (seen.height - pretend);
+      // Not a pinch of the page, which also shrinks what is seen; and more
+      // than any bar a browser slides in.
+      const covered = seen.scale === 1 && under > 120 ? Math.round(under) : 0;
+      if (covered !== window.__flowerCovered) {
+        window.__flowerCovered = covered;
+        dispatchEvent(new Event("flower-covered"));
+      }
+      // Safari moves the page up under a keyboard to show what has the
+      // focus; everything is in view already, so it is put back.
+      if (covered && (seen.offsetTop > 0 || scrollY > 0)) scrollTo(0, 0);
+    };
+    seen.addEventListener("resize", fit);
+    seen.addEventListener("scroll", fit);
+    addEventListener("resize", fit);
+    fit();
+  }
+
   // Blitz draws through WebGPU; its WebGL 2 path does not work yet
   // (README.md). Say so, rather than leave a blank page and a panic.
   const adapter = navigator.gpu && (await navigator.gpu.requestAdapter().catch(() => null));

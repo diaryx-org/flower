@@ -79,6 +79,12 @@ pub struct PagesView {
     pub error: Option<String>,
     pub caret: Option<PageBox>,
     pub selection: Vec<PageBox>,
+    /// Whether the selection has grab handles at its ends: the editor was
+    /// last touched by a finger ([`flower_doc_editor::Editor::touching`]).
+    pub grips: bool,
+    /// Whether the caret is drawn: the editor shows it
+    /// ([`flower_doc_editor::Editor::shows_caret`]).
+    pub carets: bool,
     /// The host's highlights ([`flower_doc::Highlight`]), a box for each
     /// line of each.
     pub washes: Vec<Wash>,
@@ -152,6 +158,28 @@ impl PagesView {
         (x, y, b.width * s, b.height * s)
     }
 
+    /// A box on a page as the window's, scrolled and zoomed as the view is:
+    /// left, top, width, height.
+    pub fn window_box(&self, b: &PageBox) -> (f64, f64, f64, f64) {
+        let (x, y, w, h) = self.content_box(b);
+        let z = self.scroll.zoom;
+        (
+            self.left + x * z - self.scroll.x,
+            self.top() + y * z - self.scroll.y,
+            w * z,
+            h * z,
+        )
+    }
+
+    /// The selection's two ends in the window, each its x, its line's top
+    /// and its line's height: where its grab handles stand.
+    pub fn ends(&self) -> Option<[(f64, f64, f64); 2]> {
+        let (first, last) = (self.selection.first()?, self.selection.last()?);
+        let (x0, y0, _, h0) = self.window_box(first);
+        let (x1, y1, w1, h1) = self.window_box(last);
+        Some([(x0, y0, h0), (x1 + w1, y1, h1)])
+    }
+
     /// Scroll just far enough that `b` is in view, with a few lines' room.
     pub fn reveal(&mut self, b: PageBox) {
         let rect = self.content_box(&b);
@@ -200,6 +228,9 @@ pub const CSS: &str = "
 .pages .card > div { transform-origin: 0 0; }
 .pages .caret { position: absolute; width: 1.5px; background: #1d4ed8; }
 .pages .selected { position: absolute; background: rgba(37, 99, 235, 0.25); }
+.pages .grip { position: absolute; width: 2px; background: #2563eb; pointer-events: none; }
+.pages .knob { position: absolute; width: 10px; height: 10px; border-radius: 5px;
+               background: #2563eb; pointer-events: none; }
 .pages .wash { position: absolute; background: rgba(250, 204, 21, 0.32); pointer-events: none; }
 .pages .washmark { position: absolute; width: 10px; height: 10px; border-radius: 5px; cursor: pointer;
                    background: rgba(202, 138, 4, 0.85); }
@@ -305,7 +336,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
         let (x, y, w, h) = v.content_box(b);
         (x * z, y * z, w * z, h * z)
     };
-    let caret = v.caret.map(|b| at(&b));
+    let caret = v.caret.filter(|_| v.carets).map(|b| at(&b));
     // The host draws a card at the editor's scale, a CSS pixel to three
     // quarters of a point; on the pages it is scaled as they are.
     let card_scale = s * z * 0.75;
@@ -315,6 +346,14 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
         .map(|c| (at(&c.at), c.directive.clone()))
         .collect();
     let selection: Vec<_> = v.selection.iter().map(at).collect();
+    // A finger's grab handles, as the editor's rows draw them: a stem down
+    // each end's line, a knob over the start's and under the end's.
+    let grips = match (v.grips, selection.first(), selection.last()) {
+        (true, Some(&(x0, y0, _, h0)), Some(&(x1, y1, w1, h1))) => {
+            Some(((x0, y0, h0), (x1 + w1, y1, h1)))
+        }
+        _ => None,
+    };
     // A highlight's wash; its marker in the page's left margin, level
     // with its first line.
     let washes: Vec<_> = v
@@ -513,7 +552,12 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                     div { key: "s{i}", class: "selected",
                         style: "left: {x}px; top: {y}px; width: {w}px; height: {h}px" }
                 }
-                if let Some((x, y, _, h)) = caret {
+                if let Some(((x0, y0, h0), (x1, y1, h1))) = grips {
+                    div { class: "grip", style: "left: {x0 - 1.0}px; top: {y0}px; height: {h0}px" }
+                    div { class: "knob", style: "left: {x0 - 5.0}px; top: {y0 - 10.0}px" }
+                    div { class: "grip", style: "left: {x1 - 1.0}px; top: {y1}px; height: {h1}px" }
+                    div { class: "knob", style: "left: {x1 - 5.0}px; top: {y1 + h1}px" }
+                } else if let Some((x, y, _, h)) = caret {
                     div { class: "caret", style: "left: {x}px; top: {y}px; height: {h}px" }
                 }
             }

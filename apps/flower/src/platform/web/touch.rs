@@ -90,6 +90,65 @@ fn keyboard_up() -> bool {
     }
 }
 
+thread_local! {
+    /// Whether the field was given the keys by a hand: a tap on the
+    /// document, or a key. Until then, and once it has let go of them, a
+    /// page under a finger shows no caret.
+    static ENGAGED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the caret is hidden: what points at the page is a finger, and
+/// the field has not the keys by a hand's doing, so there is no keyboard
+/// to type with. A phone's page opens so, and is so again once the
+/// keyboard is put away.
+pub fn idle() -> bool {
+    crate::page::touch() && !ENGAGED.get()
+}
+
+/// The field took the keys by a hand's doing (`on`), or let go of them.
+pub fn engage(on: bool) {
+    if ENGAGED.replace(on) != on {
+        super::later(|| {
+            for page in crate::app::pages() {
+                page.with_editor(|ed, _| ed.set_idle(idle()));
+                page.window.request_redraw();
+            }
+        });
+    }
+}
+
+thread_local! {
+    /// How much of the canvas's foot a keyboard covers, in CSS pixels.
+    static COVERED: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
+
+/// How much of the page's foot an on-screen keyboard covers, in CSS pixels:
+/// the page lays out above it ([`crate::page::Page::size`]). The page around
+/// the canvas measures it (`index.html`).
+pub fn covered() -> f64 {
+    COVERED.get()
+}
+
+/// Read what the page says is covered; the pages are laid out again if it
+/// has changed.
+fn cover() {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let now = js_sys::Reflect::get(&window, &"__flowerCovered".into())
+        .ok()
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0);
+    if COVERED.replace(now) != now {
+        super::later(|| {
+            for page in crate::app::pages() {
+                page.place();
+                page.window.request_redraw();
+            }
+        });
+    }
+}
+
 /// Whether a focus the canvas takes now is a finger's that came down while
 /// no keyboard was up: the canvas keeps it, and none rises.
 pub fn keeps_canvas() -> bool {
@@ -122,6 +181,25 @@ pub fn listen(field: &Rc<Field>) {
         );
         f.forget();
     };
+    // The field let go of the keys, and has not taken them straight back
+    // (as it does from the canvas, `field.rs`): the keyboard was put away.
+    let left = field.clone();
+    let blurred = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+        let field = left.clone();
+        super::later(move || {
+            if !field.has_focus() {
+                engage(false);
+            }
+        });
+    });
+    field.on_blur(blurred.as_ref().unchecked_ref());
+    blurred.forget();
+    // A keyboard came up or went down over the page.
+    cover();
+    let covered = Closure::<dyn FnMut(web_sys::Event)>::new(|_| cover());
+    let _ =
+        window.add_event_listener_with_callback("flower-covered", covered.as_ref().unchecked_ref());
+    covered.forget();
     let finger = |e: &PointerEvent| e.pointer_type() == "touch";
 
     let held = field.clone();
@@ -203,7 +281,15 @@ pub fn listen(field: &Rc<Field>) {
             && on_document(tap.y, tap.open)
         {
             FINGERS.with_borrow_mut(|f| f.quiet = false);
+            // A field that has the focus already, with no keyboard up, was
+            // given it by the page and not by a hand (Safari gives it to a
+            // field whose selection is set): taking it again asks for
+            // nothing, so it is let go of first.
+            if field.has_focus() {
+                field.blur();
+            }
             field.focus();
+            engage(true);
         }
     });
     let _ = window.add_event_listener_with_callback_and_bool(

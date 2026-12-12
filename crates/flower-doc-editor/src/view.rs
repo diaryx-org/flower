@@ -183,6 +183,7 @@ const REST: &str = "
 .find .count { min-width: 72px; color: var(--flower-secondary); text-align: right; }
 .find .btn { height: 22px; line-height: 22px; padding: 0 9px; background: var(--field-bg);
              border: 1px solid var(--field-border); border-radius: 5px; }
+.flower.idle .caret-in { display: none; }
 .find .caret-in { display: inline-block; width: 0; height: 16px; vertical-align: text-bottom;
                   border-left: 2px solid var(--flower-accent); margin-right: -2px; }";
 
@@ -292,6 +293,11 @@ fn render(ed: &Editor) -> Element {
     let status = sig.status.read().clone();
     let words = *sig.words.read();
     let aside = sig.aside.read().clone();
+    let text_class = if *sig.idle.read() {
+        "flower idle"
+    } else {
+        "flower"
+    };
     let look = sig.look.read().clone();
     // The editor's box, which the column is centred in and the bars are
     // pinned to; and how far a finger has slid the page aside.
@@ -327,7 +333,7 @@ fn render(ed: &Editor) -> Element {
         // cancelling the pointer event stops Blitz dispatching `mousedown`.
         // The element assistive tech is given the document's text as
         // (`access.rs`), by its id.
-        div { class: "flower", id: crate::access::TEXT_ID, style: "width: {column}px; margin-left: {margin}px; position: relative; left: {slide}px; top: {by}px; height: {height}px; overflow: hidden",
+        div { class: text_class, id: crate::access::TEXT_ID, style: "width: {column}px; margin-left: {margin}px; position: relative; left: {slide}px; top: {by}px; height: {height}px; overflow: hidden",
             // The wheel and the trackpad, in CSS pixels: a line is 20.
             onwheel: move |e: WheelEvent| {
                 e.prevent_default();

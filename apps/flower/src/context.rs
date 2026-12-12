@@ -88,27 +88,63 @@ fn look_up(page: &Page, cx: &Context) -> Option<(String, Command)> {
     .flatten()
 }
 
-/// Open the context menu at the pointer.
+/// What a finger's menu offers side by side in its first row.
+const ROW: [&str; 4] = ["Cut", "Copy", "Paste", "Select All"];
+
+/// How far a finger's menu stands from the selection: clear of a handle's
+/// knob.
+const CLEAR: f64 = 18.0;
+
+/// Open the context menu: at the pointer, or for a finger under the
+/// selection, or over it where there is no room under, so that it covers
+/// none of what it is a menu for.
 pub fn show(page: &Page, cx: &Context) {
     let Some(unit) = page.unit() else { return };
     let items = items(page, cx);
+    let touched = page.touched();
     let mut commands = Vec::new();
-    let entries: Vec<Entry> = items
-        .into_iter()
-        .map(|(label, c)| match (label, c) {
-            (None, _) => Entry::Separator,
+    // Under a finger the menu is a phone's: what is done to the selection
+    // side by side in one row, short enough to stand between the selection
+    // and a keyboard, and whatever else the place offers in rows under it.
+    let mut row = Vec::new();
+    let mut entries: Vec<Entry> = Vec::new();
+    for (label, c) in items {
+        match (label, c) {
+            (None, _) => {
+                if entries.last().is_some_and(|e| *e != Entry::Separator) {
+                    entries.push(Entry::Separator);
+                }
+            }
+            (Some(label), Some(_)) if touched.is_some() && label == "Paste and Match Style" => {}
             (Some(label), Some(c)) => {
                 commands.push(c);
-                Item::new(commands.len() - 1, label).into()
+                let item = Item::new(commands.len() - 1, label);
+                if touched.is_some() && ROW.contains(&item.label.as_str()) {
+                    row.push(item);
+                } else {
+                    entries.push(item.into());
+                }
             }
-            (Some(label), None) => Item::new(usize::MAX, label).enabled(false).into(),
-        })
-        .collect();
+            (Some(label), None) => entries.push(Item::new(usize::MAX, label).enabled(false).into()),
+        }
+    }
+    if entries.last() == Some(&Entry::Separator) {
+        entries.pop();
+    }
+    if !row.is_empty() {
+        if !entries.is_empty() {
+            entries.insert(0, Entry::Separator);
+        }
+        entries.insert(0, Entry::Palette(row));
+    }
     let commands = Rc::new(commands);
-    let at = page.pointer().unwrap_or((40.0, 80.0));
+    let (at, above) = match touched {
+        Some((x, top, bottom)) => ((x, bottom + CLEAR), bottom - top + 2.0 * CLEAR),
+        None => (page.pointer().unwrap_or((40.0, 80.0)), 0.0),
+    };
     let id = page.window.id();
     page.in_scope(|| {
-        unit.open_menu(entries, at, 0.0, move |i| {
+        unit.open_menu(entries, at, above, move |i| {
             if let Some(c) = commands.get(i).cloned() {
                 app::post(AppEvent::Command(id, c));
             }

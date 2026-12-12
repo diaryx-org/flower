@@ -190,6 +190,11 @@ pub fn DocumentPage() -> Element {
         || init.shell.clone() as Rc<dyn Host>,
     );
     use_hook(|| {
+        // A finger's menu is the page's own, asked for by the editor.
+        ed.set_touch_menu(true);
+        // On a phone there is no caret until a tap raises the keyboard.
+        #[cfg(target_arch = "wasm32")]
+        ed.set_idle(platform::idle());
         *init.made.editor.borrow_mut() = Some(ed.clone());
         init.made.chrome.set(Some(chrome));
     });
@@ -280,6 +285,9 @@ pub struct Page {
     held: Cell<Option<Held>>,
     /// The fingers on the page, and what they are doing to the pages.
     fingers: RefCell<Fingers>,
+    /// The finger that holds one of the selection's handles on the pages,
+    /// and how far below the middle of the handle's line it came down.
+    grip: Cell<Option<(FingerId, f64)>>,
     /// When the page was made: what the wheel's times count from.
     since: flower_doc_editor::clock::Instant,
 }
@@ -296,6 +304,7 @@ impl Page {
             pointer: Cell::new(None),
             touchpad: RefCell::default(),
             fingers: RefCell::default(),
+            grip: Cell::new(None),
             held: Cell::new(None),
             since: flower_doc_editor::clock::Instant::now(),
         }
@@ -417,6 +426,28 @@ impl Page {
     /// The page's [`Unit`], once made.
     pub fn unit(&self) -> Option<Unit> {
         self.made().unit.get()
+    }
+
+    /// Where a finger's menu opens clear of: the selection's left, its top
+    /// and its bottom in the page, or the caret's with none, as the pages
+    /// or the editor draw it. `None` under a mouse, whose menu opens at the
+    /// pointer, and where neither is in view.
+    pub fn touched(&self) -> Option<(f64, f64, f64)> {
+        let ed = self.editor()?;
+        if !ed.touching() {
+            return None;
+        }
+        let (_, height) = self.size();
+        let within = |(x, top, bottom): (f64, f64, f64)| {
+            (bottom > chrome_height() && top < height).then_some((x, top, bottom))
+        };
+        if let Some(on) = self.pages().and_then(|p| p.selection_area()) {
+            return within(on);
+        }
+        let (lo, hi) = self.with_doc(|d| d.selection().unwrap_or((d.caret, d.caret)))?;
+        let (x, top, _, _) = ed.rect_of(lo, lo)?;
+        let (_, y, _, h) = ed.rect_of(hi, hi)?;
+        within((x, top, y + h))
     }
 
     /// Where the pointer last was over the page, in CSS pixels.
@@ -749,12 +780,56 @@ impl Page {
         if self.front().is_some() {
             return None;
         }
+        // Under an open menu or dialog a finger is the menu's: it scrolls a
+        // long one, and neither the pages nor the editor behind it.
+        if self.unit().is_some_and(|u| u.is_open()) {
+            *self.fingers.borrow_mut() = Fingers::default();
+            self.held.set(None);
+            return Some(false);
+        }
+        // Where a menu the finger calls up opens.
+        if pressed.is_some() {
+            self.pointer.set(Some(at));
+        }
         let pages = self.pages()?.clone();
+        // A finger on one of the selection's handles, which the pages draw
+        // over the editor's, drags that end of it; lifted, the editor asks
+        // for the menu. A first finger down again is a new one, whatever
+        // lift the system kept.
+        if pressed == Some(true) && primary {
+            self.grip.set(None);
+        }
+        if let Some((holds, dy)) = self.grip.get() {
+            if holds == id && pressed.is_none() {
+                if let Some(to) = pages.offset_at((at.0, at.1 - dy)) {
+                    self.with_editor(|ed, _| ed.drag_grip_to(to));
+                    self.window.request_redraw();
+                }
+            } else if holds == id {
+                self.grip.set(None);
+                self.with_editor(|ed, _| ed.window_event(event));
+            }
+            return Some(false);
+        }
+        if pressed == Some(true)
+            && let Some((end, dy)) = pages.grip_at(at)
+            && self.with_editor(|ed, _| ed.take_grip(end)) == Some(true)
+        {
+            self.stop_throws();
+            self.grip.set(Some((id, dy)));
+            return Some(false);
+        }
         let now = flower_doc_editor::clock::ms();
         let heard = self
             .fingers
             .borrow_mut()
             .hear(id, at, pressed, primary, pages.under(at), now);
+        // The editor under the pages hears a finger of theirs come down and
+        // lift, and nothing between: that its taps are a finger's, that a
+        // glide of its own stops, and how long the finger stayed.
+        if pressed.is_some() && heard != Fingered::Editors {
+            self.with_editor(|ed, _| ed.window_event(event));
+        }
         match heard {
             Fingered::Editors => return None,
             Fingered::Quiet => {}
@@ -854,11 +929,19 @@ impl Page {
         }
     }
 
-    /// The page's size in CSS pixels.
+    /// The page's size in CSS pixels: the window's, less what a keyboard
+    /// covers of it in a browser that draws one over the page.
     pub fn size(&self) -> (f64, f64) {
         let size = self.window.surface_size();
         let s = self.window.scale_factor();
-        (size.width as f64 / s, size.height as f64 / s)
+        #[cfg(target_arch = "wasm32")]
+        let covered = platform::covered();
+        #[cfg(not(target_arch = "wasm32"))]
+        let covered = 0.0;
+        (
+            size.width as f64 / s,
+            (size.height as f64 / s - covered).max(0.0),
+        )
     }
 
     /// Put the editor's box below the toolbar, the window's width less the

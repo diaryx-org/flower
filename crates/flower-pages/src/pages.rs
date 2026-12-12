@@ -673,6 +673,16 @@ impl Pages {
         }) else {
             return;
         };
+        // A finger's selection has handles.
+        let touch = self.with_editor(|ed| ed.touching()).unwrap_or(false);
+        if self.peek(|v| v.grips) != touch {
+            self.with_view(|mut v| v.write().grips = touch);
+        }
+        // And no caret where the editor shows none.
+        let carets = self.with_editor(|ed| ed.shows_caret()).unwrap_or(true);
+        if self.peek(|v| v.carets) != carets {
+            self.with_view(|mut v| v.write().carets = carets);
+        }
         let laid = self.laid.borrow().clone();
         // The caret, the selection, and the source they are places in: the
         // document's, or while an edit's pages are waited for, those the
@@ -869,6 +879,60 @@ impl Pages {
     pub fn under(&self, (x, y): (f64, f64)) -> bool {
         y >= self.peek(|v| v.top())
             && self.peek(|v| v.width > 0.0 && x >= v.left && x <= v.left + v.width)
+    }
+
+    /// The grab handle of the selection within a finger's reach of window
+    /// point (`x`, `y`): whether it is the end's rather than the start's,
+    /// and how far below the middle of its line the point is, which a drag
+    /// keeps so that the end follows the line the finger is over
+    /// ([`Pages::offset_at`]). The nearer, where both are in reach.
+    pub fn grip_at(&self, (x, y): (f64, f64)) -> Option<(bool, f64)> {
+        // The 44-point target a phone gives a control.
+        const REACH: f64 = 22.0;
+        self.peek(|v| {
+            let ends = v.ends().filter(|_| v.grips)?;
+            let reach = |(gx, gy, h): (f64, f64, f64), end: bool| {
+                let knob = if end { gy + h + 5.0 } else { gy - 5.0 };
+                let along = (x - gx).abs();
+                let d = if y >= gy && y <= gy + h {
+                    along
+                } else {
+                    along.hypot(y - knob)
+                };
+                (d <= REACH).then_some((d, (end, y - (gy + h / 2.0))))
+            };
+            match (reach(ends[0], false), reach(ends[1], true)) {
+                (Some(a), Some(b)) => Some(if a.0 <= b.0 { a.1 } else { b.1 }),
+                (a, b) => a.or(b).map(|(_, g)| g),
+            }
+        })
+    }
+
+    /// The byte of the document nearest window point (`x`, `y`) on the
+    /// pages.
+    pub fn offset_at(&self, (x, y): (f64, f64)) -> Option<usize> {
+        self.peek(|v| {
+            let (cx, cy) = v.scroll.to_content(x - v.left, y - v.top());
+            let (page, px, py) = v.spread().nearest(&v.sheets, cx, cy)?;
+            v.geometry.hit(page, px, py).map(|(_, at)| at)
+        })
+    }
+
+    /// Where the selection is on the pages, in the window, or the caret
+    /// with none: its first line's left and top, and its last line's bottom.
+    /// For a menu to open clear of it. `None` unless the pages are the
+    /// editor's place.
+    pub fn selection_area(&self) -> Option<(f64, f64, f64)> {
+        self.peek(|v| {
+            if !v.editing || v.width <= 0.0 {
+                return None;
+            }
+            if let Some([(x, top, _), (_, y, h)]) = v.ends() {
+                return Some((x, top, y + h));
+            }
+            let (x, y, _, h) = v.window_box(&v.caret?);
+            Some((x, y, y + h))
+        })
     }
 
     /// The caret on the pages, in the window: its left, top and height, in

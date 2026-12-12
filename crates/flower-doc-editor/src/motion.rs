@@ -324,6 +324,7 @@ impl Editor {
             } => !st.touch_mode.get() && st.doc.borrow().read_only(),
             _ => false,
         } && on_text;
+        let tapped = matches!(p, Pointer::Tap { .. });
         let p = match p {
             // A finger let go of a grab handle, not tapped the text.
             Pointer::Tap { .. } if st.gripped.get() => return,
@@ -336,7 +337,12 @@ impl Editor {
                     line,
                     x,
                     extend: false,
-                    mode: PressMode::Place,
+                    // A long press is a finger's secondary button.
+                    mode: if st.held.replace(false) {
+                        PressMode::Context
+                    } else {
+                        PressMode::Place
+                    },
                 }
             }
             Pointer::Tap { .. } => return,
@@ -384,10 +390,43 @@ impl Editor {
                 (first, off, Spot::Offset(off))
             }
         };
-        let mode = match p {
+        let mut mode = match p {
             Pointer::Press { mode, .. } => mode,
             Pointer::Drag { .. } | Pointer::Tap { .. } => PressMode::Place,
         };
+        // A finger's tap on the selection asks for the menu over it and
+        // leaves it selected, as a phone's text view does: once the taps
+        // that made the selection are over, since a tap on a word just
+        // taken is the third of them, for the block. So does a tap on the
+        // caret, where there is something to paste: one that comes after
+        // the taps that put it there, the second of which takes the word.
+        // Either may be the first of two, for the word under it, so the
+        // menu waits to see that it is not (`menu_after_taps`).
+        let mut waits = false;
+        let mut stays = false;
+        if tapped && mode == PressMode::Place && st.touch_menu.get() {
+            let doc = st.doc.borrow();
+            let at = spot_offset(&doc, spot);
+            let inside = doc.selection().is_some_and(|(s, e)| s <= at && at <= e);
+            let on_caret =
+                on_text && doc.selection().is_none() && beside(&doc.source, at, doc.caret);
+            let counting = st
+                .last_press
+                .get()
+                .is_some_and(|l| Instant::now() - l.at < MULTI_CLICK);
+            // A tap on a selection whose menu a tap has already opened is
+            // done with it: the caret goes where it lands, as it would off
+            // the selection. With everything selected there is no off it.
+            let again = inside && st.menued.get() == doc.selection();
+            if again {
+                st.menued.set(None);
+            }
+            if (inside || on_caret) && !counting && !again {
+                mode = PressMode::Context;
+                stays = on_caret;
+                waits = true;
+            }
+        }
         if mode != PressMode::Place {
             st.last_press.set(Some(Press {
                 at: Instant::now(),
@@ -408,11 +447,17 @@ impl Editor {
             PressMode::Context => {
                 let mut doc = st.doc.borrow_mut();
                 let at = spot_offset(&doc, spot);
-                let inside = doc
-                    .anchor
-                    .is_some_and(|a| a.min(doc.caret) <= at && at <= a.max(doc.caret));
-                if !inside {
+                // In a selection: an anchor left where the caret is selects
+                // nothing.
+                let inside = doc.selection().is_some_and(|(s, e)| s <= at && at <= e);
+                if !inside && !stays {
                     place(&mut doc, spot, false);
+                    // A finger's long press takes the word it is on, as a
+                    // phone's text view does: there is something to copy.
+                    if st.touch_mode.get() {
+                        let at = doc.caret;
+                        doc.select_word_at(at);
+                    }
                 }
             }
         }
@@ -440,10 +485,55 @@ impl Editor {
             }
             PressMode::Context => {
                 self.repaint();
-                self.context_menu();
+                if waits {
+                    self.menu_after_taps();
+                } else {
+                    self.context_menu();
+                }
             }
         }
     }
+
+    /// Ask for the menu once the press just counted can no longer be the
+    /// first of two: if no press has followed it by then, and the caret and
+    /// the selection are as it left them.
+    fn menu_after_taps(&self) {
+        let st = &*self.st;
+        let Some(press) = st.last_press.get() else {
+            return;
+        };
+        let Some((rt, scope)) = st.home.clone() else {
+            return self.context_menu();
+        };
+        let stood = {
+            let doc = st.doc.borrow();
+            (doc.anchor, doc.caret)
+        };
+        let ed = self.clone();
+        rt.spawn(scope, async move {
+            crate::clock::sleep(MULTI_CLICK).await;
+            let st = &*ed.st;
+            let same = st
+                .last_press
+                .get()
+                .is_some_and(|l| l.at == press.at && l.count == press.count);
+            let now = st.doc.try_borrow().ok().map(|d| (d.anchor, d.caret));
+            if same && now == Some(stood) {
+                st.menued
+                    .set(st.doc.try_borrow().ok().and_then(|d| d.selection()));
+                ed.context_menu();
+                st.window.request_redraw();
+            }
+        });
+    }
+}
+
+/// Whether bytes `a` and `b` of `source` are the same place to a finger: no
+/// more than a character apart, on one line.
+fn beside(source: &str, a: usize, b: usize) -> bool {
+    source
+        .get(a.min(b)..a.max(b))
+        .is_some_and(|s| s.chars().count() <= 1 && !s.contains('\n'))
 }
 
 /// Apply a pointer gesture at a resolved spot: a press places the caret, or

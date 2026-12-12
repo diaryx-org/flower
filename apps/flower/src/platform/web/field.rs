@@ -189,6 +189,16 @@ impl Field {
         let _ = self.area.focus_with_options(&opts);
     }
 
+    /// Call `f` when the field lets go of the focus.
+    pub fn on_blur(&self, f: &js_sys::Function) {
+        let _ = self.area.add_event_listener_with_callback("blur", f);
+    }
+
+    /// Let go of the focus.
+    pub fn blur(&self) {
+        let _ = self.area.blur();
+    }
+
     /// Whether the field has the keys.
     pub fn has_focus(&self) -> bool {
         let area: &web_sys::Element = &self.area;
@@ -346,6 +356,8 @@ impl Cx {
     }
 
     fn keydown(&self, e: &KeyboardEvent) {
+        // A key is a hand's: there is a keyboard, and so a caret.
+        super::touch::engage(true);
         // An input method's keystroke is its own, and arrives as composition.
         if e.is_composing() || e.key_code() == 229 {
             return;

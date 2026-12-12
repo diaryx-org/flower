@@ -25,12 +25,10 @@ name = "Flower"
 path = "src/main.rs"
 
 [features]
-# The renderer trial: draw with `vello-gpu` (sparse strips) and not classic
-# vello; and print each frame's times, whichever draws.
-vello-gpu = ["dep:anyrender_vello_gpu"]
 # `FLOWER_DRIVE` in a release build, for timing.
 drive = []
-frame-times = ["anyrender_vello/log_frame_times", "anyrender_vello_gpu?/log_frame_times"]
+# Print each frame's times.
+frame-times = ["dep:anyrender_vello_gpu", "anyrender_vello_gpu/log_frame_times"]
 
 [dependencies]
 # A dropped file's `file://` URI as its path (`app.rs`). Already in the tree
@@ -63,8 +61,8 @@ blitz-net = "=0.3.0-beta.6"
 blitz-traits = "=0.3.0-beta.6"
 # The renderer's scene (`renderer.rs`).
 anyrender = "0.15"
-# The renderer trial (spike/vello-gpu): Blitz's default renderer, in classic
-# vello's place when the `vello-gpu` feature is on.
+# The windows' renderer, named only to ask it for its frames' times
+# (`frame-times`).
 anyrender_vello_gpu = { version = "0.12", optional = true }
 # `apple-font-embolden`: glyphs thickened as macOS thickens its own text, and
 # not hinted, which the system never does — so the editor's text has the
@@ -92,11 +90,11 @@ flower-data-editor = { path = "../../crates/flower-data-editor" }
 # document set by Typst, edited on its pages (`pages.rs` hosts them).
 flower-pages = { path = "../../crates/flower-pages" }
 # The document type and Blitz's pieces, with the editor's features (its
-# Cargo.toml says why each): classic `vello` for emoji, `system-fonts`, `net`
+# Cargo.toml says why each): `vello-gpu`, `system-fonts`, `net`
 # for pictures read from `file:` URLs, `svg`. No `launch`: the app runs its
 # own event loop handler, which opens a window per document (`app.rs`).
 dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [
-    "net", "svg", "system-fonts", "vello", "accessibility",
+    "net", "svg", "system-fonts", "vello-gpu", "accessibility",
 ] }
 # `fs` on: a document is a file, read and written through its NSDocument.
 flower-doc = { path = "../../crates/flower-doc", default-features = false, features = [
@@ -109,9 +107,6 @@ flower-doc = { path = "../../crates/flower-doc", default-features = false, featu
 accesskit_xplat = "0.2"
 # The tree itself, where the editor's text goes in (`access.rs`).
 accesskit = "0.25"
-# The windows' renderer, built here for its antialiasing (`renderer.rs`).
-anyrender_vello = "0.16"
-vello = { version = "0.12", default-features = false }
 # Export as PDF, Print and the PDF preview (`pdf.rs`): the document set by
 # Typst, as every paged format Diaryx writes is. `pdf` without `network`: a
 # document's Typst never reaches Typst Universe from the app. `svg`: the
@@ -129,12 +124,9 @@ tokio = { version = "1", default-features = false, features = ["rt-multi-thread"
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # In a browser tab (`platform/web`, started by apps/flower-web): the same
 # app, with what a browser has in place of a desktop's. The editor without
-# arboard, which has no browser; Blitz on the GPU renderer its own wasm
-# examples draw with, classic vello's place taken by `vello-gpu`; a document
-# with no file system under it; twig-export without Typst Universe.
+# arboard, which has no browser; a document with no file system under it;
+# twig-export without Typst Universe.
 flower-doc-editor = { path = "../../crates/flower-doc-editor", default-features = false }
-# Without their default, classic vello, which dioxus-native would then
-# draw with, in the GPU renderer's place.
 flower-data-editor = { path = "../../crates/flower-data-editor", default-features = false }
 flower-pages = { path = "../../crates/flower-pages", default-features = false }
 dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [

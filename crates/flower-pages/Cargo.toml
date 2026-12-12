@@ -18,10 +18,11 @@ description = "The Reflow and Pages views for flower's Dioxus editor: the docume
 publish = false
 
 [features]
-# Blitz's classic renderer, as the editor's `vello` (its Cargo.toml says why
-# a feature): dioxus-native needs a renderer to build, and a host that cannot
-# run classic vello turns default features off and picks its own.
-default = ["vello"]
+# Blitz's renderer, as the editor's `vello-gpu` (its Cargo.toml says why a
+# feature): dioxus-native needs a renderer to build, and a host that wants
+# classic vello turns default features off and picks `vello`.
+default = ["vello-gpu"]
+vello-gpu = ["flower-doc-editor/vello-gpu"]
 vello = ["flower-doc-editor/vello"]
 
 [dependencies]
@@ -32,7 +33,7 @@ dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
     "hooks",
 ] }
 # The editor the views show the document of. Its default features (the
-# system clipboard; classic vello, above) are the host's to choose.
+# system clipboard; the renderer, above) are the host's to choose.
 flower-doc-editor = { path = "../flower-doc-editor", default-features = false }
 flower-doc = { path = "../flower-doc", default-features = false, features = [
     "syntax",

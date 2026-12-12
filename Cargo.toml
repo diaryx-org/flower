@@ -154,15 +154,6 @@ dioxus-native = { git = "https://github.com/diaryx-org/blitz", branch = "leaf", 
 # not on every frame, and turned by its EXIF orientation. Each piece of the
 # Reflow and Pages views is an SVG holding its pictures.
 anyrender_svg = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
-# The renderer dioxus-native draws with, from the fork
-# (patches/anyrender_vello/PATCH.md there): a frame latency of 2, so a Metal
-# frame does not wait for the one on screen; vello_cpu when there is no GPU;
-# and no wait on the GPU after presenting. And Vello's shaders
-# (patches/vello_shaders/PATCH.md): no reads out of bounds, which stopped an
-# iPhone 12 Pro's first frame. Both as Diaryx and kdbx take them, so the
-# renderer is the same crates for all three.
-anyrender_vello = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
-vello_shaders = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # winit's macOS backend, at the version dioxus-native pins, patched (its
 # PATCH.md, in the Blitz fork's patches/): its text input client answered no
 # questions about the text around the caret, so macOS's press-and-hold
@@ -181,9 +172,18 @@ winit-appkit = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # moved to the fork on 2026-12-09, where Diaryx and kdbx take it too. It goes
 # when wgpu stops refusing those frames.
 wgpu-hal = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
-# The renderer trial (spike/vello-gpu): the four that draw with `vello-gpu`,
-# patched in the fork (patches/*/PATCH.md there) to draw a bitmap emoji.
+# The renderer dioxus-native draws with, `vello-gpu`, and the three under
+# it, from the fork (patches/*/PATCH.md there): glyphs drawn from an atlas,
+# a bitmap emoji among them; a frame latency of 2, so a Metal frame does not
+# wait for the one on screen; and no wait on the GPU after presenting. As
+# Diaryx and kdbx take them, so the renderer is the same crates for all
+# three.
 anyrender_vello_gpu = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+# Classic vello and its shaders, from the fork too (patches/anyrender_vello
+# and patches/vello_shaders there), for a build that asks the widgets for
+# their `vello` feature: nothing here draws with it.
+anyrender_vello = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+vello_shaders = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 glifo = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 vello_gpu = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 vello_gpu_shaders = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }

@@ -260,8 +260,10 @@ arrives as `Ime::Commit`, and keys meant for the accent menu are not typed.
 
 Emoji then needed a different renderer: Blitz's default `vello-hybrid` cannot
 draw a bitmap glyph (Apple Color Emoji is all sbix PNGs), drawing nothing or,
-with glifo's `png` on, panicking. The editor builds with classic `vello`,
-which draws them. Checked on macOS: press-and-hold accents and emoji.
+with glifo's `png` on, panicking. The editor built with classic `vello`,
+which draws them, until Blitz's fork drew `vello-gpu`'s glyphs from an atlas,
+bitmap ones among them: the app draws with `vello-gpu` now. Checked on macOS
+under classic vello: press-and-hold accents and emoji.
 
 ## Source view and find
 

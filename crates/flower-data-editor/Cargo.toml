@@ -14,11 +14,11 @@ description = "Embeddable Dioxus-native structural config editor widget for flow
 publish = false
 
 [features]
-# Blitz's classic renderer, as flower-doc-editor's `vello` (its Cargo.toml
-# says why a feature): dioxus-native needs a renderer to build, and a host
-# that cannot run classic vello — a browser tab — turns default features off
-# and picks its own.
-default = ["vello"]
+# Blitz's renderer, as flower-doc-editor's `vello-gpu` (its Cargo.toml says
+# why a feature): dioxus-native needs a renderer to build, and a host that
+# wants classic vello turns default features off and picks `vello`.
+default = ["vello-gpu"]
+vello-gpu = ["dioxus-native/vello-gpu"]
 vello = ["dioxus-native/vello"]
 
 [dependencies]
@@ -32,10 +32,8 @@ dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
 # of dioxus-native's features are the host's to choose.
 #
 # - `system-fonts`: the stylesheet names the system's monospace faces.
-# - `vello` (the feature above), the classic renderer, not the default
-#   `vello-gpu`, which cannot draw a bitmap glyph (a colour emoji in a value
-#   draws as nothing). Also what flower-doc-editor asks for, so a host
-#   carrying both builds one renderer.
+# - `vello-gpu` (the feature above): what flower-doc-editor asks for, so a
+#   host carrying both builds one renderer.
 dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [
     "system-fonts",
 ] }

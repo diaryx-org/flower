@@ -88,7 +88,13 @@ fn look_up(page: &Page, cx: &Context) -> Option<(String, Command)> {
     .flatten()
 }
 
-/// Open the context menu at the pointer.
+/// How far a finger's menu stands from the selection: clear of a handle's
+/// knob.
+const CLEAR: f64 = 18.0;
+
+/// Open the context menu: at the pointer, or for a finger under the
+/// selection, or over it where there is no room under, so that it covers
+/// none of what it is a menu for.
 pub fn show(page: &Page, cx: &Context) {
     let Some(unit) = page.unit() else { return };
     let items = items(page, cx);
@@ -105,10 +111,13 @@ pub fn show(page: &Page, cx: &Context) {
         })
         .collect();
     let commands = Rc::new(commands);
-    let at = page.pointer().unwrap_or((40.0, 80.0));
+    let (at, above) = match page.touched() {
+        Some((x, top, bottom)) => ((x, bottom + CLEAR), bottom - top + 2.0 * CLEAR),
+        None => (page.pointer().unwrap_or((40.0, 80.0)), 0.0),
+    };
     let id = page.window.id();
     page.in_scope(|| {
-        unit.open_menu(entries, at, 0.0, move |i| {
+        unit.open_menu(entries, at, above, move |i| {
             if let Some(c) = commands.get(i).cloned() {
                 app::post(AppEvent::Command(id, c));
             }

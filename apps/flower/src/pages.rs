@@ -316,6 +316,31 @@ mod tests {
             ed.window_event(&finger(ElementState::Released));
             ed.pointer(tap);
             assert_eq!(selected().as_deref(), Some("First"));
+            // A tap beside the caret, once the taps that put it there are
+            // over, is one on it: the menu, and the caret left where it is.
+            ed.doc().select_range(0, 0);
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            ed.window_event(&finger(ElementState::Pressed));
+            ed.window_event(&finger(ElementState::Released));
+            ed.pointer(tap);
+            let put = ed.doc().caret;
+            ed.doc().select_range(put + 1, put + 1);
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            ed.window_event(&finger(ElementState::Pressed));
+            ed.window_event(&finger(ElementState::Released));
+            ed.pointer(tap);
+            let caret = ed.doc().caret;
+            assert_eq!((caret, selected()), (put + 1, None));
+            // A handle a host draws itself, taken by a finger: that end
+            // goes where it is dragged, and never past the other.
+            ed.doc().select_range(0, 5);
+            assert!(ed.take_grip(true));
+            ed.drag_grip_to(10);
+            assert_eq!(selected().as_deref(), Some("First word"));
+            ed.drag_grip_to(0);
+            assert_eq!(selected().as_deref(), Some("First word"));
+            ed.window_event(&finger(ElementState::Released));
+            assert!(!ed.dragging_grip());
             // Two taps take a word, and open nothing over it.
             ed.doc().select_range(0, 0);
             std::thread::sleep(std::time::Duration::from_millis(600));

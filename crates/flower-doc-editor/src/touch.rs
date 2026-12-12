@@ -255,6 +255,51 @@ impl Editor {
         });
     }
 
+    /// Whether the editor was last touched by a finger, not a mouse: the
+    /// selection then has grab handles at its ends, which a host that draws
+    /// the selection itself draws too.
+    pub fn touching(&self) -> bool {
+        self.st.touch_mode.get()
+    }
+
+    /// A finger came down on a grab handle a host drew itself, over the
+    /// selection's end (`end`) or its start: that end is the finger's until
+    /// it lifts, moved by [`Editor::drag_grip_to`]. The lift is the
+    /// editor's to hear, as any finger's is. Whether there was a selection
+    /// to take the end of.
+    pub fn take_grip(&self, end: bool) -> bool {
+        let st = &*self.st;
+        let Some((lo, hi)) = st.doc.borrow().selection() else {
+            return false;
+        };
+        st.touch_mode.set(true);
+        st.gripped.set(true);
+        st.held.set(false);
+        st.touch.set(Some(Touch {
+            x: 0.0,
+            y: 0.0,
+            top: self.top(),
+            at: crate::clock::ms(),
+            scrolling: false,
+            turning: false,
+            grip: Some(Grip {
+                fixed: if end { lo } else { hi },
+                end,
+                dy: 0.0,
+            }),
+        }));
+        self.repaint();
+        true
+    }
+
+    /// The handle a host's finger holds ([`Editor::take_grip`]), dragged to
+    /// the byte `at`.
+    pub fn drag_grip_to(&self, at: usize) {
+        if let Some(g) = self.st.touch.get().and_then(|t| t.grip) {
+            self.grip_to(g, at);
+        }
+    }
+
     /// Whether a finger is dragging one of the selection's grab handles: a
     /// host hides an edit menu over the selection until it lets go, as a
     /// phone's text view does.
@@ -299,9 +344,13 @@ impl Editor {
     /// end — a selection a handle drags is never empty, and its ends never
     /// swap.
     fn drag_grip(&self, g: Grip, x: f64, y: f64) {
-        let Some(at) = self.offset_at_point(x, y - g.dy) else {
-            return;
-        };
+        if let Some(at) = self.offset_at_point(x, y - g.dy) {
+            self.grip_to(g, at);
+        }
+    }
+
+    /// A grab handle's end of the selection, to the byte `at`.
+    fn grip_to(&self, g: Grip, at: usize) {
         {
             let mut doc = self.st.doc.borrow_mut();
             let was = (doc.anchor, doc.caret);

@@ -189,6 +189,11 @@ impl Field {
         let _ = self.area.focus_with_options(&opts);
     }
 
+    /// Let go of the focus.
+    pub fn blur(&self) {
+        let _ = self.area.blur();
+    }
+
     /// Whether the field has the keys.
     pub fn has_focus(&self) -> bool {
         let area: &web_sys::Element = &self.area;

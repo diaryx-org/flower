@@ -397,17 +397,23 @@ impl Editor {
         // A finger's tap on the selection asks for the menu over it and
         // leaves it selected, as a phone's text view does: once the taps
         // that made the selection are over, since a tap on a word just
-        // taken is the third of them, for the block.
+        // taken is the third of them, for the block. So does a tap on the
+        // caret, where there is something to paste: one that comes after
+        // the taps that put it there, the second of which takes the word.
+        let mut stays = false;
         if tapped && mode == PressMode::Place && st.touch_menu.get() {
             let doc = st.doc.borrow();
             let at = spot_offset(&doc, spot);
             let inside = doc.selection().is_some_and(|(s, e)| s <= at && at <= e);
+            let on_caret =
+                on_text && doc.selection().is_none() && beside(&doc.source, at, doc.caret);
             let counting = st
                 .last_press
                 .get()
                 .is_some_and(|l| Instant::now() - l.at < MULTI_CLICK);
-            if inside && !counting {
+            if (inside || on_caret) && !counting {
                 mode = PressMode::Context;
+                stays = on_caret;
             }
         }
         if mode != PressMode::Place {
@@ -430,10 +436,10 @@ impl Editor {
             PressMode::Context => {
                 let mut doc = st.doc.borrow_mut();
                 let at = spot_offset(&doc, spot);
-                let inside = doc
-                    .anchor
-                    .is_some_and(|a| a.min(doc.caret) <= at && at <= a.max(doc.caret));
-                if !inside {
+                // In a selection: an anchor left where the caret is selects
+                // nothing.
+                let inside = doc.selection().is_some_and(|(s, e)| s <= at && at <= e);
+                if !inside && !stays {
                     place(&mut doc, spot, false);
                     // A finger's long press takes the word it is on, as a
                     // phone's text view does: there is something to copy.
@@ -472,6 +478,14 @@ impl Editor {
             }
         }
     }
+}
+
+/// Whether bytes `a` and `b` of `source` are the same place to a finger: no
+/// more than a character apart, on one line.
+fn beside(source: &str, a: usize, b: usize) -> bool {
+    source
+        .get(a.min(b)..a.max(b))
+        .is_some_and(|s| s.chars().count() <= 1 && !s.contains('\n'))
 }
 
 /// Apply a pointer gesture at a resolved spot: a press places the caret, or

@@ -159,9 +159,11 @@ Chromium on Linux, driven through its DevTools protocol:
   document and by nothing else (the app's `platform/web/touch.rs`): a
   scroll does not raise it, and leaves it up where it is. A long press takes
   the word under it and opens the menu a right-click does (Cut, Copy,
-  Paste), as does a tap on the selection and letting go of one of its
-  handles (the widget's `set_touch_menu`); while a menu or a dialog is open a
-  finger is its alone, and scrolls nothing behind it. The keyboard on an
+  Paste), as does a tap on the selection or on the caret, and letting go
+  of one of the selection's handles (the widget's `set_touch_menu`), which
+  the pages draw at its ends and a finger drags. The menu opens under what
+  it is for, or over it where there is no room under. While a menu or a
+  dialog is open a finger is its alone, and scrolls nothing behind it. The keyboard on an
   iPhone, by hand; the rest with Chrome's touch emulation.
 - A keyboard that covers the page rather than shortening it (Safari's):
   the canvas is made as tall as the visual viewport leaves (`index.html`),

@@ -203,6 +203,13 @@ pub fn listen(field: &Rc<Field>) {
             && on_document(tap.y, tap.open)
         {
             FINGERS.with_borrow_mut(|f| f.quiet = false);
+            // A field that has the focus already, with no keyboard up, was
+            // given it by the page and not by a hand (Safari gives it to a
+            // field whose selection is set): taking it again asks for
+            // nothing, so it is let go of first.
+            if field.has_focus() {
+                field.blur();
+            }
             field.focus();
         }
     });

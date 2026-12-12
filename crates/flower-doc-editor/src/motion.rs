@@ -400,6 +400,9 @@ impl Editor {
         // taken is the third of them, for the block. So does a tap on the
         // caret, where there is something to paste: one that comes after
         // the taps that put it there, the second of which takes the word.
+        // Either may be the first of two, for the word under it, so the
+        // menu waits to see that it is not (`menu_after_taps`).
+        let mut waits = false;
         let mut stays = false;
         if tapped && mode == PressMode::Place && st.touch_menu.get() {
             let doc = st.doc.borrow();
@@ -414,6 +417,7 @@ impl Editor {
             if (inside || on_caret) && !counting {
                 mode = PressMode::Context;
                 stays = on_caret;
+                waits = true;
             }
         }
         if mode != PressMode::Place {
@@ -474,9 +478,44 @@ impl Editor {
             }
             PressMode::Context => {
                 self.repaint();
-                self.context_menu();
+                if waits {
+                    self.menu_after_taps();
+                } else {
+                    self.context_menu();
+                }
             }
         }
+    }
+
+    /// Ask for the menu once the press just counted can no longer be the
+    /// first of two: if no press has followed it by then, and the caret and
+    /// the selection are as it left them.
+    fn menu_after_taps(&self) {
+        let st = &*self.st;
+        let Some(press) = st.last_press.get() else {
+            return;
+        };
+        let Some((rt, scope)) = st.home.clone() else {
+            return self.context_menu();
+        };
+        let stood = {
+            let doc = st.doc.borrow();
+            (doc.anchor, doc.caret)
+        };
+        let ed = self.clone();
+        rt.spawn(scope, async move {
+            crate::clock::sleep(MULTI_CLICK).await;
+            let st = &*ed.st;
+            let same = st
+                .last_press
+                .get()
+                .is_some_and(|l| l.at == press.at && l.count == press.count);
+            let now = st.doc.try_borrow().ok().map(|d| (d.anchor, d.caret));
+            if same && now == Some(stood) {
+                ed.context_menu();
+                st.window.request_redraw();
+            }
+        });
     }
 }
 

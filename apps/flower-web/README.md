@@ -150,14 +150,23 @@ Chromium on Linux, driven through its DevTools protocol:
   stand-ins, since a headless browser shows none.
 
 - A finger: a tap places the caret, and on a link or footnote follows it
-  (`motion.rs`, in the widget); a drag scrolls. Tried with Chrome's touch
-  emulation, not on a phone.
+  (`motion.rs`, in the widget); a drag scrolls, the pages (the app's
+  `Page::finger`) as the source under them (the widget's `touch.rs`), and
+  leaves what it scrolled moving; two fingers pinch the pages, in the Pages
+  view. The toolbar is drawn at a finger's sizes where the pointer is one
+  (`pointer: coarse`), and slides sideways under it where the window is too
+  narrow for its tools. A phone's keyboard is raised by a tap on the
+  document and by nothing else (the app's `platform/web/touch.rs`): a
+  scroll does not raise it, and leaves it up where it is. The keyboard on an
+  iPhone, by hand; the rest with Chrome's touch emulation.
+- `?trace` in the address writes the editor's trace (`FLOWER_TRACE`, on a
+  desktop) to the console.
 - The editor's own find bar (⌘F), in the browser's find's place.
 - The dark appearance, following the system's as it changes
   (`prefers-color-scheme`, which winit reports as the window's theme).
 
-Not tried yet: Safari, Firefox, a phone or tablet,
-and a document long enough to test how fast it scrolls.
+Not tried yet: Firefox, a tablet, a keyboard of keys beside a screen that is
+touched, and a document long enough to test how fast it scrolls.
 
 ## What does not work yet
 

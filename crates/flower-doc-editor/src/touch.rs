@@ -64,6 +64,13 @@ impl Editor {
     pub(crate) fn touch_button(&self, pressed: bool, at: PhysicalPosition<f64>) {
         let st = &*self.st;
         let (x, y) = self.logical(at);
+        trace(|| {
+            format!(
+                "finger {} {x:.0},{y:.0} top {:.0}",
+                if pressed { "down" } else { "up" },
+                self.top()
+            )
+        });
         if pressed {
             // A finger on a gliding page stops it where it is.
             st.caught.set(self.gliding());
@@ -155,6 +162,7 @@ impl Editor {
             // it is pulled.
             let raw = t.top - dy;
             let max = self.max_top().max(0.0);
+            trace(|| format!("finger scrolls to {raw:.0} of {max:.0}"));
             self.scroll_to(unit::scroll::rubber(raw, 0.0, max, self.bounds().height));
             st.tracker.borrow_mut().push(crate::clock::ms(), y);
         }

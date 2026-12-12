@@ -24,7 +24,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use dioxus::prelude::*;
-use dioxus_native::winit::event::{ElementState, Ime, MouseScrollDelta, TouchPhase, WindowEvent};
+use dioxus_native::winit::event::{
+    ButtonSource, ElementState, FingerId, Ime, MouseScrollDelta, PointerSource, TouchPhase,
+    WindowEvent,
+};
 use dioxus_native::winit::keyboard::ModifiersState;
 use dioxus_native::winit::window::Window;
 use dioxus_vdom::{Runtime, ScopeId};
@@ -40,13 +43,21 @@ use flower_pages::{Mode, Pages};
 use crate::platform::{self, DocumentRef};
 use crate::shell::Shell;
 
-/// The toolbar's row, under the title bar's band.
-pub const TOOLBAR: f64 = 38.0;
+/// Whether what points at the page is a finger (`unit::Density::detected`):
+/// the toolbar is drawn at a finger's sizes, as unit draws its menus.
+pub fn touch() -> bool {
+    unit::Density::detected() == unit::Density::Touch
+}
+
+/// The toolbar's row, under the title bar's band: taller under a finger.
+pub fn toolbar() -> f64 {
+    if touch() { 52.0 } else { 38.0 }
+}
 
 /// Where a document's editor starts: below the title bar's band and the
 /// toolbar.
 pub fn chrome_height() -> f64 {
-    platform::TITLE_BAR + TOOLBAR
+    platform::TITLE_BAR + toolbar()
 }
 
 /// What the menus and the toolbar read off a document.
@@ -267,6 +278,8 @@ pub struct Page {
     /// its fingers hold.
     touchpad: RefCell<Touchpad>,
     held: Cell<Option<Held>>,
+    /// The fingers on the page, and what they are doing to the pages.
+    fingers: RefCell<Fingers>,
     /// When the page was made: what the wheel's times count from.
     since: flower_doc_editor::clock::Instant,
 }
@@ -282,6 +295,7 @@ impl Page {
             composing: Cell::new(false),
             pointer: Cell::new(None),
             touchpad: RefCell::default(),
+            fingers: RefCell::default(),
             held: Cell::new(None),
             since: flower_doc_editor::clock::Instant::now(),
         }
@@ -461,6 +475,9 @@ impl Page {
     /// reads keys from winit rather than Blitz (the widget's `keys.rs` says
     /// why). The rest the editor reads and Blitz has too.
     pub fn window_event(&self, event: &WindowEvent, mods: ModifiersState) -> bool {
+        if let Some(taken) = self.finger(event) {
+            return taken;
+        }
         match event {
             WindowEvent::KeyboardInput { event: key, .. } => {
                 let Some((k, code, m)) = pressed(key, mods) else {
@@ -699,6 +716,79 @@ impl Page {
             }
             Wheeled::Ignored => false,
         }
+    }
+
+    /// A finger on the pages, which are drawn over the editor and hear no
+    /// finger of their own: one drags them, past either end as a phone's
+    /// view stretches, and leaves them moving as it lifts; two pinch them,
+    /// zooming about the point between the fingers and carrying it along. A
+    /// finger that stays where it came down is a tap, which Blitz makes the
+    /// click the pages place the caret by. `None` for any other event, and
+    /// for a finger that came down anywhere else: the editor's, as its own
+    /// `touch.rs` reads it. Otherwise whether the page took the event from
+    /// Blitz, which it does not: Blitz tells a tap from a drag by seeing
+    /// both.
+    fn finger(&self, event: &WindowEvent) -> Option<bool> {
+        let s = self.window.scale_factor();
+        let (id, at, pressed, primary) = match event {
+            WindowEvent::PointerButton {
+                state,
+                position,
+                primary,
+                button: ButtonSource::Touch { finger_id, .. },
+                ..
+            } => (*finger_id, position, Some(state.is_pressed()), *primary),
+            WindowEvent::PointerMoved {
+                position,
+                source: PointerSource::Touch { finger_id, .. },
+                ..
+            } => (*finger_id, position, None, false),
+            _ => return None,
+        };
+        let at = (at.x / s, at.y / s);
+        if self.front().is_some() {
+            return None;
+        }
+        let pages = self.pages()?.clone();
+        let now = flower_doc_editor::clock::ms();
+        let heard = self
+            .fingers
+            .borrow_mut()
+            .hear(id, at, pressed, primary, pages.under(at), now);
+        match heard {
+            Fingered::Editors => return None,
+            Fingered::Quiet => {}
+            Fingered::Hold => {
+                self.pointer.set(Some(at));
+                self.stop_throws();
+                let from = pages.peek(|v| v.scroll.y);
+                self.held.set(Some(Held { pages: true, from }));
+            }
+            Fingered::Pull(dy, dx) => {
+                self.pointer.set(Some(at));
+                self.pull(dy, dx);
+            }
+            Fingered::Lift(vel) => {
+                if let (Some(_), Some(vel)) = (self.held.take(), vel) {
+                    pages.fling(vel);
+                }
+            }
+            Fingered::Pinch => self.held.set(None),
+            Fingered::Spread { delta, at, by } => {
+                self.pointer.set(Some(at));
+                pages.pinch(delta, Some(at));
+                // And the point between the fingers carries the pages.
+                pages.with_view(|mut v| {
+                    let mut v = v.write();
+                    let ((x0, x1), (y0, y1)) = v.scroll.range();
+                    v.scroll.x = (v.scroll.x - by.0).clamp(x0, x1);
+                    v.scroll.y = (v.scroll.y - by.1).clamp(y0, y1);
+                });
+            }
+            // Back inside their ends, if the pinch left them past one.
+            Fingered::Release => pages.fling(0.0),
+        }
+        Some(false)
     }
 
     /// A scroll that has gone quiet since `at` (milliseconds) by the time a
@@ -1175,6 +1265,162 @@ struct Touchpad {
 /// ended would hold the view it began on for good.
 const PAUSE: f64 = 150.0;
 
+/// A finger that moves further than this, in CSS pixels, scrolls the pages:
+/// short of it, it is a tap (the editor's own `SLOP`).
+const FINGER_SLOP: f64 = 8.0;
+
+/// The fingers on the page ([`Page::finger`]).
+#[derive(Default)]
+struct Fingers {
+    /// Each finger down, and where it is, in CSS pixels.
+    down: Vec<(FingerId, f64, f64)>,
+    /// The one finger that came down on the pages.
+    drag: Option<Drag>,
+    /// Where that finger has been, for the speed it leaves the pages at.
+    tracker: unit::scroll::Tracker,
+    /// Two fingers on the pages: how far apart they were when last heard
+    /// of, and the point between them.
+    pinch: Option<(f64, (f64, f64))>,
+}
+
+/// A finger dragging the pages: where it came down, how far across it was
+/// when last heard of, and whether it has gone far enough to scroll.
+struct Drag {
+    y: f64,
+    last_x: f64,
+    scrolling: bool,
+}
+
+/// What a finger's event asks of the pages.
+#[derive(Debug, PartialEq)]
+enum Fingered {
+    /// Nothing: the finger is not the pages', and the editor hears it.
+    Editors,
+    /// Nothing, of a finger that is the pages'.
+    Quiet,
+    /// One came down on the pages, which it holds where they are.
+    Hold,
+    /// It has moved this far down from where it came down, and this far
+    /// across since it was last heard of.
+    Pull(f64, f64),
+    /// It lifted: from a drag, leaving the pages at this speed (CSS pixels a
+    /// millisecond down the document); from a tap, at none.
+    Lift(Option<f64>),
+    /// A second came down beside it: a pinch.
+    Pinch,
+    /// The two moved: their gap grew by `delta` of itself, about `at`,
+    /// which itself moved `by`.
+    Spread {
+        delta: f64,
+        at: (f64, f64),
+        by: (f64, f64),
+    },
+    /// The last of a pinch's fingers lifted.
+    Release,
+}
+
+impl Fingers {
+    /// A finger `id` at `at`: down (`Some(true)`), up (`Some(false)`) or
+    /// moved. `primary` for the first of a touch, `under` when it is over
+    /// the pages, at `now` milliseconds.
+    fn hear(
+        &mut self,
+        id: FingerId,
+        at: (f64, f64),
+        pressed: Option<bool>,
+        primary: bool,
+        under: bool,
+        now: f64,
+    ) -> Fingered {
+        let ours = |f: &Self| f.drag.is_some() || f.pinch.is_some();
+        match pressed {
+            Some(true) => {
+                // A first finger starts afresh, whatever a touch the system
+                // took away left behind.
+                if primary {
+                    *self = Self::default();
+                }
+                self.down.retain(|d| d.0 != id);
+                self.down.push((id, at.0, at.1));
+                match self.down.len() {
+                    1 if under => {
+                        self.drag = Some(Drag {
+                            y: at.1,
+                            last_x: at.0,
+                            scrolling: false,
+                        });
+                        self.tracker.reset();
+                        self.tracker.push(now, at.1);
+                        Fingered::Hold
+                    }
+                    2 if ours(self) && under => {
+                        self.drag = None;
+                        self.pinch = span(&self.down);
+                        Fingered::Pinch
+                    }
+                    _ if ours(self) => Fingered::Quiet,
+                    _ => Fingered::Editors,
+                }
+            }
+            Some(false) => {
+                self.down.retain(|d| d.0 != id);
+                if self.pinch.is_some() {
+                    // A pinch is over when either finger lifts, and the
+                    // other does nothing more.
+                    if self.down.is_empty() {
+                        self.pinch = None;
+                        return Fingered::Release;
+                    }
+                    return Fingered::Quiet;
+                }
+                let Some(drag) = self.drag.take() else {
+                    return Fingered::Editors;
+                };
+                self.tracker.push(now, at.1);
+                Fingered::Lift(drag.scrolling.then(|| -self.tracker.velocity(now)))
+            }
+            None => {
+                if let Some(d) = self.down.iter_mut().find(|d| d.0 == id) {
+                    (d.1, d.2) = at;
+                }
+                if let Some((was, (wx, wy))) = self.pinch {
+                    let Some((gap, mid)) = span(&self.down) else {
+                        return Fingered::Quiet;
+                    };
+                    self.pinch = Some((gap, mid));
+                    return Fingered::Spread {
+                        delta: if was > 1.0 { gap / was - 1.0 } else { 0.0 },
+                        at: mid,
+                        by: (mid.0 - wx, mid.1 - wy),
+                    };
+                }
+                let Some(drag) = self.drag.as_mut() else {
+                    return Fingered::Editors;
+                };
+                let (dx, dy) = (at.0 - drag.last_x, at.1 - drag.y);
+                drag.last_x = at.0;
+                if !drag.scrolling && dy.abs() > FINGER_SLOP {
+                    drag.scrolling = true;
+                }
+                self.tracker.push(now, at.1);
+                if drag.scrolling {
+                    Fingered::Pull(dy, dx)
+                } else {
+                    Fingered::Quiet
+                }
+            }
+        }
+    }
+}
+
+/// How far apart two fingers are, and the point between them.
+fn span(down: &[(FingerId, f64, f64)]) -> Option<(f64, (f64, f64))> {
+    let [(_, ax, ay), (_, bx, by)] = down else {
+        return None;
+    };
+    Some(((ax - bx).hypot(ay - by), ((ax + bx) / 2.0, (ay + by) / 2.0)))
+}
+
 /// The view a touchpad's fingers hold, and its offset when they came down.
 #[derive(Clone, Copy, Debug)]
 struct Held {
@@ -1250,6 +1496,93 @@ mod tests {
     /// fingers that rested before they lifted throw nothing; a notch is the
     /// wheel's, and a scroll whose fingers were never seen to come down is
     /// Blitz's.
+    #[test]
+    fn a_finger_on_the_pages_drags_and_throws_them_and_two_pinch() {
+        let (a, b) = (FingerId::from_raw(1), FingerId::from_raw(2));
+        let mut f = Fingers::default();
+        // Off the pages, a finger is the editor's, down, moved and up.
+        assert_eq!(
+            f.hear(a, (10.0, 10.0), Some(true), true, false, 0.0),
+            Fingered::Editors
+        );
+        assert_eq!(
+            f.hear(a, (10.0, 60.0), None, false, false, 8.0),
+            Fingered::Editors
+        );
+        assert_eq!(
+            f.hear(a, (10.0, 60.0), Some(false), false, false, 16.0),
+            Fingered::Editors
+        );
+        // On them, one that stays put is a tap: it holds them and lets go.
+        assert_eq!(
+            f.hear(a, (100.0, 300.0), Some(true), true, true, 100.0),
+            Fingered::Hold
+        );
+        assert_eq!(
+            f.hear(a, (101.0, 304.0), None, false, true, 108.0),
+            Fingered::Quiet
+        );
+        assert_eq!(
+            f.hear(a, (101.0, 304.0), Some(false), false, true, 116.0),
+            Fingered::Lift(None)
+        );
+        // One that moves pulls them, by how far it is from where it came
+        // down, and leaves them moving the way it went: a finger going up
+        // the window carries the document down it.
+        assert_eq!(
+            f.hear(a, (100.0, 300.0), Some(true), true, true, 200.0),
+            Fingered::Hold
+        );
+        for i in 1..=10 {
+            assert_eq!(
+                f.hear(
+                    a,
+                    (100.0, 300.0 - i as f64 * 10.0),
+                    None,
+                    false,
+                    true,
+                    200.0 + i as f64 * 8.0
+                ),
+                Fingered::Pull(-(i as f64) * 10.0, 0.0)
+            );
+        }
+        match f.hear(a, (100.0, 200.0), Some(false), false, true, 281.0) {
+            Fingered::Lift(Some(vel)) => assert!(vel > 0.5, "{vel}"),
+            other => panic!("{other:?}"),
+        }
+        // A second finger beside the first pinches: the gap doubles about
+        // the point between them, which has not moved.
+        assert_eq!(
+            f.hear(a, (100.0, 300.0), Some(true), true, true, 400.0),
+            Fingered::Hold
+        );
+        assert_eq!(
+            f.hear(b, (200.0, 300.0), Some(true), false, true, 410.0),
+            Fingered::Pinch
+        );
+        assert_eq!(
+            f.hear(a, (50.0, 300.0), None, false, true, 420.0),
+            Fingered::Spread {
+                delta: 0.5,
+                at: (125.0, 300.0),
+                by: (-25.0, 0.0)
+            }
+        );
+        // Either lifting ends it, and the one left drags nothing.
+        assert_eq!(
+            f.hear(b, (200.0, 300.0), Some(false), false, true, 430.0),
+            Fingered::Quiet
+        );
+        assert_eq!(
+            f.hear(a, (50.0, 400.0), None, false, true, 440.0),
+            Fingered::Quiet
+        );
+        assert_eq!(
+            f.hear(a, (50.0, 400.0), Some(false), false, true, 450.0),
+            Fingered::Release
+        );
+    }
+
     #[test]
     fn a_touchpad_pulls_the_view_and_throws_it() {
         let mut t = Touchpad::default();

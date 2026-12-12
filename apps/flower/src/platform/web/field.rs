@@ -189,6 +189,12 @@ impl Field {
         let _ = self.area.focus_with_options(&opts);
     }
 
+    /// Whether the field has the keys.
+    pub fn has_focus(&self) -> bool {
+        let area: &web_sys::Element = &self.area;
+        document().active_element().as_ref() == Some(area)
+    }
+
     /// Send the field's events to the page shown, and keep the focus here
     /// when the canvas takes it.
     pub fn listen(self: &Rc<Self>) {
@@ -260,6 +266,12 @@ impl Field {
             if typing() {
                 return;
             }
+            // A finger that came down while the field had not the keys: a
+            // focus here would raise a phone's keyboard under it. Its tap
+            // asks for them (`touch.rs`).
+            if super::touch::keeps_canvas() {
+                return;
+            }
             if let (Some(_), Some(window)) = (canvas, web_sys::window()) {
                 window.queue_microtask(take.as_ref().unchecked_ref());
             }
@@ -267,8 +279,9 @@ impl Field {
         let _ = document()
             .add_event_listener_with_callback("focusin", refocus.as_ref().unchecked_ref());
         refocus.forget();
-        // And when nothing has it — what had it has left the page — the
-        // next key brings it back: that key is lost, and no other.
+        // And when nothing has it — what had it has left the page, or a
+        // finger left it with the canvas — the next key brings it back:
+        // that key is lost, and no other.
         let field = self.clone();
         let stray = Closure::<dyn FnMut(KeyboardEvent)>::new(move |e: KeyboardEvent| {
             let on_body = e
@@ -276,7 +289,7 @@ impl Field {
                 .is_some_and(|t| t.dyn_ref::<web_sys::HtmlTextAreaElement>().is_none())
                 && document()
                     .active_element()
-                    .is_none_or(|a| a.tag_name() == "BODY");
+                    .is_none_or(|a| a.tag_name() == "BODY" || a.tag_name() == "CANVAS");
             if on_body && !typing() {
                 field.focus();
             }
@@ -284,17 +297,18 @@ impl Field {
         let _ =
             document().add_event_listener_with_callback("keydown", stray.as_ref().unchecked_ref());
         stray.forget();
+        super::touch::listen(self);
         self.focus();
     }
 }
 
 /// The page shown: the document's, or the data file's.
-fn page() -> Option<Rc<Page>> {
+pub(super) fn page() -> Option<Rc<Page>> {
     super::main_page().and_then(app::page)
 }
 
 /// Whether a text field of the page's own has the keys.
-fn typing() -> bool {
+pub(super) fn typing() -> bool {
     page()
         .and_then(|p| p.unit())
         .is_some_and(|unit| unit.typing())

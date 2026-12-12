@@ -152,6 +152,7 @@ web-sys = { version = "0.3", features = [
     "HtmlTextAreaElement", "InputEvent", "KeyboardEvent", "Navigator", "Window", "DragEvent",
     "File", "FileList", "Blob", "BlobPropertyBag", "Response", "Storage", "Url",
     "HtmlAnchorElement", "HtmlInputElement", "Location", "MediaQueryList",
+    "Event", "EventTarget", "MouseEvent", "Performance", "PointerEvent",
 ] }
 wasm-bindgen-futures = "0.4"
 # A picture's format, for the `data:` URI Blitz decodes it from

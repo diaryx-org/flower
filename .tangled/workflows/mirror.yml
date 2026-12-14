@@ -1,5 +1,5 @@
-# Mirror `main` and the tags to github.com/diaryx-org/flower, which other
-# repos' git dependencies name and where a pushed tag's release workflows run.
+# Mirror `main` and the tags to github.com/diaryx-org/flower, where a pushed
+# tag's release workflows run. Other repos name flower on Tangled.
 # Tangled has no mirroring of its own, so a push here is what carries one there.
 #
 # The push is not forced: GitHub is only ever written by this, so if it has

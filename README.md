@@ -134,7 +134,7 @@ editor and writes the tap's `flower` formula, and Tangled's
 [docs/releasing.md](docs/releasing.md) is what a release does, step by step.
 The crates are not on crates.io (leaf's last upload was 0.5.0, flower's
 0.6.4, under the names they had then): provui and the
-Diaryx app name them from git, `{ git = "https://github.com/diaryx-org/flower",
+Diaryx app name them from git, `{ git = "https://tangled.org/adammharris.com/flower",
 branch = "main" }`, and lock the commit they build.
 
 `ship` is the org's release tool, which its other repositories cut releases

@@ -5,7 +5,7 @@
 // SwiftPM resolves git dependencies only from a root Package.swift, and
 // by-version resolution is how a consumer is meant to take this package:
 //
-//   .package(url: "https://github.com/diaryx-org/flower.git", from: "X.Y.Z")
+//   .package(url: "https://tangled.org/adammharris.com/flower", from: "X.Y.Z")
 //
 // (A local checkout still works: `.package(path: "…/flower")` — the repo root,
 // not packages/flower-swift/.) The sources stay under packages/flower-swift/;

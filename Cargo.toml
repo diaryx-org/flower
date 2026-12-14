@@ -19,7 +19,7 @@ default-members = ["crates/*", "apps/*"]
 version = "0.6.4"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/diaryx-org/flower"
+repository = "https://tangled.org/adammharris.com/flower"
 readme = "README.md"
 
 [workspace.dependencies]

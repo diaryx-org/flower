@@ -268,7 +268,7 @@ somewhere an FFI import would not resolve.
 repositories to use — the binding crate because its view projection is generic
 over the `Backend`, so an embedder with its own can render a `Model` without
 reimplementing it. None of them is on crates.io (0.6.4 was the last upload): a
-consumer names them from git, `{ git = "https://github.com/diaryx-org/flower",
+consumer names them from git, `{ git = "https://tangled.org/adammharris.com/flower",
 branch = "main" }`, and locks the commit it builds. `flower-data-tui` moves with the
 same version number. See
 [docs/releasing.md](../../docs/releasing.md) for how a release is cut and

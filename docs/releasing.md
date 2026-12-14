@@ -28,7 +28,7 @@ From git, not crates.io; 0.6.4 was the last version uploaded there. provui and
 the Diaryx app name the crates they use the same way:
 
 ```toml
-flower-data = { git = "https://github.com/diaryx-org/flower", branch = "main" }
+flower-data = { git = "https://tangled.org/adammharris.com/flower", branch = "main" }
 ```
 
 and each one's `Cargo.lock` records the exact commit it builds, which `cargo

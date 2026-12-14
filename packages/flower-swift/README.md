@@ -38,7 +38,7 @@ and rebuilds it on every Xcode build, so ordinary Rust edits need only ⌘R
 (re-run `gen-bindings.sh` only when the FFI *API* changes).
 
 The `Package.swift` at the **repo root** exposes the library products (take it
-by version, `.package(url: "https://github.com/diaryx-org/flower.git", from:
+by version, `.package(url: "https://tangled.org/adammharris.com/flower", from:
 "X.Y.Z")`, or as a local package, `.package(path: "…/flower")`):
 
 - **`FlowerFFI`** — the low-level binding: `FlowerDoc` + the

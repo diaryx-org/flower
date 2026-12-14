@@ -11,8 +11,9 @@ Rules for this repository alone; the org's `AGENTS.md` has the rest.
 
 The repository is on Tangled, https://tangled.org/adammharris.com/flower:
 branches, pull requests and issues are there. `github.com/diaryx-org/flower`
-is a mirror of it, which other repos' git dependencies still name, and where a
-pushed tag's release workflows (`.github/workflows/`) run. A push of `main`
+is a mirror of it, where a pushed tag's release workflows
+(`.github/workflows/`) run and its downloads are kept. Other repos name
+flower on Tangled, `https://tangled.org/adammharris.com/flower`. A push of `main`
 or a tag to Tangled is carried there by `.tangled/workflows/mirror.yml`.
 Nothing is merged on GitHub, and nothing else pushes to it.
 

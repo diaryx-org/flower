@@ -31,3 +31,10 @@ longer hosts `flower-doc-editor` itself but starts the app, which builds for
 `platform/web`), so a tab opens a document or a data file as a window does.
 `flower-data-editor`'s classic `vello` is a default feature now, which the
 browser's build turns off. The terminal's half is as it was.
+
+**Since 2026-12-14.** There is one binary, `flower`: the app, or
+`flower-tui`'s editor in a terminal for `--tui` or where there is no display
+(`apps/flower/src/main.rs`). `apps/flower-data-tui` is archived, and with it
+`homebrew.yml`; the cask links `flower` from Flower.app. In the terminal a
+data file is refused with word to use `--app`: what is left of this task is
+`flower-data-editor` laid out by `blitz-tui`.

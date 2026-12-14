@@ -1,4 +1,5 @@
-//! flower-dtui: the flower-doc-editor editor in a terminal.
+//! flower-tui: the flower-doc-editor editor in a terminal, which `flower`
+//! (apps/flower) runs for `flower --tui`, or where there is no display.
 //!
 //! The Mac app's editor component, unchanged, on a Blitz document with no
 //! window: a [`TermWindow`] answers its questions about size and theme, the
@@ -448,8 +449,9 @@ fn viewport(w: u32, h: u32) -> Viewport {
     Viewport::new(w, h, 1.0, scheme)
 }
 
-fn main() -> Result<()> {
-    let mut args: Vec<_> = std::env::args_os().skip(1).collect();
+/// The terminal editor, run with `args`: the command line after `flower`,
+/// less the flag that chose the terminal.
+pub fn main(mut args: Vec<std::ffi::OsString>) -> Result<()> {
     // leaf-tui's flags: `-r` reads only, `-w N` sets the column to N
     // characters (0 fills the terminal).
     let mut opts = Options::default();
@@ -485,7 +487,7 @@ fn main() -> Result<()> {
     let path = args
         .first()
         .map(PathBuf::from)
-        .context("usage: flower-dtui [--dump | --dump-html] [-r] [-w N] <file>")?;
+        .context("usage: flower --tui [--dump | --dump-html] [-r] [-w N] <file>")?;
 
     if dump {
         let mut s = Session::new(path, 80, 24)?;

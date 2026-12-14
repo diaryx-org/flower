@@ -38,3 +38,10 @@ release workflow and its rehearsal are at
 
 **Done when.** A `v*.*.*` tag ships the Dioxus terminal editor as the `flower`
 formula, CI builds it, and the list above is done or deliberately left out.
+
+**Since 2026-12-14.** The terminal editor is no binary of its own: it is a
+library that `flower` (apps/flower) runs for `--tui` or where there is no
+display, so it ships wherever the app does — on the Mac in Flower.app, whose
+cask links `flower`, and on Linux through the flake's `flower` package. A
+formula of its own is no longer the plan; what leaf-tui did that it does not
+is still to do.

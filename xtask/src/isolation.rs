@@ -51,7 +51,6 @@ const ISOLATED: &[&[&str]] = &[
     &["-p", "flower-data-editor"],
     &["-p", "flower-ratatui"],
     &["-p", "flower-ffi"],
-    &["-p", "flower-data-tui"],
     &["-p", "flower-app"],
     &["-p", "flower-tui"],
     &["-p", "flower-web"],

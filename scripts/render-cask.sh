@@ -36,6 +36,11 @@ cask "flower-editor" do
   depends_on macos: :ventura
 
   app "Flower.app"
+  # `flower` on the command line: the app, or the document editor in a
+  # terminal over SSH (apps/flower/src/main.rs). The tap's `flower`
+  # formula was the data editor, now archived, under the same name.
+  binary "#{appdir}/Flower.app/Contents/MacOS/Flower", target: "flower"
+  conflicts_with formula: "flower"
 
   zap trash: [
     "~/Library/Application Support/Flower",

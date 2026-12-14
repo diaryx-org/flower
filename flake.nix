@@ -25,7 +25,7 @@
         rustToolchain = pkgs.rust-bin.stable.${diaryx-nix.versions.rust}.default;
         version = "0.6.4-${self.shortRev or self.dirtyShortRev or "dirty"}";
 
-        # The app (apps/flower) for Linux: `nix build .#flower-app`, built a
+        # The app (apps/flower) for Linux: `nix build .#flower`, built a
         # crate at a time (nix/crates.nix, Diaryx's and kdbx's to the byte):
         # a commit rebuilds only the crates it changes, and a crate built the
         # same way (version, features, compiler, overrides) is stored once for
@@ -82,7 +82,7 @@
           desktopName = "Flower";
           genericName = "Document and Data Editor";
           comment = "Edit Markdown, Djot and HTML documents, and JSON, YAML and TOML data";
-          exec = "flower-app %F";
+          exec = "flower --app %F";
           icon = id;
           categories = [ "Office" "TextEditor" ];
           keywords = [ "markdown" "djot" "html" "json" "yaml" "toml" "frontmatter" "editor" ];
@@ -112,16 +112,16 @@
         # Laid out as scripts/install-linux.sh lays it out: the binary in
         # share/flower, with the sample and its pictures beside it in
         # `resources` (where the app looks: `platform::resources`), and
-        # `flower-app` in bin linking to it. Not `flower`, which is the
-        # terminal data editor's name. winit and wgpu dlopen the window
+        # `flower` in bin linking to it: the app, or the document editor in a
+        # terminal where there is no display (`apps/flower/src/main.rs`). winit and wgpu dlopen the window
         # system and Vulkan, so those are on the binary's runpath; NixOS
         # supplies the GPU driver itself (`/run/opengl-driver`).
-        flower-app = pkgs.runCommand "flower-app-${version}" {
+        flower = pkgs.runCommand "flower-${version}" {
           nativeBuildInputs = [ pkgs.patchelf ];
           passthru.crates = appCrates;
           meta = {
             description = "flower: an editor for documents and data files";
-            mainProgram = "flower-app";
+            mainProgram = "flower";
             license = with lib.licenses; [ mit asl20 ];
             platforms = lib.platforms.linux;
           };
@@ -135,7 +135,7 @@
             libx11 libxcursor libxi libxrandr
           ])} $home/Flower
           cp ${resources}/Sample.md ${resources}/Media/* $home/resources/
-          ln -s $home/Flower $out/bin/flower-app
+          ln -s $home/Flower $out/bin/flower
           install -Dm644 ${resources}/leaf.icon/Assets/leaf.svg \
             $out/share/icons/hicolor/scalable/apps/${id}.svg
           install -Dm644 ${desktopItem}/share/applications/${id}.desktop -t $out/share/applications
@@ -144,8 +144,8 @@
       in
       {
         packages = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-          inherit flower-app;
-          default = flower-app;
+          inherit flower;
+          default = flower;
         };
 
         # The shared Rust shell: the pinned Rust toolchain rather than

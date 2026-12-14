@@ -3,7 +3,7 @@
 The structural editor for data files: the model, and what is built on it.
 This is flower's README from before leaf's document editor joined it, kept
 here as the guide to the data half: the model (`flower-data`), its terminal
-widget and app (`flower-ratatui`, `apps/flower-data-tui`, whose binary is
+widget and app (`flower-ratatui`, `archive/apps/flower-data-tui`, archived, whose binary was
 `flower`), its UniFFI binding (`flower-ffi`) and the Dioxus widget
 (`flower-data-editor`) that [Flower the app](../../apps/flower) shows a data
 file and a document's frontmatter in. Paths are from the repository's root.
@@ -131,7 +131,7 @@ fig crate (Editor/Document/Value) + fig-json/-yaml/-toml/-zon/-figl
 | widget | [`crates/flower-data-editor`](../flower-data-editor) | the **Dioxus-native widget** (`dioxus-native` 0.8 alpha, Blitz on wgpu, no webview): the page view as a settings screen out of [unit](https://github.com/diaryx-org/unit)'s components — two panes, a section per group, chips, switches, menus, values typed in place, the picker in a modal, a context menu per row — with the terminal's keys and a window's (⌘Z, ⌫, ⌥↑/⌥↓), asking a `Host` for Save and the clipboard. A workspace of its own, as leaf's `crates/leaf-dioxus` is. |
 | app | [`apps/flower`](../../apps/flower) | **Flower**, the app (`Flower.app` on the Mac): a data file opens in a window of its own, in the Dioxus widget, beside the documents the same app opens under `flower-doc-editor`. Its README says how it is built and packaged. |
 | binding | [`crates/flower-ffi`](../flower-ffi) | the **UniFFI C-ABI binding** — wraps the filesystem-free `Model` so a native Apple app can drive it. The native-Apple peer of the ratatui widget. |
-| app | [`apps/flower-data-tui`](../../apps/flower-data-tui) | the terminal app (binary `flower`) — file I/O + event loop. |
+| app | [`apps/flower-data-tui`](../../archive/apps/flower-data-tui) | the terminal app (binary `flower`) — file I/O + event loop. |
 | Swift SDK | [`packages/flower-swift`](../../packages/flower-swift) | the Swift Package (manifest at the repo root, so SwiftPM can resolve it by version). `FlowerPagesUI` is the page view (`FlowerPages`) written against protocols, with **no binding behind it**; `FlowerUI` is `FlowerModel` over the UniFFI `flower-ffi` binding, and the conformances that let the page view render its records. `import FlowerUI` re-exports both. A host app of its own links it; flower's own Mac app is the Dioxus one. |
 
 The Swift frontend keeps the same contract as the TUI: **core owns the model**

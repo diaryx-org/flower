@@ -12,8 +12,9 @@
 #   share/flower/Flower            the binary, stripped
 #   share/flower/resources/        Sample.md and its pictures, side by side,
 #                                  where the app looks for them: beside itself
-#   bin/flower-app                 a link to the binary. Not `flower`, which
-#                                  is the terminal data editor's name
+#   bin/flower                     a link to the binary: the app, or the
+#                                  document editor in a terminal where there
+#                                  is no display
 #   share/icons/hicolor/scalable/apps/org.diaryx.flower.svg     the leaf
 #   share/applications/org.diaryx.flower.desktop
 #   share/mime/packages/org.diaryx.flower.xml    Djot's and figl's types,
@@ -82,7 +83,9 @@ install -d "$home/resources" "$prefix/bin" \
 install -s -m755 "$binary" "$home/Flower.new"
 mv -f "$home/Flower.new" "$home/Flower"
 install -m644 apps/flower/resources/Sample.md apps/flower/resources/Media/* "$home/resources/"
-ln -sfn "$home/Flower" "$prefix/bin/flower-app"
+ln -sfn "$home/Flower" "$prefix/bin/flower"
+# The link's name before the terminal editor joined the app.
+rm -f "$prefix/bin/flower-app"
 install -m644 apps/flower/resources/leaf.icon/Assets/leaf.svg \
     "$prefix/share/icons/hicolor/scalable/apps/$id.svg"
 
@@ -92,7 +95,7 @@ Type=Application
 Name=Flower
 GenericName=Document and Data Editor
 Comment=Edit Markdown, Djot and HTML documents, and JSON, YAML and TOML data
-Exec=$prefix/bin/flower-app %F
+Exec=$prefix/bin/flower --app %F
 Icon=$id
 Terminal=false
 Categories=Office;TextEditor;
@@ -141,7 +144,7 @@ if ((default)); then
     fi
 fi
 
-echo "✓ Flower $profile build installed: $prefix/bin/flower-app"
+echo "✓ Flower $profile build installed: $prefix/bin/flower"
 case ":$PATH:" in
 *":$prefix/bin:"*) ;;
 *) echo "  ($prefix/bin is not on PATH)" ;;

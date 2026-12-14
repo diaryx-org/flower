@@ -78,6 +78,9 @@ base64 = "0.22"
 raw-window-handle = "0.6"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# `flower --tui`: the document editor in a terminal (`main.rs`).
+flower-tui = { path = "../flower-tui" }
+anyhow.workspace = true
 # What a browser has another of, or none (`platform/web`): the editor with
 # the system's clipboard, the renderer, the files, the accessibility tree,
 # Typst Universe and tokio's threads.

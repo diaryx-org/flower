@@ -1,20 +1,16 @@
-# A prototype: the flower-doc-editor editor (crates/flower-doc-editor), the same
+# A library: the flower-doc-editor editor (crates/flower-doc-editor), the same
 # component the Mac app draws with Blitz on wgpu, drawn in a terminal instead.
 # Blitz still builds the DOM, resolves the styles and lays the page out;
 # blitz-tui, in the Blitz fork, walks the laid-out tree and writes character
 # cells where blitz-paint would draw pixels. The Blitz fork is reached by
 # the [patch] in flower's root Cargo.toml.
 #
-#     cargo run -p flower-tui -- document.md
+#     cargo run -p flower-app -- --tui document.md
 [package]
 name = "flower-tui"
 version.workspace = true
 edition = "2024"
 publish = false
-
-[[bin]]
-name = "flower-dtui"
-path = "src/main.rs"
 
 [dependencies]
 flower-doc-editor = { path = "../../crates/flower-doc-editor" }

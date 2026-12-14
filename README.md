@@ -79,20 +79,17 @@ those behaviours the Dioxus path does not have yet.
 
 | app | what it is |
 |-----|------------|
-| [`flower`](apps/flower) | **Flower**, in Rust from `main` up, for every platform Dioxus's native renderer reaches — the Mac's is `Flower.app` (`org.diaryx.flower`). A window per file. A data file's is `crates/flower-data-editor`'s pages. A document's is a Dioxus page: the toolbar, `crates/flower-doc-editor`'s editor, its frontmatter in the structural editor when asked, the context menu and Settings, their buttons, menus and dialogs [unit](https://github.com/diaryx-org/unit)'s. What a platform does its own way is `platform/`: on the Mac an `NSDocument` per window (Open, autosave, Versions, Rename, recents, Finder's Open With), the menu bar, the spelling checker, Look Up and the print panel, through objc2. Export as PDF and Print from the editor's own layout. What it does not do yet is the task "What the Mac app does not do yet". |
-| [`flower-tui`](apps/flower-tui) | the terminal editor: the same `flower-doc-editor` editor, laid out by Blitz and painted into character cells by `blitz-tui`, with unit's menus and dialogs in their cell density. It replaces the archived `leaf-tui`; what it does not do yet is in [its proposal](docs/proposals/the-leaf-dioxus-editor-in-a-terminal.md) and the task "The terminal editor after leaf-tui". |
-
-| [`flower-data-tui`](apps/flower-data-tui) | the terminal editor for a data file, on `flower-ratatui`: the binary `flower` that the tap's `flower` formula installs. |
+| [`flower`](apps/flower) | **Flower**, in Rust from `main` up, for every platform Dioxus's native renderer reaches — the Mac's is `Flower.app` (`org.diaryx.flower`). A window per file, and the binary `flower` on a command line: `--tui` (or no display) edits a document in a terminal instead, through `flower-tui`. A data file's is `crates/flower-data-editor`'s pages. A document's is a Dioxus page: the toolbar, `crates/flower-doc-editor`'s editor, its frontmatter in the structural editor when asked, the context menu and Settings, their buttons, menus and dialogs [unit](https://github.com/diaryx-org/unit)'s. What a platform does its own way is `platform/`: on the Mac an `NSDocument` per window (Open, autosave, Versions, Rename, recents, Finder's Open With), the menu bar, the spelling checker, Look Up and the print panel, through objc2. Export as PDF and Print from the editor's own layout. What it does not do yet is the task "What the Mac app does not do yet". |
+| [`flower-tui`](apps/flower-tui) | the terminal editor, a library that `flower --tui` runs: the same `flower-doc-editor` editor, laid out by Blitz and painted into character cells by `blitz-tui`, with unit's menus and dialogs in their cell density. It replaces the archived `leaf-tui`; what it does not do yet is in [its proposal](docs/proposals/the-leaf-dioxus-editor-in-a-terminal.md) and the task "The terminal editor after leaf-tui". |
 | [`flower-web`](apps/flower-web) | Flower in a browser tab (`cargo xtask web`), at <https://flower.diaryx.org/>: the app above, built for `wasm32-unknown-unknown`, its platform there `apps/flower`'s `platform/web` — one document a tab, kept by the page, opened and saved through the browser's pickers. This crate is the binary the page loads, and the page. |
 
 ```sh
 cargo run -p flower-app -- path/to/document.md    # or a data file
-cargo run -p flower-tui -- path/to/document.md
-cargo run -p flower-data-tui -- path/to/config.toml
+cargo run -p flower-app -- --tui path/to/document.md   # in the terminal
 ```
 
-The terminal opens one half each still, a document in one binary and a data
-file in another: a task says so.
+The terminal opens documents only; the data editor that was `flower` there,
+`flower-data-tui`, is archived (`archive/apps/flower-data-tui`).
 
 Every crate and app is a member of one workspace, on Dioxus 0.8's alpha;
 the root `Cargo.toml` patches in the Blitz fork, the Mac's winit backend
@@ -111,7 +108,7 @@ On Linux, a development build is installed for the user, with the icon and a
 desktop entry, by a script; run it again to update:
 
 ```sh
-scripts/install-linux.sh     # ~/.local/bin/flower-app, and Flower in the app launcher
+scripts/install-linux.sh     # ~/.local/bin/flower, and Flower in the app launcher
 ```
 
 `cargo xtask --help` lists every task and flag. `cargo xtask package` needs a

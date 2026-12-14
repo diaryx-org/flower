@@ -54,20 +54,23 @@ The crates other repositories use are three:
   nailed to `FigBackend` — the projection is the reusable half. `leaf-ffi` is a
   library for the same reason.
 
-**`flower-data-tui`** is the prototype binary, run from a checkout (`cargo run -p
-flower-data-tui -- path/to/config.toml`). It moves with the workspace version, and
-appears in the changelog.
+**`flower`** is the one binary: the app, or the document editor in a terminal
+where there is no display (`--app` and `--tui` choose). The data editor that
+was `flower` in a terminal, `flower-data-tui`, is archived
+(`archive/apps/flower-data-tui`), and with it the workflow that made it the
+tap's `flower` formula (`archive/.github/workflows/homebrew-flower-data-tui.yml`).
 
 ## What a tag starts
 
-Pushing `vX.Y.Z` starts **`homebrew.yml`**, which builds the TUI and points the
-tap's `flower` formula at it, and **`mac-app.yml`**, which runs `cargo xtask
+Pushing `vX.Y.Z` starts **`mac-app.yml`**, which runs `cargo xtask
 package` on a macOS runner — Flower.app, the Dioxus app
 (`apps/flower-dioxus`), signed for Developer ID, notarised and stapled, in a
 `.dmg` — attaches the image to the release, and points the tap's
-`flower-editor` cask at it. Dispatched by hand, `mac-app.yml` builds whatever
-ref it is run on and keeps the image as a workflow artifact, touching no
-release: the rehearsal. Dispatched with `cask-tag`, it only rewrites the cask
+`flower-editor` cask at it. The cask links `flower` from the app, and conflicts
+with the tap's old `flower` formula, which is the data editor at its last
+release. Dispatched by hand, `mac-app.yml` builds whatever ref it is run on
+and keeps the image as a workflow artifact, touching no release: the
+rehearsal. Dispatched with `cask-tag`, it only rewrites the cask
 for a release that already has its image.
 
 That is why `ship` stops at the local tag unless it is given `--push`: every

@@ -2667,6 +2667,7 @@ version = "0.6.4"
 dependencies = [
  "accesskit",
  "accesskit_xplat",
+ "anyhow",
  "anyrender",
  "anyrender_vello_gpu",
  "arboard",
@@ -2689,6 +2690,7 @@ dependencies = [
  "flower-doc-editor",
  "flower-pages",
  "flower-stack",
+ "flower-tui",
  "image",
  "js-sys",
  "libc",
@@ -2739,17 +2741,6 @@ dependencies = [
  "fig-yaml",
  "flower-data",
  "unit",
-]
-
-[[package]]
-name = "flower-data-tui"
-version = "0.6.4"
-dependencies = [
- "anyhow",
- "fig",
- "flower-data",
- "flower-ratatui",
- "ratatui",
 ]
 
 [[package]]

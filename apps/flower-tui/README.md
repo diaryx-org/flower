@@ -5,14 +5,14 @@ Mac app draws, drawn in a terminal, with unit's menus and dialogs round it as
 the Mac app has them. Blitz builds the DOM, resolves the styles and lays the
 page out as it does for a window; blitz-tui, a package in the Blitz fork
 (`diaryx-org/blitz`, branch `leaf`), walks the laid-out tree and writes
-character cells where blitz-paint would draw pixels. This app is what flower
-adds to it.
+character cells where blitz-paint would draw pixels. This crate is what flower
+adds to it, and `flower --tui` (apps/flower) runs it.
 
 ```sh
-cargo run -p flower-tui -- document.md
-cargo run -p flower-tui -- -r -w 60 document.md     # read-only, a 60-character column
-cargo run -p flower-tui -- --dump document.md       # one 80×24 frame as text
-cargo run -p flower-tui -- --dump-html document.md  # the same, in its colours
+cargo run -p flower-app -- --tui document.md
+cargo run -p flower-app -- --tui -r -w 60 document.md     # read-only, a 60-character column
+cargo run -p flower-app -- --tui --dump document.md       # one 80×24 frame as text
+cargo run -p flower-app -- --tui --dump-html document.md  # the same, in its colours
 ```
 
 - ⌃P or F10 opens the command menu, which lists every command with its keys.

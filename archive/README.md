@@ -28,6 +28,7 @@ To build one, check out `v0.5.1`, the last release that built them all.
 | [`packages/leaf-android`](packages/leaf-android), [`apps/leaf-android`](apps/leaf-android) | the Compose editor over the binding generated as Kotlin, and Leaf for Android |
 | [`crates/leaf-ratatui`](crates/leaf-ratatui), [`apps/leaf-tui`](apps/leaf-tui/README.md) | the ratatui terminal editor, the `leaf` Homebrew formula until 0.5.1 |
 | [`xtask/`](xtask), [`scripts/`](scripts) | the tasks and scripts that built and tested them |
+| [`apps/flower-data-tui`](apps/flower-data-tui), [`.github/workflows/homebrew-flower-data-tui.yml`](.github/workflows/homebrew-flower-data-tui.yml) | the ratatui data editor, binary `flower` and the tap's `flower` formula, archived on 2026-12-14 when `flower` became the app's binary, which edits documents in a terminal too |
 | [`.github/workflows`](.github/workflows) | `ci.yml` (the Swift binding's drift, leaf-tui's release builds, the toolchain pin), `homebrew.yml` (the `leaf` formula), `pages.yml` (the web demo) |
 
 ## What still points here

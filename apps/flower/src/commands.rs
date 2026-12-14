@@ -97,6 +97,12 @@ pub enum Command {
     New(Format),
     /// Open and Quit: the Mac's are the system's, as Save is.
     Open,
+    /// File ▸ Open Recent: a document opened or saved before, and Clear
+    /// Menu. The Mac's are the system's, and a tab has none.
+    #[cfg_attr(any(target_os = "macos", target_arch = "wasm32"), allow(dead_code))]
+    OpenRecent(std::path::PathBuf),
+    #[cfg_attr(any(target_os = "macos", target_arch = "wasm32"), allow(dead_code))]
+    ClearRecents,
     Quit,
     OpenSample,
     Settings,
@@ -120,6 +126,8 @@ impl Command {
         matches!(
             self,
             Command::New(_)
+                | Command::OpenRecent(_)
+                | Command::ClearRecents
                 | Command::Open
                 | Command::Quit
                 | Command::Column(_)

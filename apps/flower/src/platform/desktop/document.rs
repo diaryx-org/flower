@@ -314,6 +314,7 @@ impl Document {
         if !landed {
             return;
         }
+        super::recents::note(&path.canonicalize().unwrap_or_else(|_| path.clone()));
         let moved = self.file().as_deref() != Some(path.as_path());
         *self.file.borrow_mut() = Some(path);
         if moved {

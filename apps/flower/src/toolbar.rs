@@ -62,6 +62,12 @@ pub const CSS: &str = "
 .toolbar .i { font-style: italic; font-family: Georgia, serif; font-size: 15px; }
 .toolbar .u { text-decoration: underline; font-family: Georgia, serif; font-size: 15px; }
 .toolbar .caret { font-size: 9px; padding-left: 4px; opacity: 0.7; }
+/* Style ▾ holds the name of every style in one cell, the others hidden, so that
+   it is as wide as the widest whichever the caret is in, and the tools after
+   it never move as the caret does. */
+.toolbar .styles { display: inline-grid; justify-items: start; }
+.toolbar .styles > span { grid-area: 1 / 1; visibility: hidden; }
+.toolbar .styles > .on { visibility: visible; }
 /* Under a finger: tools a finger can hit, and the row slides sideways under
    one where the window is too narrow for them all, none of them clipped. */
 .toolbar.touch { font-size: 16px; }
@@ -140,7 +146,7 @@ fn Toolbar(props: ToolbarProps) -> Element {
         }
     };
     // A tool that opens one of `menus.rs`'s menus.
-    let popup = |label: String, name: &'static str, nodes: Vec<Node>| {
+    let popup = |label: Element, name: &'static str, nodes: Vec<Node>| {
         let (entries, commands) = menus::entries(&nodes, Some(c), &app::app_state());
         let commands = Rc::new(commands);
         rsx! {
@@ -156,20 +162,15 @@ fn Toolbar(props: ToolbarProps) -> Element {
                         app::post(AppEvent::Command(id, cmd));
                     }
                 },
-                "{label}"
+                {label}
                 span { class: "caret", "▾" }
             }
         }
     };
-    let style = match (c.heading, c.code_block, c.blockquote, c.verse) {
-        (n, ..) if n > 0 => format!("Heading {n}"),
-        (_, true, ..) => "Code".into(),
-        (_, _, true, _) => "Quote".into(),
-        (.., true) => "Verse".into(),
-        _ => "Body".into(),
-    };
+    let style = style_label(style_of(c));
     // File ▾, where there is no menu bar to hold its commands.
-    let file = cfg!(not(target_os = "macos")).then(|| popup("File".into(), "File", menus::file()));
+    let file =
+        cfg!(not(target_os = "macos")).then(|| popup(rsx! { "File" }, "File", menus::file()));
     let rich = !c.source_view;
     let m = |k| c.marks.contains(k);
     let height = chrome_height();
@@ -186,10 +187,10 @@ fn Toolbar(props: ToolbarProps) -> Element {
                     {chord("B", "Bold", "b", m(InlineKind::Strong), rich, "b", Code::KeyB, CMD)}
                     {chord("I", "Italic", "i", m(InlineKind::Emph), rich, "i", Code::KeyI, CMD)}
                     {chord("U", "Underline", "u", m(InlineKind::Insert), rich, "u", Code::KeyU, CMD)}
-                    {popup("Format".into(), "Format", menus::format())}
+                    {popup(rsx! { "Format" }, "Format", menus::format())}
                     span { class: "gap" }
-                    {popup("Lists".into(), "Lists", menus::lists_menu())}
-                    {popup("Insert".into(), "Insert", menus::insert())}
+                    {popup(rsx! { "Lists" }, "Lists", menus::lists_menu())}
+                    {popup(rsx! { "Insert" }, "Insert", menus::insert())}
                     span { class: "gap" }
                     {icon(UNDO, "Undo", c.can_undo, "z", Code::KeyZ, CMD)}
                     {icon(REDO, "Redo", c.can_redo, "z", Code::KeyZ, CMD | SHIFT)}
@@ -215,7 +216,44 @@ fn Toolbar(props: ToolbarProps) -> Element {
                         "Frontmatter"
                     }
                 }
-                {popup("Aa".into(), "Display", menus::display())}
+                {popup(rsx! { "Aa" }, "Display", menus::display())}
+            }
+        }
+    }
+}
+
+/// Each name Style ▾ can show, the widest included.
+const STYLES: [&str; 10] = [
+    "Body",
+    "Heading 1",
+    "Heading 2",
+    "Heading 3",
+    "Heading 4",
+    "Heading 5",
+    "Heading 6",
+    "Code",
+    "Quote",
+    "Verse",
+];
+
+/// The name of the style the caret is in.
+fn style_of(c: &Chrome) -> &'static str {
+    match (c.heading, c.code_block, c.blockquote, c.verse) {
+        (n @ 1..=6, ..) => STYLES[n as usize],
+        (_, true, ..) => "Code",
+        (_, _, true, _) => "Quote",
+        (.., true) => "Verse",
+        _ => "Body",
+    }
+}
+
+/// Style ▾'s label: `current`, over every other name hidden, so that the
+/// tool is one width whatever it shows.
+fn style_label(current: &'static str) -> Element {
+    rsx! {
+        span { class: "styles",
+            for name in STYLES {
+                span { class: if name == current { "on" } else { "" }, "{name}" }
             }
         }
     }
@@ -240,6 +278,45 @@ mod tests {
         flower_doc_editor::Palette::of(&all)
             .check()
             .expect("a whole palette");
+    }
+
+    thread_local! {
+        static SHOWN: std::cell::Cell<&'static str> = const { std::cell::Cell::new("Body") };
+    }
+
+    #[allow(non_snake_case)]
+    fn StylePage() -> Element {
+        rsx! {
+            style { "{CSS}" }
+            div { class: "toolbar",
+                div { class: "tools",
+                    span { class: "tool", {style_label(SHOWN.get())} }
+                    span { class: "tool after", "B" }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_tools_after_style_stay_put_whatever_style_it_shows() {
+        let mut at = Vec::new();
+        for name in STYLES {
+            SHOWN.set(name);
+            let document = crate::headless::page(StylePage, 600.0, 100.0);
+            let inner = document.inner.borrow();
+            let one = |sel: &str| inner.query_selector(sel).unwrap().expect(sel);
+            let after = inner
+                .get_node(one(".after"))
+                .unwrap()
+                .absolute_position(0.0, 0.0)
+                .x;
+            let shown = inner.get_node(one(".styles > .on")).unwrap();
+            assert_eq!(shown.text_content(), name);
+            at.push((name, after));
+        }
+        let first = at[0].1;
+        assert!(first > 40.0, "the label takes room: {at:?}");
+        assert!(at.iter().all(|(_, x)| (x - first).abs() < 0.5), "{at:?}");
     }
 
     #[test]

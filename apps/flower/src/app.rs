@@ -255,6 +255,12 @@ pub fn run_app(c: Command) {
     match c {
         Command::New(format) => platform::new_document(format),
         Command::Open => platform::open_panel(),
+        #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+        Command::OpenRecent(path) => {
+            platform::open_file(&path);
+        }
+        #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+        Command::ClearRecents => platform::recents::clear(),
         Command::Quit => platform::quit(),
         Command::OpenSample => platform::open_sample(),
         Command::Settings => post(AppEvent::ShowSettings),

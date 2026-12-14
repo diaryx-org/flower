@@ -92,11 +92,9 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = "line-tables-only"
 
-# Release, as Diaryx's and kdbx's, for the same reason: one LTO and one
-# codegen unit across the three, so their release builds share the stack too.
-[profile.release]
-lto = "fat"
-codegen-units = 1
+# No `[profile.release]`: a release build is Cargo's own, as in Diaryx, kdbx,
+# flower and harness, so their release builds share the Blitz stack in Forge's
+# store.
 
 # Flower in a browser (`cargo xtask web`, apps/flower-web). Stylo, parley
 # and Vello want every optimisation they can get, and the size is brotli's to

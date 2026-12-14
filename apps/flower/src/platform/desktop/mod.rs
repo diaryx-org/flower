@@ -4,6 +4,7 @@
 //! - [`document`]: `Document`, a file read and written by the app, which
 //!   asks before a window with unsaved changes closes.
 //! - [`print`]: Export as PDF, through the system's save dialog.
+//! - [`recents`]: File ▸ Open Recent, the documents last opened or saved.
 //! - [`spelling`] and [`lookup`]: neither, yet; each answers as a system
 //!   with no checker and no dictionary would.
 //!
@@ -18,6 +19,7 @@
 pub mod document;
 pub mod lookup;
 pub mod print;
+pub mod recents;
 pub mod spelling;
 
 use std::path::{Path, PathBuf};
@@ -107,10 +109,12 @@ pub fn open_file(path: &Path) -> bool {
     });
     if let Some(p) = open {
         p.window.focus_window();
+        recents::note(&path);
         return true;
     }
     match document::Document::read(&path) {
         Ok(doc) => {
+            recents::note(&path);
             app::post(AppEvent::Show(doc));
             true
         }
@@ -342,13 +346,18 @@ pub mod defaults {
     use std::collections::BTreeMap;
     use std::path::PathBuf;
 
-    fn file() -> Option<PathBuf> {
+    /// The app's folder under the user's config folder, `<config>/flower`.
+    pub fn folder() -> Option<PathBuf> {
         let base = std::env::var_os("XDG_CONFIG_HOME")
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
             .or_else(|| std::env::var_os("APPDATA").map(PathBuf::from))
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-        Some(base.join("flower").join("settings"))
+        Some(base.join("flower"))
+    }
+
+    fn file() -> Option<PathBuf> {
+        folder().map(|f| f.join("settings"))
     }
 
     fn load() -> BTreeMap<String, String> {

@@ -159,6 +159,7 @@ pub fn file() -> Vec<Node> {
         I("New Djot Document", Command::New(Format::Djot)),
         I("New HTML Document", Command::New(Format::Html)),
         I("Open…", Command::Open),
+        Sub("Open Recent", recent()),
         Sep,
         I("Save", Command::Save),
         I("Save As…", Command::SaveAs),
@@ -179,6 +180,30 @@ pub fn file() -> Vec<Node> {
         #[cfg(not(target_arch = "wasm32"))]
         I("Quit", Command::Quit),
     ]
+}
+
+/// File ▾ ▸ Open Recent: the documents last opened or saved, and Clear
+/// Menu; nothing, and so no submenu, with none to offer. The Mac's menu bar
+/// has the system's own.
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+fn recent() -> Vec<Node> {
+    let paths = crate::platform::recents::list();
+    if paths.is_empty() {
+        return Vec::new();
+    }
+    let labels = crate::platform::recents::labels(&paths);
+    let mut v: Vec<Node> = paths
+        .into_iter()
+        .zip(labels)
+        .map(|(p, l)| I(intern(&l), Command::OpenRecent(p)))
+        .collect();
+    v.extend([Sep, I("Clear Menu", Command::ClearRecents)]);
+    v
+}
+
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+fn recent() -> Vec<Node> {
+    Vec::new()
 }
 
 /// Commands with a key that a menu bar would answer before the editor, and

@@ -10,8 +10,8 @@
 //!
 //! And here: the File menu's commands, which the Mac's menu bar gives the
 //! document system, and their keys ([`shortcut`]), since there is no menu
-//! bar to own them; the system's dialogs, through `rfd` (the XDG desktop
-//! portal on Linux); the clipboard, through `arboard`; and the settings, in
+//! bar to own them; the system's Open and Save dialogs, Blitz's
+//! (`blitz_shell::choose_paths`, the XDG desktop portal on Linux); the clipboard, through `arboard`; and the settings, in
 //! a file under the user's config folder.
 //!
 //! Only Linux has been run. Windows compiles the same code, untried.
@@ -25,6 +25,7 @@ pub mod spelling;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use blitz_traits::files::{Accept, FileRequest, SaveRequest};
 use dioxus::html::{Code, Modifiers};
 use dioxus_native::winit::window::{WindowAttributes, WindowId};
 use flower_doc::Format;
@@ -130,37 +131,28 @@ pub fn open_file(path: &Path) -> bool {
 
 /// File ▸ Open…: the system's open dialog, then each file chosen.
 pub fn open_panel() {
-    let folder = main_page()
-        .and_then(app::page)
-        .and_then(|p| p.document().and_then(|d| d.file()))
+    let Some(page) = main_page().and_then(app::page) else {
+        return;
+    };
+    let folder = page
+        .document()
+        .and_then(|d| d.file())
         .and_then(|f| f.parent().map(Path::to_path_buf));
+    let exts = document::TYPES
+        .iter()
+        .flat_map(|(_, _, e)| e.iter().copied())
+        .chain(crate::data::extensions());
+    let request = FileRequest {
+        multiple: true,
+        accept: accept(exts),
+        folder,
+        title: Some("Open".into()),
+        filter_label: Some("Documents and data".into()),
+        ..FileRequest::default()
+    };
     spawn_dialog(
-        move || {
-            let mut d = rfd::AsyncFileDialog::new().set_title("Open");
-            let all: Vec<&str> = document::TYPES
-                .iter()
-                .flat_map(|(_, _, e)| e.iter().copied())
-                .chain(crate::data::extensions())
-                .collect();
-            d = d.add_filter("Documents and data", &all);
-            for (_, name, exts) in document::TYPES {
-                d = d.add_filter(name, exts);
-            }
-            for (name, exts) in crate::data::TYPES {
-                d = d.add_filter(name, exts);
-            }
-            if let Some(f) = folder {
-                d = d.set_directory(f);
-            }
-            async move {
-                d.pick_files()
-                    .await
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|h| h.path().to_path_buf())
-                    .collect::<Vec<_>>()
-            }
-        },
+        "Open",
+        blitz_shell::choose_paths(&page.window, request),
         |paths| {
             for p in paths {
                 open_file(&p);
@@ -174,18 +166,18 @@ pub fn open_panel() {
 /// still open. Nothing if the dialog is cancelled.
 pub fn pick_picture(page: &Page, folder: Option<PathBuf>, then: fn(&Page, PathBuf)) {
     let id = page.window.id();
+    let request = FileRequest {
+        accept: accept(crate::insert::PICTURES.iter().copied()),
+        folder,
+        title: Some("Insert Image".into()),
+        filter_label: Some("Images".into()),
+        ..FileRequest::default()
+    };
     spawn_dialog(
-        move || {
-            let mut d = rfd::AsyncFileDialog::new()
-                .set_title("Insert Image")
-                .add_filter("Images", crate::insert::PICTURES);
-            if let Some(f) = folder {
-                d = d.set_directory(f);
-            }
-            async move { d.pick_file().await.map(|h| h.path().to_path_buf()) }
-        },
-        move |path| {
-            if let (Some(path), Some(page)) = (path, app::page(id)) {
+        "Insert Image",
+        blitz_shell::choose_paths(&page.window, request),
+        move |paths| {
+            if let (Some(path), Some(page)) = (paths.into_iter().next(), app::page(id)) {
                 then(&page, path);
             }
         },
@@ -201,37 +193,53 @@ pub fn save_dialog(
     kind: (&'static str, &'static [&'static str]),
     then: impl FnOnce(PathBuf) + 'static,
 ) {
-    let name = name.to_string();
+    let Some(page) = main_page().and_then(app::page) else {
+        return;
+    };
+    let request = SaveRequest {
+        name: name.to_string(),
+        folder,
+        title: Some("Save".into()),
+        accept: accept(kind.1.iter().copied()),
+        filter_label: Some(kind.0.into()),
+    };
     spawn_dialog(
-        move || {
-            let mut d = rfd::AsyncFileDialog::new()
-                .set_title("Save")
-                .set_file_name(name)
-                .add_filter(kind.0, kind.1);
-            if let Some(f) = folder {
-                d = d.set_directory(f);
-            }
-            async move { d.save_file().await.map(|h| h.path().to_path_buf()) }
-        },
-        move |path| {
-            if let Some(p) = path {
-                then(p);
-            }
-        },
+        "Save",
+        blitz_shell::choose_save_path(&page.window, request),
+        then,
     );
 }
 
-/// Run a dialog off the handler, so the windows keep drawing while it is
-/// up, and hand its answer back on the handler's turn.
-fn spawn_dialog<T, F>(make: impl FnOnce() -> F, then: impl FnOnce(T) + 'static)
-where
-    T: Send + 'static,
-    F: std::future::Future<Output = T> + Send + 'static,
-{
-    let future = make();
-    let token = app::park(then);
+/// Extensions as a picker's types.
+fn accept<'a>(exts: impl IntoIterator<Item = &'a str>) -> Vec<Accept> {
+    exts.into_iter()
+        .map(|e| Accept::Extension(e.to_lowercase()))
+        .collect()
+}
+
+/// Wait for a dialog off the handler, so the windows keep drawing while it
+/// is up, and hand what was chosen to `then` on the handler's turn; nothing
+/// for a cancel. Where there was no dialog to ask, the front window says
+/// why (`what` failed: …).
+fn spawn_dialog<T: Send + 'static>(
+    what: &'static str,
+    dialog: blitz_shell::Choosing<T>,
+    then: impl FnOnce(T) + 'static,
+) {
+    let token = app::park(
+        move |answer: Result<Option<T>, blitz_shell::NoPicker>| match answer {
+            Ok(Some(chosen)) => then(chosen),
+            Ok(None) => {}
+            Err(e) => {
+                eprintln!("{what}: {e}");
+                if let Some(p) = main_page().and_then(app::page) {
+                    p.say(&format!("{what} failed: {e}"));
+                }
+            }
+        },
+    );
     tokio::spawn(async move {
-        let answer = future.await;
+        let answer = dialog.await;
         app::unpark(token, answer);
     });
 }

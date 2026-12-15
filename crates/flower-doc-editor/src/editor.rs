@@ -396,20 +396,25 @@ pub fn use_shared_editor(
         if !crate::touch::KEYBOARD_ON_TAP {
             ed.enable_ime();
         }
-        // A diagram drawn in the background, arrived: repaint, while the
-        // editor lives.
-        #[cfg(all(target_arch = "wasm32", feature = "wasm-split"))]
+        // What sets the formulas or draws the diagrams, fetched: draw them,
+        // while the editor lives.
         {
             let (st, sig) = (Rc::downgrade(&ed.st), ed.sig);
             let (runtime, scope) = (
                 dioxus::core::Runtime::current(),
                 dioxus::core::current_scope_id(),
             );
-            crate::picture::on_arrival(move || {
+            flower_plugin::on_arrival(move || {
                 let Some(st) = st.upgrade() else {
                     return false;
                 };
-                runtime.in_scope(scope, || Editor { st, sig }.refresh());
+                let ed = Editor { st, sig };
+                runtime.in_scope(scope, || {
+                    // A table's cells hold formulas laid out too.
+                    ed.st.block_cache.borrow_mut().clear();
+                    ed.reink();
+                    ed.refresh();
+                });
                 true
             });
         }
@@ -441,6 +446,7 @@ impl Editor {
         sig: Signals,
         host: Rc<dyn Host>,
     ) -> Self {
+        let drawn = !host.covers();
         let mut fonts = Fonts::new(Type::default());
         let measures = Measures::of(Look::default().measure, &mut fonts);
         let size = window.surface_size();
@@ -460,7 +466,7 @@ impl Editor {
             last_press: Cell::new(None),
             goal: Cell::new(None),
             host_lines: RefCell::new(None),
-            drawn: Cell::new(true),
+            drawn: Cell::new(drawn),
             measures: Cell::new(measures),
             misspelled: RefCell::default(),
             surface: Cell::new((size.width as f64 / scale, size.height as f64 / scale)),

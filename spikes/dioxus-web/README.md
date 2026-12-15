@@ -67,9 +67,20 @@ and WebKit (`try.mjs`, `flicker.mjs`), with the `web` profile:
   too, which is plain until they come; code in no language and a diagram fetch
   none. The Pages view fetches one language's patterns.
 
+- **Plugins** (`plugins.mjs`), in all three: a diagram fetches the module that
+  draws it, once, and prose, code and formulas fetch none; a slow one holds
+  nothing up, the fence is its code until it comes and the diagram then; one
+  that fails is tried again until it can be had.
+- **`opt-level`** (2026-12-15), in Chromium and Firefox: at `s` the wasm is a
+  fifth smaller and a key is drawn as soon as at 3, as near as a frame tells
+  (25 to 30 ms at the median). At `z` it is a tenth smaller again, and up to
+  5 ms slower in most runs.
+
 ## Size
 
 `node size.mjs` says where the bytes are. The `web` profile, in MB, `brotli -q 9`:
+
+(Built by Forge, whose wasm is larger than the LLVM the canvas app is shipped from.)
 
 | | canvas | DOM |
 |---|---|---|
@@ -79,6 +90,8 @@ and WebKit (`try.mjs`, `flicker.mjs`), with the `web` profile:
 | compressed | 11.9 | 8.5 |
 | and its grammars and hyphenation patterns fetched | 38.1 | 23.1 |
 | compressed | 9.4 | 6.1 |
+| and built for size, its formulas and diagrams plugins | 25.8 | 15.3 |
+| compressed | 7.3 | 4.3 |
 
 The canvas build also has the whole app in it, so not all of the difference
 is Blitz's.

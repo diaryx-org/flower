@@ -27,7 +27,7 @@ use ratex_types::math_style::MathStyle;
 use std::fmt;
 
 /// A typeset formula: the picture and where its baseline is.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MathPicture {
     /// A standalone SVG document. Its `viewBox`, `width`, and `height` are in
     /// pixels at the `size` the formula was typeset at — `width * size` by
@@ -154,6 +154,29 @@ fn in_pixels(svg: String) -> String {
     }
     head.push_str(rest);
     head
+}
+
+/// [`typeset`] as what a host calls through [`flower_plugin`]: compiled in,
+/// or a module a page fetches for its first formula.
+pub struct Formula;
+
+/// A formula to set: what [`typeset`] takes.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Ask {
+    pub tex: String,
+    pub display: bool,
+    pub size: f64,
+    pub color: [u8; 4],
+}
+
+impl flower_plugin::Interface for Formula {
+    const NAME: &'static str = "math";
+    type Ask = Ask;
+    type Answer = MathPicture;
+
+    fn answer(ask: Ask) -> Result<MathPicture, String> {
+        typeset(&ask.tex, ask.display, ask.size, ask.color).map_err(|e| e.to_string())
+    }
 }
 
 #[cfg(test)]

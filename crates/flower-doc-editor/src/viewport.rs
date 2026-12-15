@@ -22,10 +22,18 @@ pub const LINE: f64 = 15.0 * 1.5;
 pub const OVERSCAN: usize = 20;
 
 /// Every row's top, and the document's height after the last.
-#[derive(Default, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Layout {
     /// `tops[i]` is row `i`'s y; `tops[rows]` is the total height.
     tops: Vec<f64>,
+}
+
+impl Default for Layout {
+    /// No rows: an editor's before its first paint, which under a host that
+    /// covers it ([`crate::Host::covers`]) may be long in coming.
+    fn default() -> Self {
+        Self::of(std::iter::empty())
+    }
 }
 
 impl Layout {
@@ -105,6 +113,12 @@ mod tests {
         assert_eq!((first, last), (100 - OVERSCAN, 110 + OVERSCAN));
     }
 
+    #[test]
+    fn a_layout_of_no_rows_has_a_window_of_none() {
+        let l = Layout::default();
+        assert_eq!((l.rows(), l.height()), (0, 0.0));
+        assert_eq!(l.window(0.0, 1000.0), (0, 0));
+    }
     #[test]
     fn the_window_is_clamped_to_the_document() {
         let l = layout(5);

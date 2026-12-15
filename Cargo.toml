@@ -11,7 +11,7 @@ resolver = "3"
 # frontends (Swift, web, gpui, Android and the ratatui TUI) are archived
 # under archive/ (archive/README.md), and nothing here builds them. xtask is
 # a member so `cargo xtask` shares this lockfile.
-members = ["crates/*", "apps/*", "xtask"]
+members = ["crates/*", "apps/*", "plugins/*", "xtask"]
 # A bare `cargo build` builds the libraries and the apps, not the task runner.
 default-members = ["crates/*", "apps/*"]
 
@@ -57,6 +57,8 @@ flower-session = { path = "crates/flower-session", version = "0.6.4" }
 # Mermaid diagrams to SVG, through mmdr, for a host's fence editor to draw.
 # The Dioxus editor draws a fence through it.
 flower-mermaid = { path = "crates/flower-mermaid", version = "0.6.4" }
+# What those two are called through, so that a page can fetch them.
+flower-plugin = { path = "crates/flower-plugin", version = "0.6.4" }
 
 # The config AST and its lossless editor, under the data editor as twig is
 # under the document editor. fig's core names no language: a `fig::Format` is
@@ -96,18 +98,61 @@ debug = "line-tables-only"
 # flower and harness, so their release builds share the Blitz stack in Forge's
 # store.
 
-# Flower in a browser (`cargo xtask web`, apps/flower-web). Stylo, parley
-# and Vello want every optimisation they can get, and the size is brotli's to
-# cut when the bundle is served (its README.md). What the splitter needs — fat LTO, so the call graph is one module's, and debug
-# info, so its functions have names. The xtask strips both from what it
-# writes into the page's `pkg/`, so neither reaches the page. A profile of
-# its own, so that a native release build is not linked whole.
+# Flower in a browser (`cargo xtask web`, apps/flower-web), and the plugins it
+# fetches: built for size, since all of it is fetched before the first page
+# is drawn, but for what lays out and draws every frame, below. `s` and not
+# `z`, which is a tenth smaller again and slower to type in
+# (spikes/dioxus-web/README.md). Fat LTO for what it leaves out; debug info so
+# that a tool that measures the wasm can name its functions, which the xtask
+# strips from what is served. A profile of its own, so that a native release
+# build is not linked whole.
 [profile.web]
 inherits = "release"
-opt-level = 3
+opt-level = "s"
 lto = true
 codegen-units = 1
 debug = true
+
+# The engine: style, layout, text and drawing, every frame's work. 1.8 MB of the
+# canvas app's wasm, 0.6 compressed.
+[profile.web.package.stylo]
+opt-level = 3
+[profile.web.package.selectors]
+opt-level = 3
+[profile.web.package.stylo_taffy]
+opt-level = 3
+[profile.web.package.taffy]
+opt-level = 3
+[profile.web.package.parley]
+opt-level = 3
+[profile.web.package.parley_engine]
+opt-level = 3
+[profile.web.package.harfrust]
+opt-level = 3
+[profile.web.package.skrifa]
+opt-level = 3
+[profile.web.package.read-fonts]
+opt-level = 3
+[profile.web.package.kurbo]
+opt-level = 3
+[profile.web.package.peniko]
+opt-level = 3
+[profile.web.package.blitz-dom]
+opt-level = 3
+[profile.web.package.blitz-paint]
+opt-level = 3
+[profile.web.package.anyrender_vello_gpu]
+opt-level = 3
+[profile.web.package.vello_gpu]
+opt-level = 3
+[profile.web.package.vello_common]
+opt-level = 3
+[profile.web.package.glifo]
+opt-level = 3
+[profile.web.package.wgpu]
+opt-level = 3
+[profile.web.package.naga]
+opt-level = 3
 
 # `cargo xtask web --quick`: optimised, but without the fat LTO, so a change
 # rebuilds in a fraction of the time.

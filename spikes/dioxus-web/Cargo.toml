@@ -27,7 +27,7 @@ dioxus-web = { version = "=0.8.0-alpha.4", default-features = false, features = 
 # calls it, and the linker leaves it out.
 dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = ["vello-gpu"] }
 flower-doc = { path = "../../crates/flower-doc", default-features = false, features = ["syntax"] }
-flower-doc-editor = { path = "../../crates/flower-doc-editor", default-features = false }
+flower-doc-editor = { path = "../../crates/flower-doc-editor", default-features = false, features = ["plugins"] }
 flower-pages = { path = "../../crates/flower-pages", default-features = false }
 console_error_panic_hook = "0.1"
 js-sys = "0.3"
@@ -41,7 +41,7 @@ web-sys = { version = "0.3", features = [
 
 [profile.web]
 inherits = "release"
-opt-level = 3
+opt-level = "s"
 lto = true
 codegen-units = 1
 debug = true

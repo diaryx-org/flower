@@ -83,7 +83,7 @@ pub use input::{TableCommand, ZoomCommand};
 pub use keys::pressed;
 pub use link::{Context, Footnote};
 pub use media::{picture_size, resolve as media_path};
-pub use picture::{MAX_DIAGRAM, Svg, diagram_file};
+pub use picture::{MAX_DIAGRAM, Svg, diagram_file, diagrams_coming};
 pub use row::{PAD, Pointer, PressMode, Target, press_mode};
 pub use text::{Blob, Faces, Grid, Type, find_fonts_ahead};
 pub use trace::trace;

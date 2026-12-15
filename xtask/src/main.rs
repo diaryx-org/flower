@@ -41,7 +41,7 @@ enum Task {
     Mac(mac::Args),
     /// Build a signed, notarised Flower.app in a .dmg for other Macs (target/package/).
     Package(package::Args),
-    /// Build Flower for the browser into apps/flower-web/pkg, split.
+    /// Build Flower for the browser into apps/flower-web/pkg.
     Web(web::Args),
 
     /// Check each crate alone, in each feature shape a host builds.

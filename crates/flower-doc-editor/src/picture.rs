@@ -17,9 +17,11 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::thread::LocalKey;
 
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
@@ -51,12 +53,8 @@ pub enum Body {
     Svg(Rc<Svg>),
     /// The typesetter's complaint, shown in the picture's place.
     Error(String),
-    /// A diagram whose renderer is still loading (`wasm-split`): a box in
-    /// its place until it arrives and the editor repaints.
-    #[cfg_attr(
-        not(all(target_arch = "wasm32", feature = "wasm-split")),
-        expect(dead_code, reason = "only a split build draws in the background")
-    )]
+    /// One whose renderer is still being fetched (the feature `plugins`): a
+    /// box in its place until it arrives and the editor repaints.
     Pending,
 }
 
@@ -150,41 +148,79 @@ fn data_url(svg: &str) -> String {
     url
 }
 
+/// `tex` set as a picture, or `None` while its typesetter is being fetched.
+fn typeset(
+    tex: &str,
+    display: bool,
+    size: f32,
+    color: [u8; 4],
+) -> Option<Result<flower_math::MathPicture, String>> {
+    flower_plugin::call::<flower_math::Formula>(flower_math::Ask {
+        tex: tex.to_owned(),
+        display,
+        size: size as f64,
+        color,
+    })
+}
+
+/// What `key` is drawn as: what `cache` has, or else what `make` makes of it,
+/// kept; but [`Body::Pending`], and nothing kept, while there is nothing to
+/// make it with.
+fn kept<K: Eq + Hash>(
+    cache: &'static LocalKey<RefCell<HashMap<K, Body>>>,
+    key: K,
+    make: impl FnOnce(&K) -> Option<Body>,
+) -> Body {
+    if let Some(body) = cache.with_borrow(|c| c.get(&key).cloned()) {
+        return body;
+    }
+    let Some(body) = make(&key) else {
+        return Body::Pending;
+    };
+    cache.with_borrow_mut(|c| c.insert(key, body.clone()));
+    body
+}
+
+/// An SVG file of this size, or what stood in its way, as a block draws it.
+fn body(made: Result<(String, f64, f64), String>) -> Body {
+    match made {
+        Ok((svg, width, height)) => Body::Svg(Rc::new(Svg {
+            url: data_url(&svg),
+            file: svg.as_bytes().into(),
+            size: (width as f32, height as f32),
+        })),
+        Err(e) => Body::Error(e),
+    }
+}
+
 /// A display formula's picture at `size` pixels in `ink`, made once.
 pub fn formula(tex: &str, size: f32, ink: [u8; 4]) -> Body {
     let key = (tex.to_owned(), size.to_bits(), ink);
-    MATH.with(|c| {
-        c.borrow_mut()
-            .entry(key)
-            .or_insert_with(|| match flower_math::typeset(tex, true, size as f64, ink) {
-                Ok(p) => Body::Svg(Rc::new(Svg {
-                    url: data_url(&p.svg),
-                    file: p.svg.as_bytes().into(),
-                    size: (
-                        p.px_width(size as f64) as f32,
-                        p.px_height(size as f64) as f32,
-                    ),
-                })),
-                Err(e) => Body::Error(e.to_string()),
-            })
-            .clone()
+    kept(&MATH, key, |_| {
+        let set = typeset(tex, true, size, ink)?;
+        let px = size as f64;
+        Some(body(set.map(|p| {
+            let (w, h) = (p.px_width(px), p.px_height(px));
+            (p.svg, w, h)
+        })))
     })
 }
 
 /// A Mermaid diagram's picture, made once per source and appearance.
-#[cfg(not(all(target_arch = "wasm32", feature = "wasm-split")))]
 pub fn diagram(source: &str, dark: bool) -> Body {
-    DIAGRAMS.with(|c| {
-        c.borrow_mut()
-            .entry((source.to_owned(), dark))
-            .or_insert_with(|| render_diagram(source, dark))
-            .clone()
+    kept(&DIAGRAMS, (source.to_owned(), dark), |(source, dark)| {
+        let drawn = flower_plugin::call::<flower_mermaid::Diagram>(flower_mermaid::Ask {
+            source: source.clone(),
+            dark: *dark,
+        })?;
+        Some(body(drawn.map(|p| (p.svg, p.width, p.height))))
     })
 }
 
 /// A Mermaid diagram as an SVG file and its natural size, for a host that
 /// sets the document itself (`flower-pages`): the picture the editor draws.
-/// `None` if the source does not parse, or its renderer is still loading.
+/// `None` if the source does not parse, or its renderer is still being
+/// fetched ([`diagrams_coming`]).
 pub fn diagram_file(source: &str, dark: bool) -> Option<Rc<Svg>> {
     match diagram(source, dark) {
         Body::Svg(s) => Some(s),
@@ -192,64 +228,10 @@ pub fn diagram_file(source: &str, dark: bool) -> Option<Rc<Svg>> {
     }
 }
 
-fn render_diagram(source: &str, dark: bool) -> Body {
-    match flower_mermaid::render(source, dark, None) {
-        Ok(p) => Body::Svg(Rc::new(Svg {
-            url: data_url(&p.svg),
-            file: p.svg.as_bytes().into(),
-            size: (p.width as f32, p.height as f32),
-        })),
-        Err(e) => Body::Error(e.message),
-    }
-}
-
-/// A Mermaid diagram's picture, made once per source and appearance — with
-/// the renderer in a wasm module of its own, fetched the first time a
-/// diagram is drawn: [`Body::Pending`] until it is, and then every editor
-/// repaints ([`on_arrival`]).
-///
-/// The renderer is 1.5 MB of the wasm, and most documents have no diagram.
-/// `wasm_split` moves what only [`lazy_diagram`] reaches into that module,
-/// when the build is split (`cargo xtask web`).
-#[cfg(all(target_arch = "wasm32", feature = "wasm-split"))]
-pub fn diagram(source: &str, dark: bool) -> Body {
-    let key = (source.to_owned(), dark);
-    if let Some(body) = DIAGRAMS.with(|c| c.borrow().get(&key).cloned()) {
-        return body;
-    }
-    if PENDING.with(|p| p.borrow_mut().insert(key.clone())) {
-        wasm_bindgen_futures::spawn_local(async move {
-            let body = lazy_diagram(key.0.clone(), key.1).await;
-            PENDING.with(|p| p.borrow_mut().remove(&key));
-            DIAGRAMS.with(|c| c.borrow_mut().insert(key, body));
-            ARRIVED.with(|a| a.borrow_mut().retain(|repaint| repaint()));
-        });
-    }
-    Body::Pending
-}
-
-/// The split point: what this reaches and nothing else does goes into the
-/// `mermaid` module.
-#[cfg(all(target_arch = "wasm32", feature = "wasm-split"))]
-#[wasm_split::wasm_split(mermaid)]
-async fn lazy_diagram(source: String, dark: bool) -> Body {
-    render_diagram(&source, dark)
-}
-
-#[cfg(all(target_arch = "wasm32", feature = "wasm-split"))]
-thread_local! {
-    /// The diagrams being drawn in the background.
-    static PENDING: RefCell<std::collections::HashSet<(String, bool)>> = RefCell::default();
-    /// What to do when one arrives: each living editor's repaint, which
-    /// answers whether its editor still lives.
-    static ARRIVED: RefCell<Vec<Box<dyn Fn() -> bool>>> = RefCell::default();
-}
-
-/// Call `repaint` whenever a diagram drawn in the background arrives, until
-/// it answers `false`.
-#[cfg(all(target_arch = "wasm32", feature = "wasm-split"))]
-pub fn on_arrival(repaint: impl Fn() -> bool + 'static) {
-    ARRIVED.with(|a| a.borrow_mut().push(Box::new(repaint)));
+/// Whether a diagram was asked for that cannot be drawn yet, its renderer
+/// still being fetched: [`flower_plugin::on_arrival`] says when it is here.
+pub fn diagrams_coming() -> bool {
+    flower_plugin::coming::<flower_mermaid::Diagram>()
 }
 
 /// Note the document's inline formulas, by offset, and the appearance they
@@ -265,28 +247,30 @@ pub fn set_inline(doc: &flower_doc::Doc, dark: bool) {
     ATOMS.with(|a| *a.borrow_mut() = (atoms, dark));
 }
 
-/// The inline formula at `src`, typeset at `size` pixels.
+/// The inline formula at `src`, typeset at `size` pixels: `None` if it does
+/// not parse, or while its typesetter is being fetched, and its atom is drawn.
 pub fn inline_sized(src: usize, size: f32) -> Option<Rc<Inline>> {
     let (tex, display, dark) = ATOMS.with(|a| {
         let a = a.borrow();
         a.0.get(&src).map(|(t, d)| (t.clone(), *d, a.1))
     })?;
     let key = (tex, display, size.to_bits(), dark);
-    INLINE.with(|c| {
-        c.borrow_mut()
-            .entry(key.clone())
-            .or_insert_with(|| {
-                let ink = if dark { INK_DARK } else { INK_LIGHT };
-                let p = flower_math::typeset(&key.0, display, size as f64, ink).ok()?;
-                let s = size as f64;
-                Some(Rc::new(Inline {
-                    url: data_url(&p.svg),
-                    size: (p.px_width(s) as f32, p.px_height(s) as f32),
-                    depth: (p.depth * s) as f32,
-                }))
-            })
-            .clone()
-    })
+    if let Some(made) = INLINE.with_borrow(|c| c.get(&key).cloned()) {
+        return made;
+    }
+    let ink = if dark { INK_DARK } else { INK_LIGHT };
+    // Not kept while its typesetter is being fetched: it is asked for again.
+    let set = typeset(&key.0, display, size, ink)?;
+    let made = set.ok().map(|p| {
+        let s = size as f64;
+        Rc::new(Inline {
+            url: data_url(&p.svg),
+            size: (p.px_width(s) as f32, p.px_height(s) as f32),
+            depth: (p.depth * s) as f32,
+        })
+    });
+    INLINE.with_borrow_mut(|c| c.insert(key, made.clone()));
+    made
 }
 
 /// The inline formula at `src` as last laid out — what a row draws.

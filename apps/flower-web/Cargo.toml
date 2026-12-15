@@ -23,12 +23,6 @@ publish = false
 name = "flower_web"
 path = "src/main.rs"
 
-[features]
-# The Mermaid renderer in a wasm module of its own (`cargo xtask web
-# --split`), which only a build that runs the splitter can load. Off by
-# default: not sound yet (xtask/src/web.rs says why).
-split = ["flower-doc-editor/wasm-split"]
-
 # Typst's fonts, to write as files. The features flower-pages takes it with.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["pdf", "svg"] }
@@ -36,8 +30,9 @@ twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "mai
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # The app, which is a library: its browser dependencies are its own.
 flower-app = { path = "../flower" }
-# Named for the `split` feature alone.
-flower-doc-editor = { path = "../../crates/flower-doc-editor", default-features = false }
+# Named for `plugins`: its formulas and diagrams from the modules the page is
+# served with (`plugins/`).
+flower-doc-editor = { path = "../../crates/flower-doc-editor", default-features = false, features = ["plugins"] }
 # `Served`, which says where the fonts are.
 flower-pages = { path = "../../crates/flower-pages", default-features = false }
 # `start`, which the page calls with the faces it fetched.

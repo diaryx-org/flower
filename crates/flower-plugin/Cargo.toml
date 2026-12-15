@@ -1,0 +1,29 @@
+# flower-plugin — a part of flower that can be a wasm module of its own. A
+# renderer is an `Interface`: a question in, an answer out, each written as
+# JSON between modules. On a desktop it is compiled in and called. In a
+# browser, with `fetched`, the page calls a module it fetches the first time
+# something asks. `plugins/` holds the modules, a line each.
+[package]
+name = "flower-plugin"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+description = "What flower's renderers are called through, compiled in or, in a browser, fetched as a wasm module of their own."
+
+[features]
+# In a browser, `call` goes to the module the page serves and links nothing of
+# the renderer. Nowhere else does it change anything.
+fetched = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window"] }

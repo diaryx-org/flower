@@ -14,11 +14,11 @@ faces the page fetched, and the page's own files; a first visit opens on
 cargo xtask web --serve 8000     # then open http://localhost:8000
 ```
 
-The page is `index.html`, `pkg/` (the wasm, and in `pkg/fonts/` the fonts),
+The page is `index.html`, `pkg/` (the wasm, its plugins and the fonts),
 `fonts/` (the fonts' licences) and `media/` (the demo's picture); serve all
 four. The first
-build installs `wasm-bindgen` (and, for `--split`, `wasm-split-cli`), at the
-versions the lockfile names, into the workspace's `target/tools`.
+build installs `wasm-bindgen`, at the
+version the lockfile names, into the workspace's `target/tools`.
 
 `cargo xtask web --quick` builds without the fat LTO, in about a minute
 rather than five: for trying a change, not for serving.
@@ -34,29 +34,40 @@ stops.
 
 ## Size
 
-The wasm is 38.1 MB, 9.4 MB with brotli (`brotli -q 9`), and the app's six
-faces another 1.2 MB, fetched in parallel with it. Measured on 2026-12-15. It
-was 41.1 MB and 11.9 with the grammars and the hyphenation patterns compiled
-in, and 49.9 MB and 16.3 with Typst's fonts too (2026-12-11); and 20.4
-MB, 5.0 MB with brotli, while the page held the document's editor alone
-(2026-10-27): the rest is the app, and most of that Typst, which the Reflow
-and Pages views and a PDF are set by.
+The wasm is 25.8 MB, 7.3 MB with brotli (`brotli -q 9`), and the app's six
+faces another 1.2 MB, fetched in parallel with it. Measured on 2026-12-15,
+built as it is shipped, by `cargo xtask web`. How it got there:
+
+| | MB | with brotli |
+|---|---|---|
+| with Typst's fonts in it (2026-12-11) | 49.9 | 16.3 |
+| its fonts fetched | 41.1 | 11.9 |
+| and its grammars and hyphenation patterns | 38.1 | 9.4 |
+| built for size, its formulas and diagrams plugins | 25.8 | 7.3 |
+
+What a visitor downloads is more: Cloudflare compresses it as `brotli -q 4`
+or so does, which makes 8.3 MB of it. Compressed with `-q 11` before it is
+deployed it would be 6.3.
 
 A static asset on Cloudflare may be 25 MiB, so the deploy cuts the wasm into
 parts of 20 MiB (`scripts/web-deploy.sh`), which the page fetches side by
 side and puts together again (`index.html`).
 
-- **Not split.** `cargo xtask web --split` moves the Mermaid renderer into
-  a module of its own (`xtask/src/web.rs`, the steps of `dx build
-  --wasm-split`), fetched the first time a diagram is drawn, which took the
-  main wasm to 4.5 MB with brotli. But the split is not sound: code
-  flower-doc shares with the renderer goes into that module too, and until
-  it arrives a call to it does nothing rather than wait. The demo's picture
-  drew no label row — and so no picture — until a document was opened after
-  a diagram had loaded. Until the splitter is understood, or the renderer
-  shares nothing with flower-doc, the page is one module.
-- **Stripped**: names and DWARF (and, split, the relocations the splitter
-  needs) go once wasm-bindgen is done; they were 3.7 MB of the wasm.
+- **Built for size** (`opt-level = "s"`), but for the engine, what lays out
+  and draws every frame, which stays at 3 (the root `Cargo.toml`'s
+  `[profile.web]`).
+- **Plugins**: what sets formulas and what draws Mermaid diagrams are each a
+  wasm module of its own, `pkg/plugins/`, fetched when a document first wants
+  one drawn (`crates/flower-plugin`): 2.9 MB each, 0.9 and 0.8 with brotli.
+  Until the diagrams' is here a diagram is its code, and then the pages are
+  set again; a PDF waits thirty seconds for it, and is not written without
+  it. The formulas' is fetched by nothing yet: the editor draws formulas and
+  it is under the pages, which set none.
+- **Measure with `cargo xtask web`**, not `forge build`: the xtask runs
+  cargo and so LLVM, as the spindle does, and Forge's backend makes a wasm a
+  few MB larger.
+- **Stripped**: names and DWARF
+  go once wasm-bindgen is done; they were 3.7 MB of the wasm.
 - **Fonts**: fetched by the page, not compiled in, so they stay cached when
   the wasm changes. The app's six faces come beside the wasm; any other of
   Typst's seventeen the first time a document asks for it, by `catalog.json`
@@ -74,12 +85,9 @@ side and puts together again (`index.html`).
 - **No `wasm-opt`**: `-Oz` saved 1.7 MB before compression and added 0.1 MB
   after it, for a minute a build.
 
-Of the editor's own 20 MB, what is left is mostly the engine the first frame needs: Stylo (2.7 MB),
-Blitz, parley, Vello and wgpu. Math (RaTeX and the KaTeX faces, about
-0.9 MB) could follow Mermaid once a split is sound, but it is called from
-inside a frame's layout, so it needs to draw plainly first and redraw when it
-arrives, as highlighting does. The image decoders (0.7 MB)
-and ICU's data are Blitz's dependencies, which a host cannot turn off.
+What is left is mostly what the first page needs: Typst, and the engine
+(Stylo, Blitz, parley, Vello and wgpu). The image decoders (0.7 MB) and ICU's
+data are Blitz's dependencies, which a host cannot turn off.
 
 ## Why Blitz in a canvas, and not the DOM
 

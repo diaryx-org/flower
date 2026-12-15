@@ -2,10 +2,8 @@
 //! its `platform/web`, started by the page (`index.html`) with the faces it
 //! fetched. The app is a library; this is the binary a page loads.
 //!
-//! A binary rather than a library because the splitter (`cargo xtask web
-//! --split`) hangs everything the page's glue reaches off `main`, which only
-//! a binary has; the page itself starts the app by calling `start`, so
-//! `main` has nothing to do.
+//! A binary rather than a library because off the web it is one (below); in
+//! the page `main` has nothing to do, and the page calls `start`.
 //!
 //! Off the web it writes the page's fonts ([`fonts`]), into the folder it is
 //! given.

@@ -68,9 +68,6 @@ Left:
   adapter to give.
 - **Faces for other scripts and colour emoji**: CJK and emoji draw as boxes,
   since Blitz sees only the faces the page brings.
-- **The split** (`cargo xtask web --split`), off until it is sound: code
-  flower-doc shares with the Mermaid renderer moves into its module and does
-  nothing until it arrives (`xtask/src/web.rs`).
 - **Tried only in headless Chrome on Linux**: Safari, Firefox, a phone's
   keyboard and a screen reader are not.
 

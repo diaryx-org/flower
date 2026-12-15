@@ -1,31 +1,16 @@
 //! `cargo xtask web` — build Flower for the browser (`apps/flower-web`)
 //! into its `pkg/`: the workspace's `web` profile, fat LTO, through
-//! `wasm-bindgen`, its custom sections stripped; and the fonts it fetches,
-//! into `pkg/fonts/`.
+//! `wasm-bindgen`, its custom sections stripped; the plugins it fetches
+//! (`plugins/`), each a module of its own built the same way, into
+//! `pkg/plugins/`; and the fonts it fetches, into `pkg/fonts/`.
 //!
-//! `--split` puts the Mermaid renderer in a wasm module of its own, fetched
-//! the first time a diagram is drawn. It is not the default because it is
-//! not sound: code flower-doc shares with the renderer moves into that module,
-//! and until the module arrives a call to it does nothing rather than wait —
-//! the demo's picture drew no label row, and so no picture, until a document
-//! was opened after a diagram had loaded. Kept for finding out why.
+//! The plugins were once cut out of the one wasm by Dioxus's splitter. That
+//! was not sound: code the page shared with the Mermaid renderer moved into
+//! the renderer's module, and until that arrived a call to it did nothing
+//! rather than wait. A plugin shares nothing with the page
+//! (`crates/flower-plugin`), so there is nothing for it to take.
 //!
-//! The split's steps are `dx build --wasm-split`'s, without `dx`, whose web
-//! build is made for dioxus-web rather than for Blitz in a canvas:
-//!
-//! 1. Cargo, for `wasm32-unknown-unknown`, with fat LTO, debug info and
-//!    `--emit-relocs` (the workspace's `web` profile and the flag below):
-//!    the splitter finds the call graph in the relocations and the names.
-//! 2. `wasm-bindgen`, keeping those (`--keep-debug --keep-lld-exports`, and
-//!    `--no-demangle`, or its names no longer match the symbols').
-//! 3. `wasm-split-cli`, which moves what only a `#[wasm_split]` function
-//!    reaches into that function's module, and what several share into a
-//!    chunk.
-//! 4. The custom sections — names, DWARF, relocations — stripped from every
-//!    module, and the splitter's loader glue (`__wasm_split.js`) pointed at
-//!    the modules beside it.
-//!
-//! The two tools are installed into `target/tools` at the versions the
+//! `wasm-bindgen` is installed into `target/tools` at the version the
 //! workspace's lockfile names, the first time; nothing is put on `PATH`.
 
 use std::path::{Path, PathBuf};
@@ -50,12 +35,8 @@ pub struct Args {
     pub serve: Option<u16>,
     /// One module, without fat LTO: for trying a change, not for serving.
     /// Built with the workspace's `quick` profile.
-    #[arg(long, conflicts_with = "split")]
-    pub quick: bool,
-    /// The Mermaid renderer in a module of its own — unsound for now; see
-    /// the module's doc.
     #[arg(long)]
-    pub split: bool,
+    pub quick: bool,
 }
 
 pub fn run_task(args: Args) -> Result<()> {
@@ -71,24 +52,33 @@ pub fn run_task(args: Args) -> Result<()> {
     )?;
 
     let pkg = app.join("pkg");
-    let split = target.join("split");
-    for dir in [&pkg, &split] {
-        if dir.exists() {
-            std::fs::remove_dir_all(dir).with_context(|| format!("clearing {}", dir.display()))?;
-        }
+    if pkg.exists() {
+        std::fs::remove_dir_all(&pkg).with_context(|| format!("clearing {}", pkg.display()))?;
     }
-    if args.quick {
-        one_module(&target, &bindgen, &pkg, "quick")?;
-    } else if args.split {
-        let splitter = tool(
-            &tools,
-            "wasm-split-cli",
-            "wasm-split-cli",
-            &locked(&lock, "wasm-splitter")?,
+    let profile = if args.quick { "quick" } else { PROFILE };
+    build(&[PACKAGE], profile)?;
+    module(&target, &bindgen, profile, BIN, &pkg, BIN)?;
+
+    // Built apart from the app, so that neither takes the other's features.
+    let plugins = plugins()?;
+    let packages: Vec<String> = plugins
+        .iter()
+        .map(|name| format!("flower-{name}-plugin"))
+        .collect();
+    build(
+        &packages.iter().map(String::as_str).collect::<Vec<_>>(),
+        profile,
+    )?;
+    for name in &plugins {
+        let wasm = format!("flower_{name}_plugin");
+        module(
+            &target,
+            &bindgen,
+            profile,
+            &wasm,
+            &pkg.join("plugins"),
+            name,
         )?;
-        split_build(&target, &bindgen, &splitter, &pkg, &split)?;
-    } else {
-        one_module(&target, &bindgen, &pkg, PROFILE)?;
     }
 
     write_fonts(&pkg.join("fonts"))?;
@@ -121,99 +111,52 @@ fn write_fonts(to: &Path) -> Result<()> {
         .arg(to))
 }
 
-/// The steps the module's doc lists: the `web` build, split.
-fn split_build(
-    target: &Path,
-    bindgen: &Path,
-    splitter: &Path,
-    pkg: &Path,
-    split: &Path,
-) -> Result<()> {
-    run(cargo()
-        .args([
-            "build",
-            "-p",
-            PACKAGE,
-            "--profile",
-            PROFILE,
-            "--features",
-            "split",
-            "--target",
-            "wasm32-unknown-unknown",
-        ])
-        .args([
-            "--config",
-            r#"target.wasm32-unknown-unknown.rustflags=["-Clink-args=--emit-relocs"]"#,
-        ]))?;
-    let raw = target.join(format!("wasm32-unknown-unknown/{PROFILE}/{BIN}.wasm"));
-
-    run(cmd(bindgen)
-        .arg(&raw)
-        .args([
-            "--target",
-            "web",
-            "--no-typescript",
-            "--keep-debug",
-            "--keep-lld-exports",
-        ])
-        .args(["--no-demangle", "--out-dir"])
-        .arg(pkg))?;
-    let bindgened = pkg.join(format!("{BIN}_bg.wasm"));
-    run(cmd(splitter)
-        .arg("split")
-        .arg(&raw)
-        .arg(&bindgened)
-        .arg(split))?;
-
-    // The main module in wasm-bindgen's place, and the split modules beside
-    // it, each without its custom sections.
-    for entry in std::fs::read_dir(split)? {
-        let path = entry?.path();
-        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-            continue;
-        };
-        let to = match name {
-            "main.wasm" => bindgened.clone(),
-            n if n.ends_with(".wasm") => pkg.join(n),
-            _ => continue,
-        };
-        let bytes = std::fs::read(&path)?;
-        std::fs::write(&to, strip_custom_sections(&bytes)?)?;
-        println!(
-            "  {} {:.1} MB",
-            to.file_name().unwrap().to_string_lossy(),
-            size(&to)?
-        );
+/// The plugins, by their interfaces' names, which are their folders' and
+/// their files': `plugins/mermaid` is the package `flower-mermaid-plugin`.
+fn plugins() -> Result<Vec<String>> {
+    let mut names = Vec::new();
+    for entry in std::fs::read_dir(root().join("plugins"))? {
+        let entry = entry?;
+        if entry.path().join("Cargo.toml").is_file() {
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
     }
-    let glue = std::fs::read_to_string(split.join("__wasm_split.js"))?;
-    std::fs::write(pkg.join("__wasm_split.js"), point_glue(&glue))?;
-
-    Ok(())
+    names.sort();
+    Ok(names)
 }
 
-/// One module, unsplit, from `profile`: `web` for serving, its custom
-/// sections stripped, or `quick` for trying a change.
-fn one_module(target: &Path, bindgen: &Path, pkg: &Path, profile: &str) -> Result<()> {
-    run(cargo().args([
-        "build",
-        "-p",
-        PACKAGE,
-        "--profile",
-        profile,
-        "--target",
-        "wasm32-unknown-unknown",
-    ]))?;
-    let raw = target.join(format!("wasm32-unknown-unknown/{profile}/{BIN}.wasm"));
-    run(cmd(bindgen)
-        .arg(&raw)
-        .args(["--target", "web", "--no-typescript", "--out-dir"])
-        .arg(pkg))?;
-    let wasm = pkg.join(format!("{BIN}_bg.wasm"));
-    if profile == PROFILE {
-        let bytes = std::fs::read(&wasm)?;
-        std::fs::write(&wasm, strip_custom_sections(&bytes)?)?;
+/// Compile `packages` for the browser in `profile`: `web` for serving, or
+/// `quick` for trying a change.
+fn build(packages: &[&str], profile: &str) -> Result<()> {
+    let mut cargo = cargo();
+    cargo.arg("build");
+    for package in packages {
+        cargo.args(["-p", package]);
     }
-    println!("  {BIN}_bg.wasm {:.1} MB", size(&wasm)?);
+    run(cargo.args(["--profile", profile, "--target", "wasm32-unknown-unknown"]))
+}
+
+/// `wasm`, as `profile` built it, made the module `<dir>/<name>.js` with its
+/// wasm beside it, without its custom sections if it is to be served.
+fn module(
+    target: &Path,
+    bindgen: &Path,
+    profile: &str,
+    wasm: &str,
+    dir: &Path,
+    name: &str,
+) -> Result<()> {
+    run(cmd(bindgen)
+        .arg(target.join(format!("wasm32-unknown-unknown/{profile}/{wasm}.wasm")))
+        .args(["--target", "web", "--no-typescript", "--out-name", name])
+        .arg("--out-dir")
+        .arg(dir))?;
+    let made = dir.join(format!("{name}_bg.wasm"));
+    if profile == PROFILE {
+        let bytes = std::fs::read(&made)?;
+        std::fs::write(&made, strip_custom_sections(&bytes)?)?;
+    }
+    println!("  {name}_bg.wasm {:.1} MB", size(&made)?);
     Ok(())
 }
 
@@ -249,9 +192,8 @@ fn tool(tools: &Path, krate: &str, bin: &str, version: &str) -> Result<PathBuf> 
     Ok(path)
 }
 
-/// A wasm module without its custom sections: the name section, DWARF,
-/// the linker's relocations and the producers, which the splitter needed
-/// and the browser does not.
+/// A wasm module without its custom sections: the name section, DWARF
+/// and the producers, which the browser does not need.
 fn strip_custom_sections(wasm: &[u8]) -> Result<Vec<u8>> {
     if wasm.len() < 8 || &wasm[..4] != b"\0asm" {
         bail!("not a wasm module");
@@ -286,17 +228,6 @@ fn leb128(bytes: &[u8]) -> Result<(usize, usize)> {
     bail!("a section's length is not a LEB128 number")
 }
 
-/// The splitter's loader glue, as `wasm-split-cli` writes it for Dioxus's own
-/// test harness, pointed at this build: the main module's glue by its name,
-/// and each split module beside the glue, wherever the page is served from.
-fn point_glue(glue: &str) -> String {
-    let glue = glue.replace(r#"from "./main.js""#, &format!(r#"from "./{BIN}.js""#));
-    glue.replace(
-        r#"makeLoad("/harness/split/"#,
-        r#"makeLoad(new URL(import.meta.url).href.replace(/[^/]*$/, "") + ""#,
-    )
-}
-
 fn size(path: &Path) -> Result<f64> {
     Ok(std::fs::metadata(path)?.len() as f64 / 1e6)
 }
@@ -317,17 +248,6 @@ mod tests {
             strip_custom_sections(&wasm).unwrap(),
             [0, b'a', b's', b'm', 1, 0, 0, 0, 1, 1, 0]
         );
-    }
-
-    #[test]
-    fn the_glue_loads_from_beside_itself() {
-        let glue = r#"import { initSync } from "./main.js";
-export const a = makeLoad("/harness/split/module_0_f.wasm", [], fusedImports, initSync);"#;
-        let out = point_glue(glue);
-        assert!(out.contains(r#"from "./flower_web.js""#));
-        assert!(out.contains(
-            r#"makeLoad(new URL(import.meta.url).href.replace(/[^/]*$/, "") + "module_0_f.wasm""#
-        ));
     }
 
     #[test]

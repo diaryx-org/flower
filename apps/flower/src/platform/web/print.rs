@@ -2,8 +2,9 @@
 
 use crate::page::Page;
 
-/// File ▸ Export as PDF…: the PDF, set here, once the fonts it wants are
-/// fetched, and handed to the browser as a download named for the document.
+/// File ▸ Export as PDF…: the PDF, set here, once what draws its diagrams and
+/// the fonts it wants are fetched, and handed to the browser as a download
+/// named for the document.
 pub fn export(page: &Page) {
     let Some(shell) = page.shell() else { return };
     let title = shell.document.title();
@@ -15,6 +16,23 @@ pub fn export(page: &Page) {
         Err(e) => return page.say(&format!("Export failed: {e}")),
     };
     let id = page.window.id();
+    // A diagram the job could not draw yet: made again once it can be.
+    if flower_doc_editor::diagrams_coming() {
+        wasm_bindgen_futures::spawn_local(async move {
+            let here = flower_pages::fonts::diagrams().await;
+            crate::app::on_turn(move || {
+                let Some(page) = crate::app::page(id) else {
+                    return;
+                };
+                if here {
+                    export(&page);
+                } else {
+                    page.say("Export failed: what draws its diagrams could not be fetched");
+                }
+            });
+        });
+        return;
+    }
     wasm_bindgen_futures::spawn_local(async move {
         let said = match flower_pages::fonts::pdf(&job).await {
             Ok(bytes) => {

@@ -131,6 +131,13 @@ pub trait Host {
         let _ = area;
     }
 
+    /// Whether the host draws the document itself over the editor from the
+    /// start, as after [`Editor::set_drawn`]`(false)`: the editor then never
+    /// lays out, nor fetches what would draw, rows nobody sees.
+    fn covers(&self) -> bool {
+        false
+    }
+
     /// Where the caret is drawn in the window, as its left, top and height,
     /// for a host that draws the document itself over the editor
     /// ([`Editor::set_drawn`]): the editor's own rows are not kept then, and

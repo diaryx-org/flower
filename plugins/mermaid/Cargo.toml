@@ -1,0 +1,23 @@
+# Mermaid diagrams as a wasm module of their own, which Flower in a browser
+# fetches for the first one it draws (crates/flower-plugin). Built by
+# `cargo xtask web`; empty off the web.
+[package]
+name = "flower-mermaid-plugin"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+description = "Mermaid diagrams to SVG, as a plugin of Flower in a browser."
+
+[lib]
+crate-type = ["cdylib"]
+# It has nothing to test: the interface's crate does.
+test = false
+doctest = false
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+flower-plugin = { path = "../../crates/flower-plugin" }
+flower-mermaid = { path = "../../crates/flower-mermaid" }
+wasm-bindgen = "0.2"

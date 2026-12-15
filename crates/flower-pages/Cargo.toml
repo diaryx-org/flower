@@ -73,6 +73,8 @@ wasm-bindgen-futures = "0.4"
 flower-doc = { path = "../flower-doc", default-features = false, features = [
     "syntax-fetched",
 ] }
+# When what draws a diagram, fetched for the first, is here (`pages.rs`).
+flower-plugin = { path = "../flower-plugin" }
 # Typst's fonts, fetched as a document asks for them (`fonts.rs`).
 js-sys = "0.3"
 wasm-bindgen = "0.2"

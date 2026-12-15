@@ -209,3 +209,17 @@ pub async fn pdf(job: &Job) -> Result<Vec<u8>, String> {
         news(left).await;
     }
 }
+
+/// Until what draws the document's diagrams is here, if one was asked for
+/// before it was ([`crate::print::job`] asks): whether it is, as a PDF is not
+/// written with a diagram as its code for want of it.
+pub async fn diagrams() -> bool {
+    let until = Instant::now() + PDF_PATIENCE;
+    while flower_doc_editor::diagrams_coming() {
+        if Instant::now() >= until {
+            return false;
+        }
+        sleep(Duration::from_millis(50)).await;
+    }
+    true
+}

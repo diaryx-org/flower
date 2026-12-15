@@ -80,6 +80,9 @@ pub struct Pages {
     /// The editor's code is to be drawn again when its grammars are here.
     #[cfg(target_arch = "wasm32")]
     plain: Cell<bool>,
+    /// They are to be set again when what draws their diagrams is here.
+    #[cfg(target_arch = "wasm32")]
+    undrawn: Cell<bool>,
     /// What the pages were last set from, or are being set from.
     from: RefCell<Option<Setting>>,
     /// The page view's lines, which the editor moves by while it is shown.
@@ -183,6 +186,8 @@ impl Pages {
             late: Cell::new(false),
             #[cfg(target_arch = "wasm32")]
             plain: Cell::new(false),
+            #[cfg(target_arch = "wasm32")]
+            undrawn: Cell::new(false),
             from: RefCell::new(None),
             lines: Rc::default(),
             drawn: Cell::new(None),
@@ -317,6 +322,9 @@ impl Pages {
             Mode::Pages | Mode::Reflow => (area.left, area.width, flower_doc_editor::STATUS),
         };
         let floor = area.top + area.height;
+        // The pages are drawn over it: it need not draw the document. Said
+        // each time, since a host may have covered it from the start.
+        self.with_editor(|ed| ed.set_drawn(!mode.edits()));
         // Edited on the pages, the editor moves by their lines, and its Enter
         // writes no empty paragraph Typst would set as nothing.
         if self.lines_on.get() != mode.edits() {
@@ -326,8 +334,6 @@ impl Pages {
                 .then(|| self.lines.clone() as Rc<dyn flower_doc_editor::Lines>);
             self.with_editor(|ed| {
                 ed.set_lines(lines);
-                // The pages are drawn over it: it need not draw the document.
-                ed.set_drawn(!mode.edits());
             });
             self.with_doc(|d| d.set_typeset(mode.edits()));
         }
@@ -462,6 +468,8 @@ impl Pages {
         self.caret();
         #[cfg(target_arch = "wasm32")]
         self.await_syntaxes();
+        #[cfg(target_arch = "wasm32")]
+        self.await_diagrams();
         if self.busy.get() {
             return;
         }
@@ -621,6 +629,32 @@ impl Pages {
         wasm_bindgen_futures::spawn_local(async move {
             crate::fonts::syntaxes().await;
             again();
+        });
+    }
+
+    /// Set the pages again when what draws the diagrams, if it is on its
+    /// way, is here: until then a diagram is set as its code.
+    #[cfg(target_arch = "wasm32")]
+    fn await_diagrams(self: &Rc<Self>) {
+        if self.undrawn.get() || !flower_doc_editor::diagrams_coming() {
+            return;
+        }
+        self.undrawn.set(true);
+        let me = Rc::downgrade(self);
+        flower_plugin::on_arrival(move || {
+            let Some(p) = me.upgrade() else { return false };
+            if flower_doc_editor::diagrams_coming() {
+                return true;
+            }
+            p.undrawn.set(false);
+            let me = Rc::downgrade(&p);
+            // Not here, under whatever asked: on the host's next turn.
+            p.host.park(Box::new(move || {
+                if let Some(p) = me.upgrade() {
+                    p.update();
+                }
+            }))();
+            false
         });
     }
 

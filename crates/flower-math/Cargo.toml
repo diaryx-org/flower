@@ -17,3 +17,6 @@ ratex-parser = "0.1.14"
 ratex-layout = "0.1.14"
 ratex-types = "0.1.14"
 ratex-svg = { version = "0.1.14", features = ["embed-fonts"] }
+# The typesetter as something a page can fetch (`Formula`).
+flower-plugin = { path = "../flower-plugin" }
+serde = { version = "1", features = ["derive"] }

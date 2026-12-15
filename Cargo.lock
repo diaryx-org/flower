@@ -575,12 +575,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "async-once-cell"
-version = "0.5.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4288f83726785267c6f2ef073a3d83dc3f9b81464e9f99898240cced85fce35a"
-
-[[package]]
 name = "async-process"
 version = "2.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -727,12 +721,6 @@ name = "az"
 version = "1.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be5eb007b7cacc6c660343e96f650fedf4b5a77512399eb952ca6642cf8d13f7"
-
-[[package]]
-name = "base16"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d27c3610c36aee21ce8ac510e6224498de4228ad772a171ed65643a24693a5a8"
 
 [[package]]
 name = "base64"
@@ -2772,6 +2760,7 @@ dependencies = [
  "flower-doc",
  "flower-math",
  "flower-mermaid",
+ "flower-plugin",
  "image",
  "js-sys",
  "parley",
@@ -2781,7 +2770,6 @@ dependencies = [
  "unit",
  "usvg 0.48.1",
  "wasm-bindgen-futures",
- "wasm-splitter",
  "web-sys",
  "web-time",
 ]
@@ -2800,10 +2788,12 @@ dependencies = [
 name = "flower-math"
 version = "0.6.4"
 dependencies = [
+ "flower-plugin",
  "ratex-layout",
  "ratex-parser",
  "ratex-svg",
  "ratex-types",
+ "serde",
 ]
 
 [[package]]
@@ -2823,10 +2813,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "flower-math-plugin"
+version = "0.6.4"
+dependencies = [
+ "flower-math",
+ "flower-plugin",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "flower-mermaid"
 version = "0.6.4"
 dependencies = [
+ "flower-plugin",
  "mermaid-rs-renderer",
+ "serde",
+]
+
+[[package]]
+name = "flower-mermaid-plugin"
+version = "0.6.4"
+dependencies = [
+ "flower-mermaid",
+ "flower-plugin",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -2838,6 +2848,7 @@ dependencies = [
  "dioxus",
  "flower-doc",
  "flower-doc-editor",
+ "flower-plugin",
  "hayro",
  "image",
  "js-sys",
@@ -2847,6 +2858,18 @@ dependencies = [
  "tokio",
  "twig-export",
  "unit",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "flower-plugin"
+version = "0.6.4"
+dependencies = [
+ "js-sys",
+ "serde",
+ "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -6626,7 +6649,7 @@ version = "8.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d84e8ba78bd384263e5922f084cbe1b081c3b7e69add59c8fb097b879ba968a"
 dependencies = [
- "sha2 0.11.1",
+ "sha2",
  "walkdir",
 ]
 
@@ -7015,17 +7038,6 @@ checksum = "9f121f129345b5201873a0e253f630413d750b9d799613e2873fb768e592c2a7"
 dependencies = [
  "serde",
  "stable_deref_trait",
-]
-
-[[package]]
-name = "sha2"
-version = "0.10.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
-dependencies = [
- "cfg-if",
- "cpufeatures 0.2.17",
- "digest 0.10.7",
 ]
 
 [[package]]
@@ -9427,30 +9439,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23f0c9c52aa7cd7d77769a4cfe2a9adb1b331f489a41d912ce14513d5ab995c6"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "wasm-split-macro"
-version = "0.8.0-alpha.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c19720dd2bf949cfaff7ff20737236d1fc3dee6635cbc9e2e8268b6331abebc"
-dependencies = [
- "base16",
- "digest 0.10.7",
- "proc-macro2",
- "quote",
- "sha2 0.10.9",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "wasm-splitter"
-version = "0.8.0-alpha.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd64c1882ed218fbb09f783db92dcefc5f274a402bc461fe469576bd7a709430"
-dependencies = [
- "async-once-cell",
- "wasm-split-macro",
 ]
 
 [[package]]

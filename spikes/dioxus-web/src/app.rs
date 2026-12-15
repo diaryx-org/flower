@@ -192,6 +192,10 @@ impl flower_pages::Host for Desk {
 struct Page;
 
 impl Host for Page {
+    fn covers(&self) -> bool {
+        true
+    }
+
     fn write_clipboard(&self, text: &str, html: Option<&str>) -> Result<(), String> {
         FIELD.with(|f| {
             *f.board.borrow_mut() = Clipboard {

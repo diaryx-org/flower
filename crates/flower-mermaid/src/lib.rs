@@ -71,7 +71,7 @@ impl TextMetrics for Host {
 }
 
 /// A rendered diagram: a standalone SVG and its size in pixels.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Picture {
     pub svg: String,
     pub width: f64,
@@ -133,6 +133,27 @@ fn size(svg: &str) -> Option<(f64, f64)> {
             .ok()
     };
     Some((attr("width")?, attr("height")?))
+}
+
+/// [`render`] as what a host calls through [`flower_plugin`]: compiled in,
+/// or a module a page fetches for its first diagram.
+pub struct Diagram;
+
+/// A diagram to draw: a fence's content, and for which appearance.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Ask {
+    pub source: String,
+    pub dark: bool,
+}
+
+impl flower_plugin::Interface for Diagram {
+    const NAME: &'static str = "mermaid";
+    type Ask = Ask;
+    type Answer = Picture;
+
+    fn answer(ask: Ask) -> Result<Picture, String> {
+        render(&ask.source, ask.dark, None).map_err(|e| e.message)
+    }
 }
 
 #[cfg(test)]

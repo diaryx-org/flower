@@ -1931,6 +1931,7 @@ dependencies = [
  "flower-doc",
  "flower-math",
  "flower-mermaid",
+ "flower-plugin",
  "image",
  "js-sys",
  "parley",
@@ -1967,17 +1968,21 @@ dependencies = [
 name = "flower-math"
 version = "0.6.4"
 dependencies = [
+ "flower-plugin",
  "ratex-layout",
  "ratex-parser",
  "ratex-svg",
  "ratex-types",
+ "serde",
 ]
 
 [[package]]
 name = "flower-mermaid"
 version = "0.6.4"
 dependencies = [
+ "flower-plugin",
  "mermaid-rs-renderer",
+ "serde",
 ]
 
 [[package]]
@@ -1989,6 +1994,7 @@ dependencies = [
  "dioxus",
  "flower-doc",
  "flower-doc-editor",
+ "flower-plugin",
  "image",
  "js-sys",
  "kamadak-exif",
@@ -1996,6 +2002,18 @@ dependencies = [
  "tokio",
  "twig-export",
  "unit",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "flower-plugin"
+version = "0.6.4"
+dependencies = [
+ "js-sys",
+ "serde",
+ "serde_json",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

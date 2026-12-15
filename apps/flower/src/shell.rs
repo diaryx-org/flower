@@ -93,6 +93,11 @@ impl Shell {
 }
 
 impl Host for Shell {
+    /// The pages are over it, until the source is asked for.
+    fn covers(&self) -> bool {
+        true
+    }
+
     /// The caret on the pages, which the editor does not draw under them.
     fn caret_area(&self, ed: &Editor) -> Option<(f64, f64, f64)> {
         app::page(ed.window_id())?.pages()?.caret_area()

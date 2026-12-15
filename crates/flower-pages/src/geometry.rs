@@ -240,6 +240,21 @@ impl Line {
         self.glyphs.chunk_by(|a, b| a.cell == b.cell)
     }
 
+    /// The box of the glyphs of `run`, one of this line's, that the bytes
+    /// `lo..hi` cover: from the first of them to the last.
+    fn covered(&self, run: &[Placed], lo: usize, hi: usize) -> Option<PageBox> {
+        let mut inside = run.iter().filter(|g| g.src.start < hi && g.src.end > lo);
+        let first = inside.next()?;
+        let last = inside.next_back().unwrap_or(first);
+        Some(PageBox {
+            page: self.page,
+            x: first.x,
+            top: self.baseline - self.ascent,
+            width: last.right() - first.x,
+            height: self.ascent + self.descent,
+        })
+    }
+
     /// The run a point `x` along the line is in: the one it is over, else,
     /// in the gap between two cells' text, the one whose cell it is in.
     /// Typst pads a cell's text, so the gap's last stretch before a cell's
@@ -536,24 +551,40 @@ impl Geometry {
     /// The boxes a selection of bytes `lo..hi` covers: one a line, and one
     /// a cell on a table's.
     pub fn selection(&self, lo: usize, hi: usize) -> Vec<PageBox> {
-        let mut boxes = Vec::new();
-        for l in &self.lines {
-            for run in l.runs() {
-                let mut inside = run.iter().filter(|g| g.src.start < hi && g.src.end > lo);
-                let Some(first) = inside.next() else {
-                    continue;
-                };
-                let last = inside.next_back().unwrap_or(first);
-                boxes.push(PageBox {
-                    page: l.page,
-                    x: first.x,
-                    top: l.baseline - l.ascent,
-                    width: last.right() - first.x,
-                    height: l.ascent + l.descent,
-                });
-            }
-        }
-        boxes
+        self.lines
+            .iter()
+            .flat_map(|l| l.runs().filter_map(move |run| l.covered(run, lo, hi)))
+            .collect()
+    }
+
+    /// [`selection`](Self::selection) of each of `ranges`: a page of many
+    /// highlights looks at each run of glyphs once for where in the source
+    /// it is, and then only at the runs a highlight reaches.
+    pub fn selections(
+        &self,
+        ranges: impl IntoIterator<Item = (usize, usize)>,
+    ) -> Vec<Vec<PageBox>> {
+        // Each run, and the bytes between its first and its last: not its
+        // ends' own, since a line need not be set in the source's order.
+        let runs: Vec<(&Line, &[Placed], usize, usize)> = self
+            .lines
+            .iter()
+            .flat_map(|l| l.runs().map(move |run| (l, run)))
+            .filter_map(|(l, run)| {
+                let from = run.iter().map(|g| g.src.start).min()?;
+                let to = run.iter().map(|g| g.src.end).max()?;
+                Some((l, run, from, to))
+            })
+            .collect();
+        ranges
+            .into_iter()
+            .map(|(lo, hi)| {
+                runs.iter()
+                    .filter(|(_, _, from, to)| *from < hi && *to > lo)
+                    .filter_map(|(l, run, ..)| l.covered(run, lo, hi))
+                    .collect()
+            })
+            .collect()
     }
 
     /// The box of the object set from `span` (a picture, a host's room:
@@ -761,16 +792,39 @@ fn edit_of(now: &str, laid: &str) -> (usize, usize) {
 /// Byte `offset` of `now` in `laid`, an earlier source: the same before the
 /// edit between them, moved by it after, and the edit's start within it.
 pub fn through(offset: usize, now: &str, laid: &str) -> usize {
-    if now == laid || laid.is_empty() {
-        return offset;
+    Through::of(now, laid).at(offset)
+}
+
+/// [`through`] for many places in one source: the two sources compared once.
+pub struct Through {
+    /// The bytes shared at the start and at the end, and how long the two
+    /// sources are; `None` where they are the same.
+    edit: Option<(usize, usize, usize, usize)>,
+}
+
+impl Through {
+    /// The places of `now` in `laid`.
+    pub fn of(now: &str, laid: &str) -> Through {
+        Through {
+            edit: (now != laid && !laid.is_empty()).then(|| {
+                let (pre, suf) = edit_of(now, laid);
+                (pre, suf, now.len(), laid.len())
+            }),
+        }
     }
-    let (pre, suf) = edit_of(now, laid);
-    if offset <= pre {
-        offset
-    } else if offset >= now.len() - suf {
-        offset + laid.len() - now.len()
-    } else {
-        pre
+
+    /// Where byte `offset` is.
+    pub fn at(&self, offset: usize) -> usize {
+        match self.edit {
+            Some((pre, suf, now, laid)) if offset > pre => {
+                if offset >= now - suf {
+                    offset + laid - now
+                } else {
+                    pre
+                }
+            }
+            _ => offset,
+        }
     }
 }
 
@@ -1076,6 +1130,20 @@ mod tests {
         assert_eq!(boxes.len(), 2);
         assert_eq!((boxes[0].x, boxes[0].width), (15.0, 5.0));
         assert_eq!((boxes[1].x, boxes[1].width), (10.0, 5.0));
+    }
+
+    /// Many ranges asked for at once are each the boxes a selection of it
+    /// is, a line set out of the source's order among them.
+    #[test]
+    fn many_selections_are_each_a_selection() {
+        let mut lines = two_lines().lines;
+        lines[0].glyphs = lines[0].glyphs.iter().rev().cloned().collect();
+        let g = Geometry::from_lines(lines, vec![0.0]);
+        let ranges: Vec<_> = (0..6).flat_map(|a| (a..7).map(move |b| (a, b))).collect();
+        let all = g.selections(ranges.iter().copied());
+        for ((lo, hi), boxes) in ranges.into_iter().zip(all) {
+            assert_eq!(boxes, g.selection(lo, hi), "{lo}..{hi}");
+        }
     }
 
     #[test]

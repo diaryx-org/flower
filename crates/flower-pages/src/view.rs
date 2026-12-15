@@ -354,12 +354,21 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
         }
         _ => None,
     };
+    // What is drawn of a long document: the screen, and one to each side.
+    let screen = v.scroll.view.1.max(1.0);
+    let (from, to) = (v.scroll.y - screen, v.scroll.y + 2.0 * screen);
     // A highlight's wash; its marker in the page's left margin, level
-    // with its first line.
+    // with its first line. Those near the screen, as the pictures are, each
+    // under the number it has among them all.
     let washes: Vec<_> = v
         .washes
         .iter()
-        .map(|w| {
+        .enumerate()
+        .filter(|(_, w)| {
+            let (_, y, _, h) = at(&w.at);
+            y + h >= from && y <= to
+        })
+        .map(|(i, w)| {
             // A name is a class the host's stylesheet inks; a `#RRGGBB`
             // code is the wash's own colour, at the strength the default
             // wash is, and the marker's in full.
@@ -380,15 +389,13 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                 let (x, ..) = at(&PageBox { x: 0.0, ..w.at });
                 (x, m.clone())
             });
-            (at(&w.at), w.id.clone(), color, mark, wash, dot)
+            (i, at(&w.at), w.id.clone(), color, mark, wash, dot)
         })
         .collect();
     let (ox, oy) = (v.scroll.x, v.scroll.y);
     // The scroll bars stop above the host's bars over the view's foot.
     let bar = v.bar_scroll();
     let (total_w, total_h) = (width * z, spread.height * z);
-    let screen = v.scroll.view.1.max(1.0);
-    let (from, to) = (oy - screen, oy + 2.0 * screen);
     let mut seen: std::collections::HashMap<u128, usize> = Default::default();
     let mut ids = Vec::with_capacity(v.pieces.len());
     let shown: Vec<(usize, f64, f64, f64, f64, Rc<str>)> = v
@@ -530,7 +537,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                         }
                     }
                 }
-                for (i, ((x, y, w, h), id, color, mark, wash, dot)) in washes.into_iter().enumerate() {
+                for (i, (x, y, w, h), id, color, mark, wash, dot) in washes {
                     div { key: "w{i}", class: "wash {color}",
                         style: "left: {x}px; top: {y}px; width: {w}px; height: {h}px{wash}" }
                     if let Some((mx, name)) = mark {

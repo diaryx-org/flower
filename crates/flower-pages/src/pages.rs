@@ -811,14 +811,17 @@ impl Pages {
                 None => Vec::new(),
             };
             if rewash {
+                let through = crate::geometry::Through::of(&source, &laid);
+                let boxes = g.selections(
+                    highlights
+                        .iter()
+                        .map(|h| (through.at(h.start), through.at(h.end))),
+                );
                 v.washes = highlights
                     .iter()
-                    .flat_map(|h| {
-                        let (a, b) = (
-                            crate::geometry::through(h.start, &source, &laid),
-                            crate::geometry::through(h.end, &source, &laid),
-                        );
-                        g.selection(a, b)
+                    .zip(boxes)
+                    .flat_map(|(h, boxes)| {
+                        boxes
                             .into_iter()
                             .enumerate()
                             .map(move |(i, at)| crate::view::Wash {

@@ -2840,13 +2840,16 @@ dependencies = [
  "flower-doc-editor",
  "hayro",
  "image",
+ "js-sys",
  "kamadak-exif",
  "png 0.18.1",
  "resvg 0.48.1",
  "tokio",
  "twig-export",
  "unit",
+ "wasm-bindgen",
  "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
@@ -2924,7 +2927,9 @@ version = "0.6.4"
 dependencies = [
  "flower-app",
  "flower-doc-editor",
+ "flower-pages",
  "js-sys",
+ "twig-export",
  "wasm-bindgen",
 ]
 

@@ -14,8 +14,9 @@ faces the page fetched, and the page's own files; a first visit opens on
 cargo xtask web --serve 8000     # then open http://localhost:8000
 ```
 
-The page is `index.html`, `pkg/`, `fonts/` and `media/` (the demo's
-picture); serve all four. The first
+The page is `index.html`, `pkg/` (the wasm, and in `pkg/fonts/` the fonts),
+`fonts/` (the fonts' licences) and `media/` (the demo's picture); serve all
+four. The first
 build installs `wasm-bindgen` (and, for `--split`, `wasm-split-cli`), at the
 versions the lockfile names, into the workspace's `target/tools`.
 
@@ -33,11 +34,12 @@ stops.
 
 ## Size
 
-The wasm is 49.9 MB, 16.3 MB with brotli (`brotli -q 9`), and the fonts
-another 0.9 MB, fetched in parallel with it. Measured on 2026-12-11. It was
-20.4 MB, 5.0 MB with brotli, while the page held the document's editor
-alone (2026-10-27): the rest is the app, and most of that Typst and the
-faces it sets in, which the Reflow and Pages views and a PDF are set by.
+The wasm is 41.1 MB, 11.9 MB with brotli (`brotli -q 9`), and the app's six
+faces another 1.2 MB, fetched in parallel with it. Measured on 2026-12-15. It
+was 49.9 MB and 16.3 on 2026-12-11, with Typst's fonts compiled in; and 20.4
+MB, 5.0 MB with brotli, while the page held the document's editor alone
+(2026-10-27): the rest is the app, and most of that Typst, which the Reflow
+and Pages views and a PDF are set by.
 
 A static asset on Cloudflare may be 25 MiB, so the deploy cuts the wasm into
 parts of 20 MiB (`scripts/web-deploy.sh`), which the page fetches side by
@@ -54,8 +56,14 @@ side and puts together again (`index.html`).
   shares nothing with flower-doc, the page is one module.
 - **Stripped**: names and DWARF (and, split, the relocations the splitter
   needs) go once wasm-bindgen is done; they were 3.7 MB of the wasm.
-- **Fonts**: fetched by the page, not compiled in, so they download beside
-  the wasm and stay cached when it changes.
+- **Fonts**: fetched by the page, not compiled in, so they stay cached when
+  the wasm changes. The app's six faces come beside the wasm; any other of
+  Typst's seventeen the first time a document asks for it, by `catalog.json`
+  (`crates/flower-pages/src/fonts.rs`): the demo's bold ⌘ fetches New Computer
+  Modern Math's bold, 0.7 MB. The pages wait two seconds for one, then are
+  set without it and again when it comes; a PDF waits thirty, and is not
+  written without it. `cargo xtask web` writes the files, from the Typst the
+  wasm is built with.
 - **No `wasm-opt`**: `-Oz` saved 1.7 MB before compression and added 0.1 MB
   after it, for a minute a build.
 
@@ -123,7 +131,7 @@ Chromium on Linux, driven through its DevTools protocol:
   wheel scrolls.
 - Headings, lists, quotes, tables, code with highlighting, footnotes,
   formulas, and Mermaid diagrams with their labels.
-- The page's own faces (`fonts/`, with their licences): Libertinus
+- The page's own faces (`pkg/fonts/`; their licences are in `fonts/`): Libertinus
   Serif for the body and DejaVu Sans Mono for code. A browser shows no system
   fonts to Blitz, so the same files go to parley, to Blitz's font collection
   and to SVG text (`blitz_dom::add_svg_fonts`, on the Blitz fork's `leaf`).

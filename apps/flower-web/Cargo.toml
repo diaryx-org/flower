@@ -10,7 +10,8 @@
 #
 #     cargo xtask web --serve 8000
 #
-# There is nothing to build off the web: `main.rs` is empty there.
+# Off the web the binary writes the fonts the page is served with
+# (`src/fonts.rs`), which that build runs.
 [package]
 name = "flower-web"
 version.workspace = true
@@ -28,11 +29,17 @@ path = "src/main.rs"
 # default: not sound yet (xtask/src/web.rs says why).
 split = ["flower-doc-editor/wasm-split"]
 
+# Typst's fonts, to write as files. The features flower-pages takes it with.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["pdf", "svg"] }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # The app, which is a library: its browser dependencies are its own.
 flower-app = { path = "../flower" }
 # Named for the `split` feature alone.
 flower-doc-editor = { path = "../../crates/flower-doc-editor", default-features = false }
+# `Served`, which says where the fonts are.
+flower-pages = { path = "../../crates/flower-pages", default-features = false }
 # `start`, which the page calls with the faces it fetched.
 wasm-bindgen = "0.2"
 js-sys = "0.3"

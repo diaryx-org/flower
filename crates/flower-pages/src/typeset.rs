@@ -266,10 +266,16 @@ fn typesetter() -> &'static Typesetter {
             Some(dir) => Packages::new([dir.clone()]),
             None => Packages::default(),
         };
-        Typesetter::new()
-            .with_fonts(setup.fonts.iter().cloned())
-            .with_packages(packages)
-            .with_today(Some(today()))
+        #[cfg(not(target_arch = "wasm32"))]
+        let typesetter = Typesetter::new().with_fonts(setup.fonts.iter().cloned());
+        // Never `new` in a browser: it has every font Typst ships with
+        // compiled in.
+        #[cfg(target_arch = "wasm32")]
+        let typesetter = Typesetter::shelved(setup.served.as_ref().map_or_else(
+            || twig_export::fonts::Shelf::new("[]").expect("an empty shelf"),
+            |s| s.shelf.clone(),
+        ));
+        typesetter.with_packages(packages).with_today(Some(today()))
     })
 }
 

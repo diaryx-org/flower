@@ -123,6 +123,16 @@ struct Kept {
 
 static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
 
+/// Let go of the chunks set without a font they wanted, now it is here.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn forget_short() {
+    if let Ok(mut kept) = KEPT.lock()
+        && let Some(kept) = kept.as_mut()
+    {
+        kept.sets.retain(|_, (set, _)| !set.layout.short());
+    }
+}
+
 /// How a document is set: the template, the size, the width, and what the
 /// host found for it.
 #[derive(Clone, Debug)]
@@ -229,8 +239,17 @@ pub fn lay_out(
             });
             out.into_inner().expect("the chunks set")
         };
+    // Every chunk that was set is kept, if one was not: in a browser it is
+    // set again once its font is here, and they are not.
+    let mut failed = None;
     for (k, set) in made {
-        kept.sets.insert(k, (Arc::new(set?), now));
+        match set {
+            Ok(set) => drop(kept.sets.insert(k, (Arc::new(set), now))),
+            Err(e) => drop(failed.get_or_insert(e)),
+        }
+    }
+    if let Some(e) = failed {
+        return Err(e);
     }
 
     let set_by = started.elapsed();

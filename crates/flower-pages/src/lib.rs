@@ -16,6 +16,7 @@
 //!   size, a way to wake its UI when a setting is done, what to set in.
 //! - [`Setup`]: what the process sets in, once: installed templates, fonts,
 //!   and where a template not built in is set ([`Elsewhere`]).
+//! - `fonts`: in a browser, Typst's fonts fetched as they are wanted.
 //! - [`geometry`]: the glyphs as lines, the caret's box, a press's byte;
 //!   [`reflow`]: the reflowed view set a chunk at a time; [`pdf`] and
 //!   [`typeset`]: the document set on paper or reflowed, as a PDF or as
@@ -39,6 +40,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 pub mod diagrams;
+#[cfg(target_arch = "wasm32")]
+pub mod fonts;
 pub mod geometry;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod net;
@@ -189,8 +192,13 @@ pub struct Setup {
     pub elsewhere: Option<Arc<dyn Elsewhere>>,
     /// Font files (TrueType or OpenType, a collection or a face), found
     /// before Typst's own and the system's: a host's own faces, which the
-    /// system has not got.
+    /// system has not got. Not in a browser, whose fonts are
+    /// `served`.
     pub fonts: Vec<Vec<u8>>,
+    /// In a browser, the fonts the pages are set in, all of them: none of
+    /// Typst's own is compiled in.
+    #[cfg(target_arch = "wasm32")]
+    pub served: Option<fonts::Served>,
 }
 
 static SETUP: OnceLock<Setup> = OnceLock::new();

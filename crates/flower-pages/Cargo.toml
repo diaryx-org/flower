@@ -68,6 +68,10 @@ tokio = { version = "1", default-features = false, features = ["rt"] }
 # A browser tab has one thread: a setting runs on it, on a turn of its own.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen-futures = "0.4"
+# Typst's fonts, fetched as a document asks for them (`fonts.rs`).
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = ["Response", "Window"] }
 
 [dev-dependencies]
 # The page view and the PDF drawn side by side (`parity.rs`): a piece's SVG

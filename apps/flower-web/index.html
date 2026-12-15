@@ -30,18 +30,22 @@
   // wasm-bindgen's `--target web` output, and the faces the app sets its
   // text in, fetched in parallel with it. `start` runs the app, which
   // appends the canvas it draws into. The body's face first: SVG text falls
-  // back to the first face given.
+  // back to the first face given. The rest of Typst's fonts are fetched as
+  // a document asks for one, by the catalogue.
   import init, { start } from "./pkg/flower_web.js";
   const FONTS = [
     "LibertinusSerif-Regular.otf", "LibertinusSerif-Italic.otf",
     "LibertinusSerif-Bold.otf", "LibertinusSerif-BoldItalic.otf",
     "DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf",
   ];
-  const font = async (name) => {
-    const response = await fetch(`./fonts/${name}`);
+  const AT = "./pkg/fonts/";
+  const file = async (name) => {
+    const response = await fetch(AT + name);
     if (!response.ok) throw new Error(`${name}: ${response.status}`);
-    return new Uint8Array(await response.arrayBuffer());
+    return response;
   };
+  const font = async (name) => new Uint8Array(await (await file(name)).arrayBuffer());
+  const catalog = async () => (await file("catalog.json")).text();
   // Where the page is served from a host that takes no file as large as the
   // wasm (Cloudflare's static assets stop at 25 MiB), the deploy cuts it
   // into parts and says how many (`scripts/web-deploy.sh`): fetched side by
@@ -104,8 +108,8 @@
     document.getElementById("loading").textContent =
       "Flower needs WebGPU, which this browser does not offer.";
   } else {
-    Promise.all([wasm().then(init), Promise.all(FONTS.map(font))])
-      .then(([, fonts]) => start(fonts))
+    Promise.all([wasm().then(init), Promise.all(FONTS.map(font)), catalog()])
+      .then(([, fonts, catalog]) => start(FONTS, fonts, catalog, AT))
       .catch((e) => {
         document.getElementById("loading").textContent = `Flower could not start: ${e}`;
       });

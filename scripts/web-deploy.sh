@@ -6,8 +6,8 @@
 #     NO_DEPLOY=1 scripts/web-deploy.sh   # build target/site and stop
 #
 # The site is the four things the page is (apps/flower-web/README.md):
-# index.html, the wasm in pkg/, the faces in fonts/ and the demo's picture in
-# media/, copied to target/site so that nothing else in the app's directory
+# index.html, the wasm and the fonts in pkg/, the fonts' licences in fonts/ and
+# the demo's picture in media/, copied to target/site so that nothing else in the app's directory
 # is published, the wasm cut into parts a static asset may be as large as.
 # Every URL in it is relative.
 #

@@ -39,12 +39,18 @@ fn choices_of(settings: &crate::settings::Settings, size: (f32, f32)) -> flower_
 /// the editor finds them. `Err` if the editor has it borrowed or Typst will
 /// not set it.
 pub fn of_page(page: &crate::page::Page, paper: Paper) -> Result<Vec<u8>, String> {
+    flower_pages::typeset::pdf(&job_of(page, paper)?)
+}
+
+/// What [`of_page`] sets.
+pub fn job_of(
+    page: &crate::page::Page,
+    paper: Paper,
+) -> Result<flower_pages::typeset::Job, String> {
     let host = page.editor().map(|ed| ed.host());
     let choices = choices_of(&crate::app::settings(), (paper.width, paper.height));
-    let job = page
-        .with_doc(|d| flower_pages::print::job(d, host.as_deref(), &choices))
-        .ok_or("the document is busy")?;
-    flower_pages::typeset::pdf(&job)
+    page.with_doc(|d| flower_pages::print::job(d, host.as_deref(), &choices))
+        .ok_or_else(|| "the document is busy".into())
 }
 
 #[cfg(test)]

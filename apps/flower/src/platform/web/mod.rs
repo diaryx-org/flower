@@ -44,6 +44,7 @@ use dioxus_native::FontContext;
 use dioxus_native::winit::window::{WindowAttributes, WindowId};
 use flower_doc::Format;
 use flower_doc_editor::{Faces, InputArea, Picture, Type};
+use flower_pages::fonts::{Served, Shelf};
 use parley::fontique::{Collection, CollectionOptions, GenericFamily, SourceCache};
 use unit::{Answer, Dialog};
 
@@ -76,17 +77,29 @@ thread_local! {
     static SAMPLE: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
-/// Start the app in the page: `fonts` the faces the page fetched, the
-/// body's first, and `sample` the document a first visit opens on.
-pub fn start_in_page(fonts: Vec<Vec<u8>>, sample: String) {
+/// Start the app in the page: `fonts` the faces the page fetched, by their
+/// files' names, the body's first; `shelf` every font Typst sets in, its
+/// files in `at`; and `sample` the document a first visit opens on.
+pub fn start_in_page(fonts: Vec<(String, Vec<u8>)>, shelf: Shelf, at: String, sample: String) {
     console_error_panic_hook::set_once();
-    let files: Vec<&'static [u8]> = fonts.into_iter().map(|f| &*Vec::leak(f)).collect();
+    // The page's faces are Typst's too, so it has no need to fetch them.
+    let files: Vec<&'static [u8]> = fonts
+        .into_iter()
+        .map(|(name, f)| {
+            let f: &'static [u8] = Vec::leak(f);
+            shelf.give(&name, f);
+            f
+        })
+        .collect();
     blitz_dom::add_svg_fonts(files.iter().map(|f| f.to_vec()));
     let _ = FILES.set(files);
     SAMPLE.set(sample);
     // twig-export's own templates, set in the tab: there is no folder to
     // install another in, and no other process to set one in.
-    let _ = flower_pages::set_up(flower_pages::Setup::default());
+    let _ = flower_pages::set_up(flower_pages::Setup {
+        served: Some(Served { shelf, at }),
+        ..Default::default()
+    });
     app::run();
 }
 

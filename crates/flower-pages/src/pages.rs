@@ -73,6 +73,10 @@ pub struct Pages {
     snapped: Cell<bool>,
     /// A setting is under way on the worker.
     busy: Cell<bool>,
+    /// Pages set while a font was on its way are to be set again when it is
+    /// here.
+    #[cfg(target_arch = "wasm32")]
+    late: Cell<bool>,
     /// What the pages were last set from, or are being set from.
     from: RefCell<Option<Setting>>,
     /// The page view's lines, which the editor moves by while it is shown.
@@ -172,6 +176,8 @@ impl Pages {
             lines_on: Cell::new(false),
             snapped: Cell::new(false),
             busy: Cell::new(false),
+            #[cfg(target_arch = "wasm32")]
+            late: Cell::new(false),
             from: RefCell::new(None),
             lines: Rc::default(),
             drawn: Cell::new(None),
@@ -207,7 +213,8 @@ impl Pages {
     /// The document as a PDF, set as the page view sets it, in the host's
     /// choices now, whatever view is shown ([`crate::print`]): what a
     /// host's Export as PDF and Print write. `Err` without an editor, while
-    /// it has the document borrowed, or if Typst will not set it.
+    /// it has the document borrowed, or if Typst will not set it. In a
+    /// browser, also while a font it wants is not here: `fonts::pdf` there.
     pub fn print(&self) -> Result<Vec<u8>, String> {
         let choices = self.host.choices();
         let host = self.host.editor().map(|ed| ed.host());
@@ -562,21 +569,49 @@ impl Pages {
             // them, now, not at the next event that happens to poll it.
             p.scoped(|| ());
         }));
-        let set = move || {
-            let answer = set(source, &setting, blocks.as_deref(), &cells, &known);
+        let answer = move |answer| {
             if let Ok(mut a) = inbox.lock() {
                 *a = Some(answer);
             }
             wake();
         };
         #[cfg(not(target_arch = "wasm32"))]
-        tokio::task::spawn_blocking(set);
+        tokio::task::spawn_blocking(move || {
+            answer(set(source, &setting, blocks.as_deref(), &cells, &known));
+        });
         // A tab has the one thread: the pages are set on it, on a turn of
-        // their own, so the edit they are set for is drawn first.
+        // their own, so the edit they are set for is drawn first; and again
+        // as the fonts they want arrive.
+        #[cfg(target_arch = "wasm32")]
+        let me = Rc::downgrade(self);
         #[cfg(target_arch = "wasm32")]
         wasm_bindgen_futures::spawn_local(async move {
             flower_doc_editor::clock::sleep(std::time::Duration::ZERO).await;
-            set();
+            let set = || set(source.clone(), &setting, blocks.as_deref(), &cells, &known);
+            let set = crate::fonts::setting(set, |(_, set)| set.is_ok()).await;
+            if let Some(p) = me.upgrade() {
+                p.await_fonts();
+            }
+            answer(set);
+        });
+    }
+
+    /// Set the pages again when a font that is on its way arrives.
+    #[cfg(target_arch = "wasm32")]
+    fn await_fonts(self: &Rc<Self>) {
+        if !crate::fonts::coming() || self.late.replace(true) {
+            return;
+        }
+        let me = Rc::downgrade(self);
+        let again = self.host.park(Box::new(move || {
+            let Some(p) = me.upgrade() else { return };
+            p.late.set(false);
+            *p.from.borrow_mut() = None;
+            p.update();
+        }));
+        wasm_bindgen_futures::spawn_local(async move {
+            crate::fonts::arrival().await;
+            again();
         });
     }
 

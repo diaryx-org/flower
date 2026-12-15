@@ -1,6 +1,7 @@
 //! `cargo xtask web` — build Flower for the browser (`apps/flower-web`)
 //! into its `pkg/`: the workspace's `web` profile, fat LTO, through
-//! `wasm-bindgen`, its custom sections stripped.
+//! `wasm-bindgen`, its custom sections stripped; and the fonts it fetches,
+//! into `pkg/fonts/`.
 //!
 //! `--split` puts the Mermaid renderer in a wasm module of its own, fetched
 //! the first time a diagram is drawn. It is not the default because it is
@@ -90,6 +91,8 @@ pub fn run_task(args: Args) -> Result<()> {
         one_module(&target, &bindgen, &pkg, PROFILE)?;
     }
 
+    write_fonts(&pkg.join("fonts"))?;
+
     println!("✓ Built {}", pkg.display());
     match args.serve {
         Some(port) => run(cmd("python3")
@@ -108,6 +111,14 @@ pub fn run_task(args: Args) -> Result<()> {
             Ok(())
         }
     }
+}
+
+/// The fonts the page is served with, written by the page's own binary,
+/// built for this machine (`apps/flower-web/src/fonts.rs`).
+fn write_fonts(to: &Path) -> Result<()> {
+    run(cargo()
+        .args(["run", "--release", "-p", PACKAGE, "--"])
+        .arg(to))
 }
 
 /// The steps the module's doc lists: the `web` build, split.

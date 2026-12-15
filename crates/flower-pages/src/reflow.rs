@@ -20,7 +20,10 @@
 //! Chunks are cut where a block's own text says so (its hash), within
 //! bounds on their size, not every so many blocks: a paragraph put in or
 //! taken out moves no other chunk's boundaries, so every other chunk is the
-//! same text, and kept.
+//! same text, and kept. Nor is one cut beside a block with no text at that
+//! edge (a picture, a diagram, a rule): twig-export gives what has no glyphs
+//! to the block it lies nearest, which at a cut may be the other chunk's
+//! ([`edges`]).
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
@@ -385,12 +388,13 @@ fn plan(source: &str, blocks: &[TopBlock]) -> (Vec<Chunk>, Option<Chunk>) {
     let mut groups: Vec<Vec<&TopBlock>> = Vec::new();
     let mut current: Vec<&TopBlock> = Vec::new();
     let mut size = 0;
-    for b in shown {
+    for (i, b) in shown.iter().copied().enumerate() {
         current.push(b);
         size += b.span.len();
         let mut h = std::collections::hash_map::DefaultHasher::new();
         text(b).hash(&mut h);
-        if (size >= LEAST && h.finish().is_multiple_of(4)) || size >= MOST {
+        let due = (size >= LEAST && h.finish().is_multiple_of(4)) || size >= MOST;
+        if due && edges(text(b)).1 && shown.get(i + 1).is_none_or(|n| edges(text(n)).0) {
             groups.push(std::mem::take(&mut current));
             size = 0;
         }
@@ -514,6 +518,93 @@ fn plan(source: &str, blocks: &[TopBlock]) -> (Vec<Chunk>, Option<Chunk>) {
         }
     });
     (chunks, notes)
+}
+
+/// Whether a block's first line and its last set text of their own, and not
+/// only a picture, a diagram, a rule or an empty box. Read off its source,
+/// and where that is not plain the answer is no, which costs a longer chunk.
+fn edges(block: &str) -> (bool, bool) {
+    // The fence a line is in: its mark, and whether it is a diagram's.
+    let mut fence: Option<(&str, bool)> = None;
+    let mut lines = Vec::new();
+    for line in block.lines() {
+        let bare = line.trim_start_matches(['>', ' ', '\t']);
+        // A fence may open on a list item's first line.
+        let item = bare
+            .trim_start_matches(|c: char| c.is_ascii_digit())
+            .trim_start_matches(['-', '*', '+', '.', ')', ' ']);
+        match fence {
+            Some((mark, _)) if bare.starts_with(mark) => fence = None,
+            Some((_, diagram)) => lines.push(!diagram && bare.contains(char::is_alphanumeric)),
+            None => {
+                if let Some(mark) = ["```", "~~~"].into_iter().find(|m| item.starts_with(m)) {
+                    let info = item.trim_start_matches(['`', '~']).trim();
+                    let diagram = info.eq_ignore_ascii_case("mermaid");
+                    // Nothing in it yet: an empty one is a box alone.
+                    lines.push(false);
+                    fence = Some((mark, diagram));
+                    continue;
+                }
+                if !bare.trim().is_empty() {
+                    lines.push(!bare.starts_with("::") && says(item));
+                }
+            }
+        }
+    }
+    (
+        lines.first().copied().unwrap_or(false),
+        lines.last().copied().unwrap_or(false),
+    )
+}
+
+/// Whether a line has a letter or a digit outside its pictures, its links'
+/// destinations, its tags and its attributes.
+fn says(line: &str) -> bool {
+    let mut rest = line;
+    while let Some(c) = rest.chars().next() {
+        let skipped = if rest.starts_with("![") {
+            past(&rest[1..], '[', ']')
+        } else if let Some(to) = rest.strip_prefix("](") {
+            past(&rest[rest.len() - to.len() - 1..], '(', ')')
+        } else if c == '<' {
+            past(rest, '<', '>')
+        } else if c == '{' {
+            past(rest, '{', '}')
+        } else {
+            None
+        };
+        rest = match skipped {
+            // A picture's own destination follows its words.
+            Some(r) if rest.starts_with("![") && r.starts_with(['(', '[']) => {
+                let (open, close) = if r.starts_with('(') {
+                    ('(', ')')
+                } else {
+                    ('[', ']')
+                };
+                past(r, open, close).unwrap_or(r)
+            }
+            Some(r) => r,
+            None if c.is_alphanumeric() => return true,
+            None => &rest[c.len_utf8()..],
+        };
+    }
+    false
+}
+
+/// What follows the bracket closing the one `s` begins with, if it closes.
+fn past(s: &str, open: char, close: char) -> Option<&str> {
+    let mut deep = 0;
+    for (i, c) in s.char_indices() {
+        if c == open {
+            deep += 1;
+        } else if c == close {
+            deep -= 1;
+            if deep == 0 {
+                return Some(&s[i + c.len_utf8()..]);
+            }
+        }
+    }
+    None
 }
 
 /// A chunk's source, and where each segment of it begins.
@@ -1180,5 +1271,96 @@ mod tests {
                 .caret_box(src.find("not really").unwrap(), src)
                 .is_some()
         );
+    }
+
+    /// What sets no text at a block's first line or its last.
+    #[test]
+    fn a_blocks_edges_are_text_or_not() {
+        for bare in [
+            "```mermaid\ngraph LR\n  A --> B\n```",
+            "> ```mermaid\n> graph LR\n> ```",
+            "- ```mermaid\n  graph LR\n  ```",
+            "![a box](box.svg)",
+            "![a box][box]",
+            "[![a box](box.svg)](https://example.org)",
+            "- ![a box](box(1).svg){width=40}",
+            "<img src=\"box.svg\">",
+            "<!-- a note -->",
+            "---",
+            "- [ ] ",
+            "```text\n```",
+            "::card{x=\"1\"}",
+        ] {
+            assert_eq!(edges(bare), (false, false), "{bare:?}");
+        }
+        for text in ["Words.", "# One", "- a\n- b", "1. [a](b)", "a < b", "é"] {
+            assert_eq!(edges(text), (true, true), "{text:?}");
+        }
+        assert_eq!(edges("- a\n- ![b](c)"), (true, false));
+        assert_eq!(edges("![b](c)\nand so"), (false, true));
+        // A box's own edge is its ground's, and its last line is text.
+        assert_eq!(edges("```rust\nlet a;\n```"), (false, true));
+    }
+
+    /// A picture, a diagram or a rule where a chunk would be cut is drawn,
+    /// once, where the whole page draws it, and so is all that follows it.
+    #[test]
+    fn what_has_no_text_is_drawn_once_wherever_a_chunk_is_cut() {
+        use crate::typeset::{Found, Supply};
+        for thing in [
+            "```mermaid\ngraph LR\n  A --> B\n```",
+            "![a box](box.svg)",
+            "- ![a box](box.svg)",
+            "---",
+            "```text\n```",
+            "- [ ] ",
+        ] {
+            // Enough of them that cuts fall due before and after some.
+            let src: String = (0..24)
+                .map(|i| {
+                    let words = "word ".repeat(150 + i * 13 % 170);
+                    format!("Over {i}, {words}\n\n{thing}\n\nUnder {i}, {words}\n\n")
+                })
+                .collect();
+            let mut d = flower_doc::Doc::from_source(src.clone(), Format::Markdown).unwrap();
+            let b = d.top_level();
+            let mut supply = Supply::default();
+            supply
+                .pictures
+                .insert("box.svg".into(), Found::Bytes(BOX.as_bytes().into()));
+            let ground = crate::diagrams::Ground {
+                width: 400.0,
+                tallest: 600.0,
+                zoom: 1.0,
+                dark: false,
+            };
+            crate::diagrams::supply(&mut d, &mut supply, ground, None);
+            let how = supplied(supply);
+            let cut = lay_out(&src, &b, None, &[], &[], &how, &HashSet::new()).unwrap();
+            assert!(plan(&src, &b).0.len() > 3, "{thing:?}: cut in chunks");
+            let one = Chunk {
+                segments: b
+                    .iter()
+                    .map(|b| Segment {
+                        role: Role::Own,
+                        global: b.span.clone(),
+                        made: None,
+                    })
+                    .collect(),
+                footnotes_from: 0,
+                notes: false,
+            };
+            let whole = set_chunk(&one, &src, &[], &[], &how, &HashSet::new()).unwrap();
+            let drawn = |p: &[Tiled]| p.iter().map(|p| p.height).sum::<f64>();
+            let (a, b) = (drawn(&cut.pieces), drawn(&whole.pieces));
+            assert!((a - b).abs() < 1.0, "{thing:?}: {a} drawn, {b} whole");
+            let whole = Geometry::from_lines(whole.lines, vec![0.0]);
+            for i in 0..24 {
+                let at = src.find(&format!("Under {i},")).unwrap();
+                let a = cut.geometry.caret_box(at, &src).unwrap().top;
+                let b = whole.caret_box(at, &src).unwrap().top;
+                assert!((a - b).abs() < 0.5, "{thing:?} {i}: {a} cut, {b} whole");
+            }
+        }
     }
 }

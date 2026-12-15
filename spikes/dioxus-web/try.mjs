@@ -85,6 +85,19 @@ for (const name of engines) {
     check("cut", (await source(p)).trim() === "", JSON.stringify(await source(p)));
     await p.keyboard.press("Control+v"); await p.waitForTimeout(100);
     check("paste, its bold kept", (await source(p)).includes("**quick**"), JSON.stringify((await source(p)).slice(0, 40)));
+    await p.waitForTimeout(700);
+    // A right press: the menu the browser opens is the text field's, over
+    // the selected word, and its Copy is the document's (WebKit refuses a
+    // script's copy there, so only the menu's target is checked in it).
+    await p.evaluate(() => addEventListener("contextmenu", (e) => (window.menu = [e.target.tagName, e.target.value, document.execCommand("copy")])));
+    await p.evaluate(() => addEventListener("copy", (e) => (window.copied = e.clipboardData.getData("text/plain"))));
+    await p.mouse.click(box.x + 97, y); await p.waitForTimeout(700);
+    await p.mouse.dblclick(box.x + 140, y); await p.waitForTimeout(700);
+    await p.mouse.click(box.x + 140, y, { button: "right" }); await p.waitForTimeout(100);
+    const menu = await p.evaluate(() => [window.menu, window.copied]);
+    check("the right press's menu is a text field's", menu[0]?.[0] === "TEXTAREA" && menu[0][1] === "quick" && (name === "webkit" || /quick/.test(menu[1])), JSON.stringify(menu));
+    await p.mouse.move(box.x + 300, y + 60); await p.keyboard.press("End"); await p.keyboard.type("!"); await p.waitForTimeout(50);
+    check("and typing goes on after it", (await source(p)).split("\n")[0].endsWith("!"), JSON.stringify((await source(p)).split("\n")[0]));
     await p.close();
 
     // A composition, through the engine's own input method (Chromium's only).

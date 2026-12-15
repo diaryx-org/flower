@@ -20,6 +20,8 @@ pub struct Field {
     pub board: RefCell<Clipboard>,
     plain: Cell<bool>,
     listening: Cell<bool>,
+    /// Under the pointer, for the browser's menu ([`Field::under`]).
+    menu: Cell<bool>,
 }
 
 impl Field {
@@ -52,12 +54,16 @@ impl Field {
             board: RefCell::default(),
             plain: Cell::new(false),
             listening: Cell::new(false),
+            menu: Cell::new(false),
         })
     }
 
     /// Put the field at the caret, where the browser opens an input
     /// method's candidates.
     pub fn place(&self, at: &InputArea) {
+        if self.menu.get() {
+            return;
+        }
         let style = self.area.style();
         let _ = style.set_property("left", &format!("{}px", at.x));
         let _ = style.set_property("top", &format!("{}px", at.y));
@@ -68,6 +74,68 @@ impl Field {
         let opts = web_sys::FocusOptions::new();
         opts.set_prevent_scroll(true);
         let _ = self.area.focus_with_options(&opts);
+    }
+
+    /// A right press on the pages: the field goes under the pointer, so the
+    /// browser's menu is a text field's (Cut, Copy, Paste) and not a
+    /// picture's, and its choices arrive as the field's own events. Paste
+    /// from it asks for no permission, as a menu drawn by the page would.
+    fn under(&self, e: &web_sys::MouseEvent) {
+        let on_pages = e
+            .target()
+            .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+            .is_some_and(|t| t.closest(".pages").ok().flatten().is_some());
+        if !on_pages || !(e.button() == 2 || (e.button() == 0 && e.ctrl_key() && mac())) {
+            return;
+        }
+        self.menu.set(true);
+        let style = self.area.style();
+        for (name, value) in [
+            ("left", format!("{}px", e.client_x() - 8)),
+            ("top", format!("{}px", e.client_y() - 8)),
+            ("width", "16px".into()),
+            ("height", "16px".into()),
+            ("z-index", "10".into()),
+            ("pointer-events", "auto".into()),
+        ] {
+            let _ = style.set_property(name, &value);
+        }
+    }
+
+    /// The menu is about to open, the press handled: hold what is selected,
+    /// which is what makes Cut and Copy choices.
+    fn hold_selection(&self) {
+        let Some(app) = self.menu.get().then(app).flatten() else {
+            return;
+        };
+        let text = app
+            .ed
+            .doc()
+            .selected_text()
+            .map(str::to_owned)
+            .unwrap_or_default();
+        self.area.set_value(&text);
+        self.focus();
+        self.area.select();
+    }
+
+    /// The pointer moved again, the menu gone: back to the caret.
+    fn back(&self) {
+        if !self.menu.replace(false) {
+            return;
+        }
+        self.area.set_value("");
+        let style = self.area.style();
+        for (name, value) in [
+            ("width", "1px"),
+            ("z-index", "1"),
+            ("pointer-events", "none"),
+        ] {
+            let _ = style.set_property(name, value);
+        }
+        if let Some(app) = app() {
+            app.run(|| app.ed.ime_area());
+        }
     }
 
     pub fn listen(self: &Rc<Self>) {
@@ -94,6 +162,29 @@ impl Field {
         on("copy", |f, e| f.copy(e.unchecked_ref(), false));
         on("cut", |f, e| f.copy(e.unchecked_ref(), true));
         on("paste", |f, e| f.paste(e.unchecked_ref()));
+        // Heard on the way down, before the pages': the menu's target is
+        // what is under the pointer once the press has been handled.
+        let window = web_sys::window().expect("a window");
+        let hear = |name: &str, f: fn(&Field, &web_sys::MouseEvent)| {
+            let field = self.clone();
+            let f = Closure::<dyn FnMut(web_sys::MouseEvent)>::new(move |e| f(&field, &e));
+            let _ = window.add_event_listener_with_callback_and_bool(
+                name,
+                f.as_ref().unchecked_ref(),
+                true,
+            );
+            f.forget();
+        };
+        hear("mousedown", |f, e| {
+            f.back();
+            f.under(e);
+        });
+        hear("contextmenu", |f, _| f.hold_selection());
+        hear("mousemove", |f, e| {
+            if e.buttons() == 0 {
+                f.back();
+            }
+        });
         // A press on the pages keeps the focus where it is (they prevent its
         // default); after one anywhere else, the field has it again.
         let field = self.clone();
@@ -228,16 +319,20 @@ impl Field {
     }
 }
 
-/// ⌘ on a Mac, an iPhone or an iPad, Ctrl elsewhere: the editor's own rule.
-fn command_key() -> Modifiers {
-    let mac = web_sys::window()
+/// Whether the browser is on a Mac, an iPhone or an iPad.
+fn mac() -> bool {
+    web_sys::window()
         .and_then(|w| w.navigator().user_agent().ok())
         .is_some_and(|ua| {
             ["Macintosh", "iPhone", "iPad"]
                 .iter()
                 .any(|p| ua.contains(p))
-        });
-    if mac {
+        })
+}
+
+/// ⌘ there, Ctrl elsewhere: the editor's own rule.
+fn command_key() -> Modifiers {
+    if mac() {
         Modifiers::META
     } else {
         Modifiers::CONTROL

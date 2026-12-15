@@ -53,10 +53,39 @@ and WebKit (`try.mjs`, `flicker.mjs`), with the `web` profile:
   | the demo | 24, 37 | 28, 58 | 26, 64 |
   | the demo ten times over | 18, 34 | 33, 44 | 53, 142 |
 
-- **Size.** 45.4 MB, 13.2 MB with `brotli -q 9`, against the app's 49.9 and
-  16.3 — and the app has more in it (the data editor, unit's menus, Settings,
-  PDF export), so the difference Blitz makes is less than that looks. Typst
-  is most of what is left.
+- **A right press** opens a text field's menu, over the selected word, not a
+  picture's "Copy Image": the hidden field is put under the pointer for it
+  (`Field::under`). Its Paste asks for no permission. Its Select All is the
+  field's, not the document's.
+
+## Size
+
+`node size.mjs` says where the bytes are. The `web` profile, in MB, `brotli -q 9`:
+
+| | canvas (2026-12-11) | DOM, as built | DOM, its fonts once |
+|---|---|---|---|
+| wasm | 49.9 | 45.4 | 35.7 |
+| of it, code | 32.4 | 18.7 | 18.7 |
+| compressed | 16.3 | 13.2 | 13.2 |
+| of it, code | 7.5 | | 4.6 |
+
+The canvas build also has the whole app in it, so not all of the difference
+is Blitz's.
+
+- **Typst's fonts are in it twice**, 9.7 MB. twig-export calls
+  `typst_kit::fonts::embedded()` in two places (`typst_world::fonts`,
+  `Typesetter::with_fonts`) and each was compiled with a copy of them. Called
+  from one `#[inline(never)]` function, tried on a copy of twig-export, they
+  are there once. Brotli finds the second copy, so the download is the same;
+  what it costs is memory, and unpacking. The canvas build of 2026-12-11 has
+  them once.
+- **The rest is mostly not a renderer's.** Compressed, the one copy of the
+  fonts is 4.6 of the 13.2: New Computer Modern Math 1.8, New Computer Modern
+  1.3, Libertinus 1.1, DejaVu Sans Mono 0.4. The page fetches the last two
+  again as files, 0.9, for the Source view.
+- Uncompressed, the largest of the code: Typst's library 4.4, Mermaid's
+  renderer 2.2. Of the data: two versions of two-face, each with its own
+  syntax definitions, 0.9 and 1.0 (Typst's and flower-doc's); hyphenation, 0.9.
 
 ## What it does not answer
 

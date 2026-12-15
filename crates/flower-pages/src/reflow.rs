@@ -20,10 +20,10 @@
 //! Chunks are cut where a block's own text says so (its hash), within
 //! bounds on their size, not every so many blocks: a paragraph put in or
 //! taken out moves no other chunk's boundaries, so every other chunk is the
-//! same text, and kept. Nor is one cut beside a block with no text at that
-//! edge (a picture, a diagram, a rule): twig-export gives what has no glyphs
-//! to the block it lies nearest, which at a cut may be the other chunk's
-//! ([`edges`]).
+//! same text, and kept. Nor is one cut beside a block with nothing at that
+//! edge twig-export can tell the block of (a rule, an empty box): it gives
+//! that to the block it lies nearest, which at a cut may be the other
+//! chunk's ([`edges`]).
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
@@ -520,12 +520,13 @@ fn plan(source: &str, blocks: &[TopBlock]) -> (Vec<Chunk>, Option<Chunk>) {
     (chunks, notes)
 }
 
-/// Whether a block's first line and its last set text of their own, and not
-/// only a picture, a diagram, a rule or an empty box. Read off its source,
-/// and where that is not plain the answer is no, which costs a longer chunk.
+/// Whether a block's first line and its last set text or an object (a
+/// picture, a diagram), and not only a rule or an empty box. Read off its
+/// source, and where that is not plain the answer is no, which costs a
+/// longer chunk.
 fn edges(block: &str) -> (bool, bool) {
-    // The fence a line is in: its mark, and whether it is a diagram's.
-    let mut fence: Option<(&str, bool)> = None;
+    // The mark of the fence a line is in.
+    let mut fence: Option<&str> = None;
     let mut lines = Vec::new();
     for line in block.lines() {
         let bare = line.trim_start_matches(['>', ' ', '\t']);
@@ -534,18 +535,17 @@ fn edges(block: &str) -> (bool, bool) {
             .trim_start_matches(|c: char| c.is_ascii_digit())
             .trim_start_matches(['-', '*', '+', '.', ')', ' ']);
         match fence {
-            Some((mark, _)) if bare.starts_with(mark) => fence = None,
-            Some((_, diagram)) => lines.push(!diagram && bare.contains(char::is_alphanumeric)),
+            Some(mark) if bare.starts_with(mark) => fence = None,
+            Some(_) => lines.push(bare.contains(char::is_alphanumeric)),
             None => {
                 if let Some(mark) = ["```", "~~~"].into_iter().find(|m| item.starts_with(m)) {
                     let info = item.trim_start_matches(['`', '~']).trim();
-                    let diagram = info.eq_ignore_ascii_case("mermaid");
-                    // Nothing in it yet: an empty one is a box alone.
-                    lines.push(false);
-                    fence = Some((mark, diagram));
-                    continue;
-                }
-                if !bare.trim().is_empty() {
+                    // Its box, empty so far: a diagram has none.
+                    if !info.eq_ignore_ascii_case("mermaid") {
+                        lines.push(false);
+                    }
+                    fence = Some(mark);
+                } else if !bare.trim().is_empty() {
                     lines.push(!bare.starts_with("::") && says(item));
                 }
             }
@@ -557,32 +557,22 @@ fn edges(block: &str) -> (bool, bool) {
     )
 }
 
-/// Whether a line has a letter or a digit outside its pictures, its links'
-/// destinations, its tags and its attributes.
+/// Whether a line has a picture, or a letter or a digit outside its links'
+/// destinations, its tags and its attributes. A picture there is none of is
+/// set as its words, or its destination.
 fn says(line: &str) -> bool {
     let mut rest = line;
     while let Some(c) = rest.chars().next() {
-        let skipped = if rest.starts_with("![") {
-            past(&rest[1..], '[', ']')
-        } else if let Some(to) = rest.strip_prefix("](") {
-            past(&rest[rest.len() - to.len() - 1..], '(', ')')
-        } else if c == '<' {
-            past(rest, '<', '>')
-        } else if c == '{' {
-            past(rest, '{', '}')
-        } else {
-            None
+        if rest.starts_with("![") {
+            return true;
+        }
+        let skipped = match c {
+            ']' if rest.starts_with("](") => past(&rest[1..], '(', ')'),
+            '<' => past(rest, '<', '>'),
+            '{' => past(rest, '{', '}'),
+            _ => None,
         };
         rest = match skipped {
-            // A picture's own destination follows its words.
-            Some(r) if rest.starts_with("![") && r.starts_with(['(', '[']) => {
-                let (open, close) = if r.starts_with('(') {
-                    ('(', ')')
-                } else {
-                    ('[', ']')
-                };
-                past(r, open, close).unwrap_or(r)
-            }
             Some(r) => r,
             None if c.is_alphanumeric() => return true,
             None => &rest[c.len_utf8()..],
@@ -1273,17 +1263,11 @@ mod tests {
         );
     }
 
-    /// What sets no text at a block's first line or its last.
+    /// What sets no text and no object at a block's first line or its last.
     #[test]
     fn a_blocks_edges_are_text_or_not() {
         for bare in [
-            "```mermaid\ngraph LR\n  A --> B\n```",
-            "> ```mermaid\n> graph LR\n> ```",
-            "- ```mermaid\n  graph LR\n  ```",
-            "![a box](box.svg)",
-            "![a box][box]",
-            "[![a box](box.svg)](https://example.org)",
-            "- ![a box](box(1).svg){width=40}",
+            "```mermaid\n```",
             "<img src=\"box.svg\">",
             "<!-- a note -->",
             "---",
@@ -1293,11 +1277,25 @@ mod tests {
         ] {
             assert_eq!(edges(bare), (false, false), "{bare:?}");
         }
-        for text in ["Words.", "# One", "- a\n- b", "1. [a](b)", "a < b", "é"] {
+        for text in [
+            "Words.",
+            "# One",
+            "- a\n- b",
+            "1. [a](b)",
+            "a < b",
+            "é",
+            "```mermaid\ngraph LR\n  A --> B\n```",
+            "> ```mermaid\n> graph LR\n> ```",
+            "- ```mermaid\n  graph LR\n  ```",
+            "![a box](box.svg)",
+            "![](box.svg)",
+            "[![a box](box.svg)](https://example.org)",
+            "- ![a box](box(1).svg){width=40}",
+        ] {
             assert_eq!(edges(text), (true, true), "{text:?}");
         }
-        assert_eq!(edges("- a\n- ![b](c)"), (true, false));
-        assert_eq!(edges("![b](c)\nand so"), (false, true));
+        assert_eq!(edges("- a\n- [ ] "), (true, false));
+        assert_eq!(edges("- [ ] \n- b"), (false, true));
         // A box's own edge is its ground's, and its last line is text.
         assert_eq!(edges("```rust\nlet a;\n```"), (false, true));
     }
@@ -1310,7 +1308,10 @@ mod tests {
         for thing in [
             "```mermaid\ngraph LR\n  A --> B\n```",
             "![a box](box.svg)",
+            "![](box.svg)",
+            "![](gone.png)",
             "- ![a box](box.svg)",
+            "> ![a box](box.svg)",
             "---",
             "```text\n```",
             "- [ ] ",
@@ -1361,6 +1362,21 @@ mod tests {
                 let b = whole.caret_box(at, &src).unwrap().top;
                 assert!((a - b).abs() < 0.5, "{thing:?} {i}: {a} cut, {b} whole");
             }
+        }
+    }
+
+    /// Paragraphs and pictures in turn, with no two paragraphs together,
+    /// are still cut into chunks, and an edit sets one of them.
+    #[test]
+    fn pictures_between_every_paragraph_are_still_cut() {
+        for thing in ["![a box](box.svg)", "```mermaid\ngraph LR\n  A --> B\n```"] {
+            let words = "word ".repeat(100);
+            let src: String = (0..60)
+                .map(|i| format!("Paragraph {i}, {words}\n\n{thing}\n\n"))
+                .collect();
+            let (chunks, _) = plan(&src, &blocks(&src));
+            let longest = chunks.iter().map(|c| source_of(c, &src).0.len()).max();
+            assert!(longest < Some(2 * MOST), "{thing:?}: {longest:?}");
         }
     }
 }

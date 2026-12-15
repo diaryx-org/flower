@@ -34,7 +34,7 @@ stops.
 
 ## Size
 
-The wasm is 25.8 MB, 7.3 MB with brotli (`brotli -q 9`), and the app's six
+The wasm is 25.3 MB, 7.1 MB with brotli (`brotli -q 9`), and the app's six
 faces another 1.2 MB, fetched in parallel with it. Measured on 2026-12-15,
 built as it is shipped, by `cargo xtask web`. How it got there:
 
@@ -44,10 +44,11 @@ built as it is shipped, by `cargo xtask web`. How it got there:
 | its fonts fetched | 41.1 | 11.9 |
 | and its grammars and hyphenation patterns | 38.1 | 9.4 |
 | built for size, its formulas and diagrams plugins | 25.8 | 7.3 |
+| and without Typst's reference documentation | 25.3 | 7.1 |
 
 What a visitor downloads is more: Cloudflare compresses it as `brotli -q 4`
-or so does, which makes 8.3 MB of it. Compressed with `-q 11` before it is
-deployed it would be 6.3.
+or so does, which makes 8.1 MB of it. Compressed with `-q 11` before it is
+deployed it would be 6.2.
 
 A static asset on Cloudflare may be 25 MiB, so the deploy cuts the wasm into
 parts of 20 MiB (`scripts/web-deploy.sh`), which the page fetches side by

@@ -62,6 +62,10 @@ and WebKit (`try.mjs`, `flicker.mjs`), with the `web` profile:
   set in and no others, each once; a slow one holds the page two seconds,
   typing is drawn without it, and the text is set again when it comes; one
   that fails is tried again until it can be had.
+- **Grammars and hyphenation patterns** (`fonts.mjs`), in all three: code in
+  Rust fetches the grammars once and is drawn in colours, in the Source view
+  too, which is plain until they come; code in no language and a diagram fetch
+  none. The Pages view fetches one language's patterns.
 
 ## Size
 
@@ -73,6 +77,8 @@ and WebKit (`try.mjs`, `flicker.mjs`), with the `web` profile:
 | compressed | 16.3 | 13.2 |
 | wasm, its fonts fetched (2026-12-15) | 41.1 | 26.1 |
 | compressed | 11.9 | 8.5 |
+| and its grammars and hyphenation patterns fetched | 38.1 | 23.1 |
+| compressed | 9.4 | 6.1 |
 
 The canvas build also has the whole app in it, so not all of the difference
 is Blitz's.
@@ -84,8 +90,10 @@ is Blitz's.
   since twig-export read them in two places.
 - The Source view's six faces are fetched when it is first shown.
 - Uncompressed, the largest of the code: Typst's library 4.4, Mermaid's
-  renderer 2.2. Of the data: two versions of two-face, each with its own
-  syntax definitions, 0.9 and 1.0 (Typst's and flower-doc's); hyphenation, 0.9.
+  renderer 2.2.
+- The grammars had been in it twice, Typst's and flower-doc's, 0.9 and 1.0.
+  They are one file, 0.9, fetched when a document has code in a language they
+  know; the hyphenation patterns, 0.9, are a file a language.
 
 ## What it does not answer
 

@@ -77,6 +77,9 @@ pub struct Pages {
     /// here.
     #[cfg(target_arch = "wasm32")]
     late: Cell<bool>,
+    /// The editor's code is to be drawn again when its grammars are here.
+    #[cfg(target_arch = "wasm32")]
+    plain: Cell<bool>,
     /// What the pages were last set from, or are being set from.
     from: RefCell<Option<Setting>>,
     /// The page view's lines, which the editor moves by while it is shown.
@@ -178,6 +181,8 @@ impl Pages {
             busy: Cell::new(false),
             #[cfg(target_arch = "wasm32")]
             late: Cell::new(false),
+            #[cfg(target_arch = "wasm32")]
+            plain: Cell::new(false),
             from: RefCell::new(None),
             lines: Rc::default(),
             drawn: Cell::new(None),
@@ -455,6 +460,8 @@ impl Pages {
             self.measure();
         }
         self.caret();
+        #[cfg(target_arch = "wasm32")]
+        self.await_syntaxes();
         if self.busy.get() {
             return;
         }
@@ -593,6 +600,27 @@ impl Pages {
                 p.await_fonts();
             }
             answer(set);
+        });
+    }
+
+    /// Fetch the grammars the editor's code wants, if it does, and draw it
+    /// again when they are here.
+    #[cfg(target_arch = "wasm32")]
+    fn await_syntaxes(self: &Rc<Self>) {
+        if self.plain.get() || !crate::fonts::editor_wants_syntaxes() {
+            return;
+        }
+        self.plain.set(true);
+        let me = Rc::downgrade(self);
+        let again = self.host.park(Box::new(move || {
+            let Some(p) = me.upgrade() else { return };
+            p.plain.set(false);
+            p.with_doc(|d| d.rehighlight());
+            p.with_editor(|ed| ed.repaint());
+        }));
+        wasm_bindgen_futures::spawn_local(async move {
+            crate::fonts::syntaxes().await;
+            again();
         });
     }
 

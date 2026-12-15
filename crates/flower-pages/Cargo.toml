@@ -68,6 +68,11 @@ tokio = { version = "1", default-features = false, features = ["rt"] }
 # A browser tab has one thread: a setting runs on it, on a turn of its own.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen-futures = "0.4"
+# The grammars its code is highlighted by are fetched too, and the editor's
+# are the same file.
+flower-doc = { path = "../flower-doc", default-features = false, features = [
+    "syntax-fetched",
+] }
 # Typst's fonts, fetched as a document asks for them (`fonts.rs`).
 js-sys = "0.3"
 wasm-bindgen = "0.2"

@@ -32,6 +32,13 @@ use anyhow::bail;
 const ISOLATED: &[&[&str]] = &[
     &["-p", "flower-doc"],
     &["-p", "flower-doc", "--no-default-features"],
+    &[
+        "-p",
+        "flower-doc",
+        "--no-default-features",
+        "--features",
+        "syntax-fetched",
+    ],
     &["-p", "flower-raster"],
     &["-p", "flower-math"],
     &["-p", "flower-math-edit"],

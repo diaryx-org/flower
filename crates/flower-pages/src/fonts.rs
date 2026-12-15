@@ -1,4 +1,6 @@
-//! In a browser: Typst's fonts, fetched as the document asks for them.
+//! In a browser: Typst's fonts, fetched as the document asks for them; and
+//! with them the grammars code is highlighted by and the patterns a language
+//! is hyphenated with, which are files in the same way.
 //!
 //! They are ten megabytes, of which a document of plain prose draws from a
 //! third of one. So the page has only their catalogue, and the files beside
@@ -11,6 +13,8 @@
 //!   by the network; and set again when it arrives ([`Pages::update`]).
 //! - **A PDF does not.** One is written in its own faces or not at all
 //!   ([`pdf`]).
+//! - The editor highlights its code by the same grammars, so it wants that
+//!   file too, and is given it ([`Pages::update`]).
 //! - A font that could not be fetched is tried again every [`RETRY`].
 //!
 //! [`Pages::update`]: crate::Pages::update
@@ -25,6 +29,8 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
 use crate::typeset::Job;
+
+use twig_export::fonts::SYNTAXES;
 
 pub use twig_export::fonts::Shelf;
 
@@ -95,6 +101,11 @@ fn fetch_wanted() {
                 sleep(RETRY).await;
             }
             COMING.with_borrow_mut(|c| c.remove(&file));
+            if file == SYNTAXES
+                && let Some(dump) = served.shelf.read(SYNTAXES)
+            {
+                flower_doc::syntax::supply(&dump);
+            }
             // What was set without it is set again, and wants again the
             // others it did without.
             served.shelf.retry();
@@ -146,6 +157,26 @@ pub(crate) async fn setting<T>(mut set: impl FnMut() -> T, is_set: impl Fn(&T) -
 /// without it.
 pub(crate) fn coming() -> bool {
     COMING.with_borrow(|c| !c.is_empty())
+}
+
+/// Whether the editor has drawn code plain that the grammars know: they are
+/// fetched then, if they are not on their way.
+pub(crate) fn editor_wants_syntaxes() -> bool {
+    let Some(served) = served() else { return false };
+    if !flower_doc::syntax::wants(|lang| served.shelf.highlights(lang)) {
+        return false;
+    }
+    // Asked for, so wanted.
+    let _ = served.shelf.read(SYNTAXES);
+    fetch_wanted();
+    true
+}
+
+/// Until the editor's grammars are here.
+pub(crate) async fn syntaxes() {
+    while !flower_doc::syntax::supplied() {
+        arrival().await;
+    }
 }
 
 /// Until a font arrives.

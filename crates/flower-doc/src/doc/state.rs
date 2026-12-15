@@ -561,6 +561,15 @@ impl Doc {
         self.vmap_key = None;
     }
 
+    /// Build the rows again, their code highlighted with the grammars that
+    /// have come since ([`crate::syntax::supply`]): the rows kept were built
+    /// without.
+    #[cfg(feature = "syntax-fetched")]
+    pub fn rehighlight(&mut self) {
+        self.surface_changed();
+        self.smap_key = None;
+    }
+
     /// The revision the document's text is at — bumped by every edit, undo,
     /// redo, and reload, and by nothing else. A frontend caches against this to
     /// tell a repaint that needs new work from one that doesn't.

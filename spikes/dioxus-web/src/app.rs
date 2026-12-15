@@ -233,7 +233,9 @@ fn look() -> Look {
     Look {
         ty: Type {
             body: "\"Libertinus Serif\", \"DejaVu Sans Mono\", serif".into(),
-            mono: "\"DejaVu Sans Mono\", monospace".into(),
+            // Named last, the body's face: a row set in no face it has is
+            // laid out as no lines, and drawn empty.
+            mono: "\"DejaVu Sans Mono\", \"Libertinus Serif\", monospace".into(),
             faces,
             ..Type::default()
         },
@@ -281,15 +283,15 @@ fn Root() -> Element {
         });
     });
     let mut faces = use_signal(|| false);
-    // Read, so the editor's type is asked for again when they are here.
-    faces();
     let show = move |m: Mode| {
         mode.set(m);
         wasm_bindgen_futures::spawn_local(async move {
-            if m == Mode::Source && !faces() && fetch_faces().await {
-                faces.set(true);
-            }
+            let fetched = m == Mode::Source && !faces() && fetch_faces().await;
             if let Some(app) = app() {
+                if fetched {
+                    faces.set(true);
+                    app.run(|| app.ed.set_look(look()));
+                }
                 app.pages.show(m);
                 app.sync();
             }

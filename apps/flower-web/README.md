@@ -34,9 +34,10 @@ stops.
 
 ## Size
 
-The wasm is 41.1 MB, 11.9 MB with brotli (`brotli -q 9`), and the app's six
+The wasm is 38.1 MB, 9.4 MB with brotli (`brotli -q 9`), and the app's six
 faces another 1.2 MB, fetched in parallel with it. Measured on 2026-12-15. It
-was 49.9 MB and 16.3 on 2026-12-11, with Typst's fonts compiled in; and 20.4
+was 41.1 MB and 11.9 with the grammars and the hyphenation patterns compiled
+in, and 49.9 MB and 16.3 with Typst's fonts too (2026-12-11); and 20.4
 MB, 5.0 MB with brotli, while the page held the document's editor alone
 (2026-10-27): the rest is the app, and most of that Typst, which the Reflow
 and Pages views and a PDF are set by.
@@ -64,15 +65,20 @@ side and puts together again (`index.html`).
   set without it and again when it comes; a PDF waits thirty, and is not
   written without it. `cargo xtask web` writes the files, from the Typst the
   wasm is built with.
+- **Grammars and hyphenation patterns**: files in `pkg/fonts/` too, fetched in
+  the same way. Code in a language the grammars have fetches all of them,
+  `syntaxes.bin`, 0.9 MB, once for Typst and the editor both, and the editor
+  draws it plain until then; other code, and a diagram, fetch nothing.
+  Justified text, as the Pages view's is, fetches its language's patterns:
+  22 KB for English, 151 for German.
 - **No `wasm-opt`**: `-Oz` saved 1.7 MB before compression and added 0.1 MB
   after it, for a minute a build.
 
 Of the editor's own 20 MB, what is left is mostly the engine the first frame needs: Stylo (2.7 MB),
-Blitz, parley, Vello and wgpu. Syntax highlighting (syntect and two-face's
-definitions, about 1.8 MB) and math (RaTeX and the KaTeX faces, about
-0.9 MB) could follow Mermaid once a split is sound, but both are called from inside a frame's
-layout — the highlighting from flower-doc's row builder — so each needs to
-draw plainly first and redraw when it arrives. The image decoders (0.7 MB)
+Blitz, parley, Vello and wgpu. Math (RaTeX and the KaTeX faces, about
+0.9 MB) could follow Mermaid once a split is sound, but it is called from
+inside a frame's layout, so it needs to draw plainly first and redraw when it
+arrives, as highlighting does. The image decoders (0.7 MB)
 and ICU's data are Blitz's dependencies, which a host cannot turn off.
 
 ## Why Blitz in a canvas, and not the DOM

@@ -27,6 +27,12 @@
 //!   function, signature and body together; colouring it would flood
 //!   everything nested inside. They are simply absent from the vocabulary.
 //!
+//! # Where the grammars are
+//!
+//! In the program; or, with the `syntax-fetched` feature, given to it once a
+//! document wants them ([`wants`], [`supply`]), since a web page would
+//! otherwise bring a megabyte of them to show a document with no code.
+//!
 //! # What it costs
 //!
 //! The syntax set is unpacked from its embedded dump on first use — tens of
@@ -52,9 +58,67 @@ pub type LineTokens = Vec<(Range<usize>, Token)>;
 /// because these grammars match a line *with* its terminator — a `//` comment's
 /// pattern runs to `\n` — so [`highlight`] feeds each line one, and a set built
 /// for the other convention would match differently at every end of line.
-fn syntax_set() -> &'static SyntaxSet {
+#[cfg(not(feature = "syntax-fetched"))]
+fn syntax_set(_lang: &str) -> Option<&'static SyntaxSet> {
     static SET: OnceLock<SyntaxSet> = OnceLock::new();
-    SET.get_or_init(two_face::syntax::extra_newlines)
+    Some(SET.get_or_init(two_face::syntax::extra_newlines))
+}
+
+#[cfg(feature = "syntax-fetched")]
+fn syntax_set(lang: &str) -> Option<&'static SyntaxSet> {
+    fetched::set(lang)
+}
+
+#[cfg(feature = "syntax-fetched")]
+pub use fetched::{supplied, supply, wants};
+
+/// The grammars, given while the program runs.
+#[cfg(feature = "syntax-fetched")]
+mod fetched {
+    use std::collections::BTreeSet;
+    use std::sync::{Mutex, OnceLock};
+
+    use syntect::parsing::SyntaxSet;
+
+    static SET: OnceLock<SyntaxSet> = OnceLock::new();
+    /// The languages asked for while there was no set.
+    static WANTED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+    pub(super) fn set(lang: &str) -> Option<&'static SyntaxSet> {
+        let set = SET.get();
+        if set.is_none()
+            && !lang.is_empty()
+            && let Ok(mut wanted) = WANTED.lock()
+            && !wanted.contains(lang)
+        {
+            wanted.insert(lang.to_owned());
+        }
+        set
+    }
+
+    /// Give the grammars, as syntect dumps a set made for lines with their
+    /// terminators: whether they are there now. A document whose rows were
+    /// built before has them built again by
+    /// [`Doc::rehighlight`](crate::Doc::rehighlight).
+    pub fn supply(dump: &[u8]) -> bool {
+        if SET.get().is_none()
+            && let Ok(set) = syntect::dumps::from_reader(dump)
+        {
+            let _ = SET.set(set);
+        }
+        supplied()
+    }
+
+    /// Whether the grammars are there.
+    pub fn supplied() -> bool {
+        SET.get().is_some()
+    }
+
+    /// Whether a code block was drawn plain for want of the grammars, in a
+    /// language that `known` says they have.
+    pub fn wants(known: impl Fn(&str) -> bool) -> bool {
+        !supplied() && WANTED.lock().is_ok_and(|w| w.iter().any(|l| known(l)))
+    }
 }
 
 /// The atom numbers that name each token, resolved once. A [`Scope`] is a
@@ -117,7 +181,7 @@ fn token_of_stack(stack: &ScopeStack) -> Option<Token> {
 /// Whether `lang` — a fence's info string, trimmed — names a grammar: `rust`,
 /// `rs`, `zig` and `swift` do; `text`, `""` and `no-such-language` do not.
 pub fn knows(lang: &str) -> bool {
-    syntax_set().find_syntax_by_token(lang).is_some()
+    syntax_set(lang).is_some_and(|set| set.find_syntax_by_token(lang).is_some())
 }
 
 /// Highlight the lines of one fenced code block written in `lang`.
@@ -134,7 +198,7 @@ pub fn knows(lang: &str) -> bool {
 /// nothing worth colouring": a caller draws either in plain code colour, but
 /// only the second is a highlighted block.
 pub fn highlight(lang: &str, lines: &[&str]) -> Option<Vec<LineTokens>> {
-    let set = syntax_set();
+    let set = syntax_set(lang)?;
     let syntax = set.find_syntax_by_token(lang)?;
     let mut state = ParseState::new(syntax);
     let mut stack = ScopeStack::new();

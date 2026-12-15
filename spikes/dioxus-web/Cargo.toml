@@ -1,0 +1,73 @@
+# A spike: the Reflow and Pages views (crates/flower-pages) and the editor
+# under them (crates/flower-doc-editor), both unchanged, drawn by dioxus-web
+# into the DOM rather than by Blitz into a canvas. README.md says what it
+# found. A workspace of its own, as the other spikes are; its [patch] and
+# profiles are the root workspace's, copied.
+#
+#     ./build.sh && python3 -m http.server -d target/site 8000
+[workspace]
+
+[package]
+name = "flower-dom"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+dioxus = { version = "0.8.0-alpha.4", default-features = false, features = ["macro", "html", "signals", "hooks"] }
+dioxus-vdom = "=0.8.0-alpha.4"
+dioxus-web = { version = "=0.8.0-alpha.4", default-features = false, features = ["mounted"] }
+# For winit's types and the `Arc<dyn Window>` the editor takes from its
+# context. It will not compile without a renderer, so one is named; nothing
+# calls it, and the linker leaves it out.
+dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = ["vello-gpu"] }
+flower-doc = { path = "../../crates/flower-doc", default-features = false, features = ["syntax"] }
+flower-doc-editor = { path = "../../crates/flower-doc-editor", default-features = false }
+flower-pages = { path = "../../crates/flower-pages", default-features = false }
+console_error_panic_hook = "0.1"
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "ClipboardEvent", "CompositionEvent", "CssStyleDeclaration", "DataTransfer", "Document",
+    "Element", "Event", "EventTarget", "FocusOptions", "HtmlElement", "HtmlTextAreaElement",
+    "InputEvent", "KeyboardEvent", "Location", "MediaQueryList", "Navigator", "Window",
+] }
+
+[profile.web]
+inherits = "release"
+opt-level = 3
+lto = true
+codegen-units = 1
+debug = true
+
+# `cargo xtask web --quick`: optimised, but without the fat LTO, so a change
+# rebuilds in a fraction of the time.
+[profile.quick]
+inherits = "web"
+lto = false
+codegen-units = 16
+debug = false
+incremental = true
+
+[patch.crates-io]
+blitz-dom = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+blitz-traits = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+blitz-shell = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+blitz-paint = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+blitz-net = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+blitz-html = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+stylo_taffy = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+debug_timer = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+accesskit_xplat = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+dioxus-native-dom = { git = "https://github.com/diaryx-org/blitz", branch = "leaf", version = "0.8.0-alpha.4" }
+dioxus-native = { git = "https://github.com/diaryx-org/blitz", branch = "leaf", version = "0.8.0-alpha.4" }
+anyrender_svg = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+winit-appkit = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+wgpu-hal = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+anyrender_vello_gpu = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+anyrender_vello = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+vello_shaders = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+glifo = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+vello_gpu = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+vello_gpu_shaders = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }

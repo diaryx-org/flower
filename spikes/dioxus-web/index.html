@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Flower, in the DOM</title>
+<link rel="icon" href="data:," />
+<style>
+  @font-face { font-family: "Libertinus Serif"; src: url(fonts/LibertinusSerif-Regular.otf); }
+  @font-face { font-family: "Libertinus Serif"; font-style: italic; src: url(fonts/LibertinusSerif-Italic.otf); }
+  @font-face { font-family: "Libertinus Serif"; font-weight: bold; src: url(fonts/LibertinusSerif-Bold.otf); }
+  @font-face { font-family: "Libertinus Serif"; font-weight: bold; font-style: italic; src: url(fonts/LibertinusSerif-BoldItalic.otf); }
+  @font-face { font-family: "DejaVu Sans Mono"; src: url(fonts/DejaVuSansMono.ttf); }
+  @font-face { font-family: "DejaVu Sans Mono"; font-weight: bold; src: url(fonts/DejaVuSansMono-Bold.ttf); }
+  .bar { position: fixed; inset: 0 0 auto 0; height: 40px; box-sizing: border-box; z-index: 3;
+    display: flex; align-items: center; gap: 4px; padding: 0 8px; font: 13px system-ui, sans-serif;
+    background: Canvas; color: CanvasText; border-bottom: 1px solid #8884; color-scheme: light dark; }
+  .bar button { font: inherit; border: 0; border-radius: 6px; padding: 5px 10px; background: none; color: inherit; }
+  .bar button:hover { background: #8882; }
+  .bar button[aria-pressed=true] { background: #8884; }
+  .bar .gap { width: 16px; }
+</style>
+</head>
+<body>
+<div id="main">Loading…</div>
+<script type="module">
+  import init, * as flower from "./pkg/flower-dom.js";
+  const bytes = async (name) => new Uint8Array(await (await fetch(name)).arrayBuffer());
+  const FONTS = ["LibertinusSerif-Regular.otf", "LibertinusSerif-Italic.otf", "LibertinusSerif-Bold.otf",
+    "LibertinusSerif-BoldItalic.otf", "DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf"];
+  const asked = new URLSearchParams(location.search);
+  const [fonts, demo] = await Promise.all([
+    Promise.all(FONTS.map((f) => bytes(`fonts/${f}`))),
+    fetch("demo.md").then((r) => r.text()), init(),
+  ]);
+  // `?long=N`: the demo N times over, to type in a long document.
+  const n = Number(asked.get("long")) || 1;
+  document.getElementById("main").textContent = "";
+  window.flower = flower;
+  flower.start(fonts, asked.has("text") ? asked.get("text") : Array(n).fill(demo).join("\n\n"));
+</script>
+</body>
+</html>

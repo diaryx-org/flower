@@ -14,6 +14,7 @@ use flower_doc::{Doc, Format};
 use flower_doc_editor::{
     Bounds, Clipboard, Editor, Faces, Host, InputArea, Look, Pointer, Type, use_editor,
 };
+use flower_pages::fonts::{Served, Shelf};
 use flower_pages::{Area, Choices, Mode, Pages, PagesPane, Template};
 use wasm_bindgen::prelude::*;
 
@@ -22,6 +23,16 @@ use crate::window::DomWindow;
 
 /// The toolbar's height, in CSS pixels.
 const BAR: f64 = 40.0;
+
+/// The editor's faces after the body's: Typst's own files, so one that a
+/// document has asked for is in the browser's cache.
+const FACES: [&str; 5] = [
+    "LibertinusSerif-Italic.otf",
+    "LibertinusSerif-Bold.otf",
+    "LibertinusSerif-BoldItalic.otf",
+    "DejaVuSansMono.ttf",
+    "DejaVuSansMono-Bold.ttf",
+];
 
 pub struct App {
     pub ed: Editor,
@@ -34,7 +45,9 @@ pub struct App {
 thread_local! {
     static APP: RefCell<Option<Rc<App>>> = const { RefCell::new(None) };
     pub static FIELD: Rc<Field> = Field::new();
-    static FONTS: RefCell<Vec<Vec<u8>>> = const { RefCell::new(Vec::new()) };
+    /// The faces the editor measures the Source view with: the body's, and
+    /// the rest of [`FACES`] once that view is first shown.
+    static FONTS: RefCell<Faces> = RefCell::default();
     static SOURCE: RefCell<String> = const { RefCell::new(String::new()) };
     /// What waits for a setting to be done ([`Desk::park`]).
     static PARKED: RefCell<Vec<(u64, Box<dyn FnOnce()>)>> = const { RefCell::new(Vec::new()) };
@@ -216,7 +229,7 @@ fn inner() -> (u32, u32) {
 }
 
 fn look() -> Look {
-    let faces: Faces = FONTS.with(|f| f.borrow().iter().cloned().collect());
+    let faces = FONTS.with_borrow(Faces::clone);
     Look {
         ty: Type {
             body: "\"Libertinus Serif\", \"DejaVu Sans Mono\", serif".into(),
@@ -267,9 +280,15 @@ fn Root() -> Element {
             FIELD.with(|f| f.listen());
         });
     });
+    let mut faces = use_signal(|| false);
+    // Read, so the editor's type is asked for again when they are here.
+    faces();
     let show = move |m: Mode| {
         mode.set(m);
         wasm_bindgen_futures::spawn_local(async move {
+            if m == Mode::Source && !faces() && fetch_faces().await {
+                faces.set(true);
+            }
             if let Some(app) = app() {
                 app.pages.show(m);
                 app.sync();
@@ -308,13 +327,36 @@ fn Root() -> Element {
     }
 }
 
-/// Start the app: the faces the page fetched, and the document.
+/// Fetch the editor's faces: whether they all came.
+async fn fetch_faces() -> bool {
+    let Some(served) = flower_pages::fonts::served() else {
+        return false;
+    };
+    let mut files: Vec<Vec<u8>> =
+        FONTS.with_borrow(|f| f.blobs().iter().map(|b| b.as_ref().to_vec()).collect());
+    for file in FACES {
+        let Some(data) = served.fetch(file).await else {
+            return false;
+        };
+        files.push(data);
+    }
+    FONTS.set(files.into_iter().collect());
+    true
+}
+
+/// Start the app: the body's face and its file's name, the catalogue of
+/// every font, the URL their files are under, and the document.
 #[wasm_bindgen]
-pub fn start(fonts: Vec<js_sys::Uint8Array>, source: String) {
+pub fn start(name: &str, body: Vec<u8>, catalog: &str, at: String, source: String) {
     console_error_panic_hook::set_once();
-    FONTS.with(|f| *f.borrow_mut() = fonts.iter().map(|f| f.to_vec()).collect());
+    let shelf = Shelf::new(catalog).expect("the fonts' catalogue");
+    shelf.give(name, body.clone());
+    FONTS.set([body].into_iter().collect());
     SOURCE.with(|s| *s.borrow_mut() = source);
-    let _ = flower_pages::set_up(flower_pages::Setup::default());
+    let _ = flower_pages::set_up(flower_pages::Setup {
+        served: Some(Served { shelf, at }),
+        ..Default::default()
+    });
     let resize = Closure::<dyn FnMut()>::new(|| {
         let Some(app) = app() else { return };
         let (w, h) = inner();

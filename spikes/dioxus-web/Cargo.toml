@@ -1,5 +1,5 @@
 # A spike: the Reflow and Pages views (crates/flower-pages) and the editor
-# under them (crates/flower-doc-editor), both unchanged, drawn by dioxus-web
+# under them (crates/flower-doc-editor), as the canvas app has them, drawn by dioxus-web
 # into the DOM rather than by Blitz into a canvas. README.md says what it
 # found. A workspace of its own, as the other spikes are; its [patch] and
 # profiles are the root workspace's, copied.
@@ -13,7 +13,12 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
-[dependencies]
+# Off the web the binary writes the page's fonts, with the app's own code
+# (apps/flower-web/src/fonts.rs).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["pdf", "svg"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
 dioxus = { version = "0.8.0-alpha.4", default-features = false, features = ["macro", "html", "signals", "hooks"] }
 dioxus-vdom = "=0.8.0-alpha.4"
 dioxus-web = { version = "=0.8.0-alpha.4", default-features = false, features = ["mounted"] }

@@ -25,19 +25,24 @@
 <div id="main">Loading…</div>
 <script type="module">
   import init, * as flower from "./pkg/flower-dom.js";
-  const bytes = async (name) => new Uint8Array(await (await fetch(name)).arrayBuffer());
-  const FONTS = ["LibertinusSerif-Regular.otf", "LibertinusSerif-Italic.otf", "LibertinusSerif-Bold.otf",
-    "LibertinusSerif-BoldItalic.otf", "DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf"];
+  // The body's face, which every document wants, beside the wasm; any other
+  // when a document asks for it, by the catalogue.
+  const BODY = "LibertinusSerif-Regular.otf";
+  const got = async (name) => {
+    const r = await fetch(name);
+    if (!r.ok) throw new Error(`${name}: ${r.status}`);
+    return r;
+  };
   const asked = new URLSearchParams(location.search);
-  const [fonts, demo] = await Promise.all([
-    Promise.all(FONTS.map((f) => bytes(`fonts/${f}`))),
-    fetch("demo.md").then((r) => r.text()), init(),
+  const [body, catalog, demo] = await Promise.all([
+    got(`fonts/${BODY}`).then((r) => r.arrayBuffer()), got("fonts/catalog.json").then((r) => r.text()),
+    got("demo.md").then((r) => r.text()), init(),
   ]);
   // `?long=N`: the demo N times over, to type in a long document.
   const n = Number(asked.get("long")) || 1;
   document.getElementById("main").textContent = "";
   window.flower = flower;
-  flower.start(fonts, asked.has("text") ? asked.get("text") : Array(n).fill(demo).join("\n\n"));
+  flower.start(BODY, new Uint8Array(body), catalog, "fonts/", asked.has("text") ? asked.get("text") : Array(n).fill(demo).join("\n\n"));
 </script>
 </body>
 </html>

@@ -14,5 +14,6 @@ rm -rf "$site" && mkdir -p "$site"
 "$tool/bin/wasm-bindgen" "target/wasm32-unknown-unknown/$profile/flower-dom.wasm" \
     --target web --no-typescript --remove-name-section --remove-producers-section --out-dir "$site/pkg"
 cp index.html ../../apps/flower-web/demo.md "$site"
-cp -r ../../apps/flower-web/fonts ../../apps/flower-web/media "$site"
+cp -r ../../apps/flower-web/media "$site"
+"$build" run --release -- "$site/fonts"
 ls -l "$site/pkg"/*.wasm

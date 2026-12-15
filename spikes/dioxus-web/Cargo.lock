@@ -1957,6 +1957,7 @@ dependencies = [
  "flower-doc-editor",
  "flower-pages",
  "js-sys",
+ "twig-export",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -1989,12 +1990,15 @@ dependencies = [
  "flower-doc",
  "flower-doc-editor",
  "image",
+ "js-sys",
  "kamadak-exif",
  "png",
  "tokio",
  "twig-export",
  "unit",
+ "wasm-bindgen",
  "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
@@ -6400,7 +6404,7 @@ dependencies = [
 [[package]]
 name = "twig-export"
 version = "0.1.0"
-source = "git+https://github.com/diaryx-org/twig-export?branch=main#56b9c34793a9654794c42a46bcb77e06588490d6"
+source = "git+https://github.com/diaryx-org/twig-export?branch=main#ea0924ac0c00914a7220052ba98c6526af288139"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

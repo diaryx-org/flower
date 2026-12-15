@@ -4,8 +4,8 @@ Whether flower on the web could be drawn by the browser, through dioxus-web,
 rather than by Blitz into a canvas (`apps/flower-web`). The Reflow view is
 what a document opens in and is written in, so it is what had to work.
 
-It does. `flower-doc-editor` and `flower-pages` are used as they are, with no
-change to either; the host is `src/app.rs`, `src/field.rs` (the app's
+It does. `flower-doc-editor` and `flower-pages` are used as the canvas app uses
+them, with no change for the DOM; the host is `src/app.rs`, `src/field.rs` (the app's
 `platform/web/field.rs`, cut down) and `src/window.rs`.
 
 ```sh
@@ -58,31 +58,31 @@ and WebKit (`try.mjs`, `flicker.mjs`), with the `web` profile:
   (`Field::under`). Its Paste asks for no permission. Its Select All is the
   field's, not the document's.
 
+- **Fonts** (`fonts.mjs`), in all three: a document fetches the fonts it is
+  set in and no others, each once; a slow one holds the page two seconds,
+  typing is drawn without it, and the text is set again when it comes; one
+  that fails is tried again until it can be had.
+
 ## Size
 
 `node size.mjs` says where the bytes are. The `web` profile, in MB, `brotli -q 9`:
 
-| | canvas (2026-12-11) | DOM, as built | DOM, its fonts once |
-|---|---|---|---|
-| wasm | 49.9 | 45.4 | 35.7 |
-| of it, code | 32.4 | 18.7 | 18.7 |
-| compressed | 16.3 | 13.2 | 13.2 |
-| of it, code | 7.5 | | 4.6 |
+| | canvas | DOM |
+|---|---|---|
+| wasm, with Typst's fonts in it | 49.9 | 45.4 |
+| compressed | 16.3 | 13.2 |
+| wasm, its fonts fetched (2026-12-15) | 41.1 | 26.1 |
+| compressed | 11.9 | 8.5 |
 
 The canvas build also has the whole app in it, so not all of the difference
 is Blitz's.
 
-- **Typst's fonts are in it twice**, 9.7 MB. twig-export calls
-  `typst_kit::fonts::embedded()` in two places (`typst_world::fonts`,
-  `Typesetter::with_fonts`) and each was compiled with a copy of them. Called
-  from one `#[inline(never)]` function, tried on a copy of twig-export, they
-  are there once. Brotli finds the second copy, so the download is the same;
-  what it costs is memory, and unpacking. The canvas build of 2026-12-11 has
-  them once.
-- **The rest is mostly not a renderer's.** Compressed, the one copy of the
-  fonts is 4.6 of the 13.2: New Computer Modern Math 1.8, New Computer Modern
-  1.3, Libertinus 1.1, DejaVu Sans Mono 0.4. The page fetches the last two
-  again as files, 0.9, for the Source view.
+- **Typst's fonts are fetched as a document asks for them**
+  (`crates/flower-pages/src/fonts.rs`). Prose takes 0.2 more, Libertinus's
+  regular; bold, italic and code 0.2 each; a symbol only the maths font has,
+  0.7. All seventeen are 5.6. They had been in this wasm twice, 9.7 a copy,
+  since twig-export read them in two places.
+- The Source view's six faces are fetched when it is first shown.
 - Uncompressed, the largest of the code: Typst's library 4.4, Mermaid's
   renderer 2.2. Of the data: two versions of two-face, each with its own
   syntax definitions, 0.9 and 1.0 (Typst's and flower-doc's); hyphenation, 0.9.

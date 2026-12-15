@@ -51,10 +51,19 @@ pub fn on_paper(choices: &Choices) -> (Type, Paper) {
 /// as tall as the room is set.
 pub fn job(d: &mut Doc, host: Option<&dyn flower_doc_editor::Host>, choices: &Choices) -> Job {
     let (ty, paper) = on_paper(choices);
-    let (supply, asked) = match host {
+    let (mut supply, asked) = match host {
         Some(host) => crate::gather(d, host, ty.dark),
         None => (Supply::default(), Vec::new()),
     };
+    // Every diagram, wherever the caret is: nobody edits on paper.
+    let (width, tallest) = paper.text();
+    let ground = crate::diagrams::Ground {
+        width,
+        tallest,
+        zoom: 1.0,
+        dark: ty.dark,
+    };
+    crate::diagrams::supply(d, &mut supply, ground, None);
     let mut job = Job {
         source: d.source.clone(),
         format: d.format,

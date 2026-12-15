@@ -9,7 +9,7 @@
 //! through [`layout_here`] and [`pdf_here`]. A host with nowhere else sets it
 //! here.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -83,13 +83,18 @@ pub struct Supply {
     /// was not asked about is read as the editor reads it, against the
     /// document's folder.
     pub pictures: BTreeMap<String, Found>,
-    /// The room to leave under each directive the host draws, in points,
-    /// by the byte of the source the directive starts at.
+    /// The room to leave under each directive the host draws, and each
+    /// diagram ([`crate::diagrams`]), in points, by the byte of the source
+    /// the block starts at.
     pub rooms: BTreeMap<usize, f32>,
     /// What to draw in a room, by the same byte, where the host draws its
     /// card on paper ([`flower_doc_editor::Host::print_directive`]): a picture's
-    /// file. Only a PDF asks: on the screen the host draws in the room.
+    /// file. Only a PDF asks for a card: on the screen the host draws in the
+    /// room. A diagram is drawn here on both.
     pub drawings: BTreeMap<usize, Arc<[u8]>>,
+    /// The code, trimmed, of the Mermaid fences set as their diagrams, which
+    /// is not set itself ([`crate::diagrams::hide`]).
+    pub hidden: BTreeSet<String>,
 }
 
 /// Where a picture is.
@@ -272,7 +277,8 @@ fn typesetter() -> &'static Typesetter {
 /// for a PDF ([`Supply::hooks`]).
 pub fn here(job: &Job, shown: bool) -> Result<Layout, String> {
     let tree = flower_doc::parse_tree(&job.source, job.format).map_err(|e| e.to_string())?;
-    let cfg = crate::pdf::config(&job.ty, job.sheet);
+    let mut cfg = crate::pdf::config(&job.ty, job.sheet);
+    cfg.document.raw_preamble = crate::diagrams::hide(&job.supply);
     let hooks = job
         .supply
         .hooks(job.path.as_deref().and_then(Path::parent), &Some, shown);

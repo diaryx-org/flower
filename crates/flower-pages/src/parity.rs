@@ -295,6 +295,12 @@ pub fn documents() -> Vec<(&'static str, String)> {
             "emoji",
             "A party 🎉, a heart ❤️ and a flag 🇵🇹 among the words.\n".into(),
         ),
+        (
+            "diagram",
+            // Its labels blank: `view` reads an SVG with no fonts, as Blitz does not.
+            "A diagram:\n\n```mermaid\ngraph LR\n  A[\" \"] --> B{\" \"}\n  B --> C[\" \"]\n  B --> A\n```\n\nAnd after.\n"
+                .into(),
+        ),
         ("long", long),
         (
             "front",

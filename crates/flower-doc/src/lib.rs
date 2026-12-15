@@ -40,7 +40,7 @@ pub mod wysiwyg;
 
 pub use counts::TextCounts;
 pub use doc::{
-    Capabilities, CellSpan, DiskState, Doc, DropTarget, FootnoteDef, FootnoteRef, Heading,
+    Capabilities, CellSpan, DiskState, Doc, DropTarget, Fence, FootnoteDef, FootnoteRef, Heading,
     Highlight, HighlightCursor, InlineMarks, Landing, LineFlow, MarkupMode, PAGE_BREAK, Quote,
     TopBlock, TopKind, View, VisualKey, parse_tree,
 };

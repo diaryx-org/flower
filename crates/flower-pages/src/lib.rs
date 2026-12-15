@@ -38,6 +38,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
+pub mod diagrams;
 pub mod geometry;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod net;

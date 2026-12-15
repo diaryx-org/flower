@@ -660,6 +660,16 @@ pub struct CellSpan {
     pub col: usize,
 }
 
+/// A fenced code block, as [`Doc::fences`] gives it: its language, its code
+/// as the parse reads it (a quote's `>` and a list's indent taken off), and
+/// the whole of its source, fences and all.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fence {
+    pub lang: String,
+    pub code: String,
+    pub span: Range<usize>,
+}
+
 /// What a top-level block is, as a host laying blocks out apart tells them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TopKind {

@@ -719,6 +719,29 @@ impl Doc {
             .collect()
     }
 
+    /// Every fenced code block written in `lang`, whatever its case, in
+    /// source order: for a host that draws one as something other than its
+    /// code, on pages of its own (Flower's, a Mermaid diagram). Read off the
+    /// parse, not the visual map, as [`Doc::table_cells`] is.
+    pub fn fences(&mut self, lang: &str) -> Vec<Fence> {
+        let mut out: Vec<Fence> = self
+            .nodes()
+            .into_iter()
+            .filter(|n| n.kind == Kind::CodeBlock)
+            .filter_map(|n| {
+                let info = wysiwyg::code_info_span(&self.source, n.span.start)?;
+                let written = self.source.get(info)?.trim();
+                written.eq_ignore_ascii_case(lang).then(|| Fence {
+                    lang: written.to_owned(),
+                    code: n.text.unwrap_or_default(),
+                    span: n.span,
+                })
+            })
+            .collect();
+        out.sort_by_key(|f| f.span.start);
+        out
+    }
+
     pub fn format_name(&self) -> &'static str {
         // The wildcard is `Asciidoc`, which twig parses but flower never opens a
         // document in (see `Doc::open`) — and any language `Format` learns

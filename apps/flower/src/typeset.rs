@@ -276,7 +276,7 @@ fn supply_json(supply: &Supply) -> Value {
         .iter()
         .map(|(at, d)| json!([at, base64::engine::general_purpose::STANDARD.encode(d)]))
         .collect();
-    json!({ "pictures": pictures, "rooms": rooms, "drawings": drawings })
+    json!({ "pictures": pictures, "rooms": rooms, "drawings": drawings, "hidden": supply.hidden })
 }
 
 fn supply_of(v: &Value) -> Supply {
@@ -314,10 +314,17 @@ fn supply_of(v: &Value) -> Supply {
             Some((d[0].as_u64()? as usize, bytes.into()))
         })
         .collect();
+    let hidden = v["hidden"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|c| Some(c.as_str()?.to_owned()))
+        .collect();
     Supply {
         pictures,
         rooms,
         drawings,
+        hidden,
     }
 }
 
@@ -487,6 +494,7 @@ mod tests {
                 .into(),
                 rooms: [(7, 30.0)].into(),
                 drawings: [(7, std::sync::Arc::from(&b"<svg/>"[..]))].into(),
+                hidden: ["graph TD\n  A[\"a\"] --> B".to_owned()].into(),
             }),
         };
         let back = job_of(&job_json(&job)).unwrap();

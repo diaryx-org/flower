@@ -33,6 +33,14 @@ pub struct Paper {
     pub margin: f32,
 }
 
+impl Paper {
+    /// The width and height inside its margins.
+    pub fn text(&self) -> (f32, f32) {
+        let inside = |side: f32| (side - 2.0 * self.margin).max(1.0);
+        (inside(self.width), inside(self.height))
+    }
+}
+
 /// What a document is set on: a sheet of paper, or one page `width` points
 /// wide and as tall as its text, for a view that reflows.
 #[derive(Clone, Copy, Debug, PartialEq)]

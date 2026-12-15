@@ -242,3 +242,19 @@ fn every_cell_of_a_wide_table_is_reachable() {
         assert!(seen.contains(&at), "{word:?} at {at} unreachable: {seen:?}");
     }
 }
+
+#[test]
+fn fences_are_found_by_language_with_their_code_and_span() {
+    let src = "Top.\n\n```mermaid\ngraph TD\n  A-->B\n```\n\n```rust\nfn x() {}\n```\n\n> ```Mermaid\n> graph LR\n> ```\n\n    mermaid\n\nend\n";
+    let mut d = doc_in(View::Wysiwyg, "fences_by_lang", src);
+    let found = d.fences("mermaid");
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert_eq!(found[0].code.trim_end(), "graph TD\n  A-->B");
+    assert_eq!(
+        &src[found[0].span.clone()],
+        "```mermaid\ngraph TD\n  A-->B\n```"
+    );
+    // A quoted fence's code is without the quote's marks.
+    assert_eq!(found[1].lang, "Mermaid");
+    assert_eq!(found[1].code.trim_end(), "graph LR");
+}

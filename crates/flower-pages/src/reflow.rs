@@ -621,6 +621,7 @@ fn set_chunk(
              #show footnote.entry: none\n",
         );
     }
+    preamble.extend(crate::diagrams::hide(&how.supply));
     cfg.document.raw_preamble = Some(preamble);
     let tree = flower_doc::parse_tree(&text, how.format).map_err(|e| e.to_string())?;
     let global = |at: usize| to_global(at).map(|(g, ..)| g);
@@ -713,6 +714,7 @@ fn set_chunk(
         .unwrap_or_default()
         .into_iter()
         .filter_map(|mut g| {
+            crate::diagrams::enter(&text, &mut g);
             let r = g.source.take()?;
             let (start, role, _) = to_global(r.start)?;
             let shown = match role {

@@ -45,7 +45,7 @@ it, digits overwrite it, and a calendar opens beside it.
 
 ## Diagrams
 
-A Mermaid fence is drawn as its diagram. Arrow into it, or click it, and it opens as its source beside a live preview:
+A Mermaid fence is drawn as its diagram. Arrow into it, or click it, and it opens as its source; leave it, and it is drawn again:
 
 ```mermaid
 graph LR

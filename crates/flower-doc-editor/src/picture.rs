@@ -19,6 +19,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use dioxus::html::input_data::MouseButton;
 use dioxus::prelude::*;
@@ -29,16 +30,18 @@ use crate::row::{PAD, Pointer, PointerSink, Target, press_mode};
 
 /// The widest a diagram is drawn, so a wide one does not run off the page
 /// at its natural size — the Swift editor's Mermaid fence.
-const MAX_DIAGRAM: f32 = 600.0;
+pub const MAX_DIAGRAM: f32 = 600.0;
 
 /// The ink a formula is set in: the body text's, `--flower-text`.
 const INK_LIGHT: [u8; 4] = [0x26, 0x26, 0x26, 0xff];
 const INK_DARK: [u8; 4] = [0xdf, 0xdf, 0xdf, 0xff];
 
-/// An SVG ready to draw: its `data:` URL and natural size in CSS pixels.
+/// An SVG ready to draw: its `data:` URL, its file, and its natural size in
+/// CSS pixels.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Svg {
     pub url: String,
+    pub file: Arc<[u8]>,
     pub size: (f32, f32),
 }
 
@@ -156,6 +159,7 @@ pub fn formula(tex: &str, size: f32, ink: [u8; 4]) -> Body {
             .or_insert_with(|| match flower_math::typeset(tex, true, size as f64, ink) {
                 Ok(p) => Body::Svg(Rc::new(Svg {
                     url: data_url(&p.svg),
+                    file: p.svg.as_bytes().into(),
                     size: (
                         p.px_width(size as f64) as f32,
                         p.px_height(size as f64) as f32,
@@ -178,10 +182,21 @@ pub fn diagram(source: &str, dark: bool) -> Body {
     })
 }
 
+/// A Mermaid diagram as an SVG file and its natural size, for a host that
+/// sets the document itself (`flower-pages`): the picture the editor draws.
+/// `None` if the source does not parse, or its renderer is still loading.
+pub fn diagram_file(source: &str, dark: bool) -> Option<Rc<Svg>> {
+    match diagram(source, dark) {
+        Body::Svg(s) => Some(s),
+        Body::Error(_) | Body::Pending => None,
+    }
+}
+
 fn render_diagram(source: &str, dark: bool) -> Body {
     match flower_mermaid::render(source, dark, None) {
         Ok(p) => Body::Svg(Rc::new(Svg {
             url: data_url(&p.svg),
+            file: p.svg.as_bytes().into(),
             size: (p.width as f32, p.height as f32),
         })),
         Err(e) => Body::Error(e.message),

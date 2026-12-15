@@ -482,12 +482,31 @@ impl Pages {
             matches!(sheet, crate::pdf::Sheet::Reflow { .. }) && crate::reflow::chunks(&ty);
         let host = self.host.editor().map(|ed| ed.host());
         let dark = ty.dark;
+        let ground = crate::diagrams::Ground {
+            width: match sheet {
+                crate::pdf::Sheet::Reflow { width } => width,
+                crate::pdf::Sheet::Paper(p) => p.text().0,
+            },
+            tallest: match sheet {
+                crate::pdf::Sheet::Reflow { .. } => f32::INFINITY,
+                crate::pdf::Sheet::Paper(p) => p.text().1,
+            },
+            zoom: match sheet {
+                crate::pdf::Sheet::Reflow { .. } => choices.zoom,
+                crate::pdf::Sheet::Paper(_) => 1.0,
+            },
+            dark,
+        };
+        let carets = self.with_editor(|ed| ed.shows_caret()).unwrap_or(true);
         let Some((source, setting, blocks, asked, cells)) = self
             .with_doc(|d| {
-                let (supply, asked) = match &host {
+                let (mut supply, asked) = match &host {
                     Some(host) => gather(d, &**host, dark),
                     None => Default::default(),
                 };
+                // The fence the caret is in is its code, to edit.
+                let caret = carets.then_some(d.caret);
+                crate::diagrams::supply(d, &mut supply, ground, caret);
                 let setting = Setting {
                     revision: d.revision(),
                     hole: hole(&d.source, d.caret),
@@ -1017,6 +1036,7 @@ fn set(
                 .iter()
                 .map(|(&at, d)| (moved(at), d.clone()))
                 .collect(),
+            hidden: s.supply.hidden.clone(),
         })
     };
     let layout = crate::pdf::layout(
@@ -1040,7 +1060,12 @@ fn set(
         let lines: Vec<(f64, Vec<Glyph>)> = l
             .pages
             .into_iter()
-            .map(|p| (p.height, unhole(p.glyphs, &holes)))
+            .map(|mut p| {
+                for g in &mut p.glyphs {
+                    crate::diagrams::enter(&set_from, g);
+                }
+                (p.height, unhole(p.glyphs, &holes))
+            })
             .collect();
         let pieces = l
             .tiles

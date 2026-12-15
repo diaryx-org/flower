@@ -18,8 +18,9 @@ when:
 # cache.
 engine: nixery
 
-# web.yml's list, for the same build, and wrangler to deploy with. The list
-# is the image's name, which may be 255 characters long.
+# web.yml's list, for the same build and so the same image. wrangler is not in
+# it: Nixery fails to build an image with it. scripts/web-deploy.sh runs it
+# from nixpkgs with the nix that the spindle puts in every image.
 dependencies:
   nixpkgs:
     - gcc
@@ -34,11 +35,6 @@ dependencies:
     - expat.dev
     - python3
     - rustup
-    - gnugrep
-    - gnused
-    - findutils
-    - diffutils
-    - wrangler
 
 # Every step is a new container over the same workspace, so what must last
 # from one step to the next (cargo's and rustup's homes) is kept inside it.

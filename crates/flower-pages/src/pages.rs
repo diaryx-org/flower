@@ -469,7 +469,7 @@ impl Pages {
         #[cfg(target_arch = "wasm32")]
         self.await_syntaxes();
         #[cfg(target_arch = "wasm32")]
-        self.await_diagrams();
+        self.await_pictures();
         if self.busy.get() {
             return;
         }
@@ -526,9 +526,11 @@ impl Pages {
                     Some(host) => gather(d, &**host, dark),
                     None => Default::default(),
                 };
-                // The fence the caret is in is its code, to edit.
+                // The fence the caret is in is its code, to edit, and the
+                // formula it is in its TeX.
                 let caret = carets.then_some(d.caret);
                 crate::diagrams::supply(d, &mut supply, ground, caret);
+                crate::formulas::supply(d, &mut supply, caret);
                 let setting = Setting {
                     revision: d.revision(),
                     hole: hole(&d.source, d.caret),
@@ -632,18 +634,18 @@ impl Pages {
         });
     }
 
-    /// Set the pages again when what draws the diagrams, if it is on its
-    /// way, is here: until then a diagram is set as its code.
+    /// Set the pages again when what draws the diagrams or the formulas, if
+    /// it is on its way, is here: until then each is set as its code.
     #[cfg(target_arch = "wasm32")]
-    fn await_diagrams(self: &Rc<Self>) {
-        if self.undrawn.get() || !flower_doc_editor::diagrams_coming() {
+    fn await_pictures(self: &Rc<Self>) {
+        if self.undrawn.get() || !flower_doc_editor::pictures_coming() {
             return;
         }
         self.undrawn.set(true);
         let me = Rc::downgrade(self);
         flower_plugin::on_arrival(move || {
             let Some(p) = me.upgrade() else { return false };
-            if flower_doc_editor::diagrams_coming() {
+            if flower_doc_editor::pictures_coming() {
                 return true;
             }
             p.undrawn.set(false);
@@ -1137,6 +1139,12 @@ fn set(
                 .map(|(&at, d)| (moved(at), d.clone()))
                 .collect(),
             hidden: s.supply.hidden.clone(),
+            formulas: s
+                .supply
+                .formulas
+                .iter()
+                .map(|(&at, f)| (moved(at), f.clone()))
+                .collect(),
         })
     };
     let layout = crate::pdf::layout(

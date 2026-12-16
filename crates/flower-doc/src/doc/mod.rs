@@ -670,6 +670,15 @@ pub struct Fence {
     pub span: Range<usize>,
 }
 
+/// A formula, as [`Doc::formulas`] gives it: its TeX as written, whether it
+/// is a display one (`$$`), and the whole of its source, marks and all.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Formula {
+    pub tex: String,
+    pub display: bool,
+    pub span: Range<usize>,
+}
+
 /// What a top-level block is, as a host laying blocks out apart tells them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TopKind {

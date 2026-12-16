@@ -409,7 +409,8 @@ None of this is built; each is a task for twig-export.
 3. **Math.** Typst's math in the page view and RaTeX's in the flowing view
    are two pictures of one formula. Either the page uses flower-math's SVG
    (exact with the editor, but no Typst math features), or the flowing view
-   accepts that the page's formula looks different.
+   accepts that the page's formula looks different. *Settled 2026-12-15: the
+   page uses flower-math's SVG (`crates/flower-pages/src/formulas.rs`).*
 4. **Where the numbers live.** A's table could live in flower-doc (flower's
    numbers, which the export follows) or in Diaryx's template (the
    template's numbers, which flower follows). flower-doc is proposed because

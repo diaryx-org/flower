@@ -210,12 +210,12 @@ pub async fn pdf(job: &Job) -> Result<Vec<u8>, String> {
     }
 }
 
-/// Until what draws the document's diagrams is here, if one was asked for
-/// before it was ([`crate::print::job`] asks): whether it is, as a PDF is not
-/// written with a diagram as its code for want of it.
-pub async fn diagrams() -> bool {
+/// Until what draws the document's diagrams and its formulas is here, if one
+/// was asked for before it was ([`crate::print::job`] asks): whether it is,
+/// as a PDF is not written with either as its code for want of it.
+pub async fn pictures() -> bool {
     let until = Instant::now() + PDF_PATIENCE;
-    while flower_doc_editor::diagrams_coming() {
+    while flower_doc_editor::pictures_coming() {
         if Instant::now() >= until {
             return false;
         }

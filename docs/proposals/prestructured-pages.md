@@ -211,9 +211,11 @@ a class mapped to one of the template's styles.
 The reflowed view replaces the flowing editor only once it does what the rows
 do. Today, on the pages:
 
-- **Not drawn by twig-export:** formulas (the dialog first), highlights,
-  strikethrough, superscript, subscript, a picture's media badge (video,
-  audio), Mermaid diagrams, a date's chip, the presentation vocabulary.
+- **Not drawn by twig-export:** highlights, strikethrough, superscript,
+  subscript, a picture's media badge (video, audio), a date's chip, the
+  presentation vocabulary. (Mermaid diagrams and formulas are, as the
+  pictures flower draws of them; the formulas' dialog is still to come, and
+  an inline one is edited as its TeX with the caret in it.)
 - **Not drawn by the page view:** the find bar's matches, the spelling
   checker's underlines, a link's hover, a task box that ticks, a table's
   grid edited as cells.

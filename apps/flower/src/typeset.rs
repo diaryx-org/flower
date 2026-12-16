@@ -254,7 +254,8 @@ fn job_json(job: &Job) -> Value {
 }
 
 /// What the host found, on the wire: each picture's file, its bytes, or
-/// none; each room, and what is drawn in it, by where its directive starts.
+/// none; each room, and what is drawn in it, by where its directive starts;
+/// each formula, drawn, by where it starts.
 fn supply_json(supply: &Supply) -> Value {
     let pictures: serde_json::Map<String, Value> = supply
         .pictures
@@ -276,7 +277,21 @@ fn supply_json(supply: &Supply) -> Value {
         .iter()
         .map(|(at, d)| json!([at, base64::engine::general_purpose::STANDARD.encode(d)]))
         .collect();
-    json!({ "pictures": pictures, "rooms": rooms, "drawings": drawings, "hidden": supply.hidden })
+    let formulas: Vec<Value> = supply
+        .formulas
+        .iter()
+        .map(|(at, f)| {
+            let svg = base64::engine::general_purpose::STANDARD.encode(&f.svg);
+            json!([at, svg, f.width, f.height, f.depth])
+        })
+        .collect();
+    json!({
+        "pictures": pictures,
+        "rooms": rooms,
+        "drawings": drawings,
+        "hidden": supply.hidden,
+        "formulas": formulas,
+    })
 }
 
 fn supply_of(v: &Value) -> Supply {
@@ -320,11 +335,29 @@ fn supply_of(v: &Value) -> Supply {
         .flatten()
         .filter_map(|c| Some(c.as_str()?.to_owned()))
         .collect();
+    let formulas = v["formulas"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|f| {
+            let svg = base64::engine::general_purpose::STANDARD
+                .decode(f[1].as_str()?)
+                .ok()?;
+            let formula = twig_export::Formula {
+                svg: svg.into(),
+                width: f[2].as_f64()?,
+                height: f[3].as_f64()?,
+                depth: f[4].as_f64()?,
+            };
+            Some((f[0].as_u64()? as usize, formula))
+        })
+        .collect();
     Supply {
         pictures,
         rooms,
         drawings,
         hidden,
+        formulas,
     }
 }
 
@@ -495,6 +528,16 @@ mod tests {
                 rooms: [(7, 30.0)].into(),
                 drawings: [(7, std::sync::Arc::from(&b"<svg/>"[..]))].into(),
                 hidden: ["graph TD\n  A[\"a\"] --> B".to_owned()].into(),
+                formulas: [(
+                    9,
+                    twig_export::Formula {
+                        svg: std::sync::Arc::from(&b"<svg/>"[..]),
+                        width: 1.5,
+                        height: 0.75,
+                        depth: 0.25,
+                    },
+                )]
+                .into(),
             }),
         };
         let back = job_of(&job_json(&job)).unwrap();

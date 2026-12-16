@@ -107,6 +107,8 @@ type Atoms = HashMap<usize, (String, bool)>;
 type MathKey = (String, bool, u32, bool);
 /// A display formula's cache key: its TeX, its size and its ink.
 type FormulaKey = (String, u32, [u8; 4]);
+/// The formulas drawn as files, by their TeX and whether they are display.
+type Files = HashMap<(String, bool), Option<Rc<FormulaFile>>>;
 
 thread_local! {
     /// The inline formulas in the document as it stands, by source offset:
@@ -115,6 +117,7 @@ thread_local! {
     static INLINE: RefCell<HashMap<MathKey, Option<Rc<Inline>>>> = RefCell::default();
     static MATH: RefCell<HashMap<FormulaKey, Body>> = RefCell::default();
     static DIAGRAMS: RefCell<HashMap<(String, bool), Body>> = RefCell::default();
+    static FILES: RefCell<Files> = RefCell::default();
 }
 
 /// An SVG document as a `data:` URL.
@@ -220,7 +223,7 @@ pub fn diagram(source: &str, dark: bool) -> Body {
 /// A Mermaid diagram as an SVG file and its natural size, for a host that
 /// sets the document itself (`flower-pages`): the picture the editor draws.
 /// `None` if the source does not parse, or its renderer is still being
-/// fetched ([`diagrams_coming`]).
+/// fetched ([`pictures_coming`]).
 pub fn diagram_file(source: &str, dark: bool) -> Option<Rc<Svg>> {
     match diagram(source, dark) {
         Body::Svg(s) => Some(s),
@@ -228,10 +231,51 @@ pub fn diagram_file(source: &str, dark: bool) -> Option<Rc<Svg>> {
     }
 }
 
-/// Whether a diagram was asked for that cannot be drawn yet, its renderer
-/// still being fetched: [`flower_plugin::on_arrival`] says when it is here.
-pub fn diagrams_coming() -> bool {
+/// A formula as an SVG file for a host that sets the document itself
+/// (`flower-pages`), and where it goes: its sizes in em, of the text it
+/// stands in, and its ink `currentColor`, for the host to say.
+#[derive(Clone, PartialEq, Debug)]
+pub struct FormulaFile {
+    pub file: Arc<[u8]>,
+    pub width: f64,
+    /// How far it rises above its baseline, and how far it reaches below.
+    pub height: f64,
+    pub depth: f64,
+}
+
+/// The formula `tex` as a [`FormulaFile`], the picture the editor draws,
+/// made once. `None` if it does not parse, or its typesetter is still being
+/// fetched ([`pictures_coming`]).
+pub fn formula_file(tex: &str, display: bool) -> Option<Rc<FormulaFile>> {
+    // An ink no one writes, found again in the SVG: what the TeX colours
+    // itself keeps its colour.
+    const INK: [u8; 4] = [1, 2, 3, 255];
+    let key = (tex.to_owned(), display);
+    if let Some(made) = FILES.with_borrow(|c| c.get(&key).cloned()) {
+        return made;
+    }
+    let made = typeset(tex, display, 16.0, INK)?.ok().map(|p| {
+        Rc::new(FormulaFile {
+            file: p
+                .svg
+                .replace("rgb(1,2,3)", "currentColor")
+                .as_bytes()
+                .into(),
+            width: p.width,
+            height: p.height,
+            depth: p.depth,
+        })
+    });
+    FILES.with_borrow_mut(|c| c.insert(key, made.clone()));
+    made
+}
+
+/// Whether a diagram or a formula was asked for that cannot be drawn yet,
+/// what draws it still being fetched: [`flower_plugin::on_arrival`] says
+/// when it is here.
+pub fn pictures_coming() -> bool {
     flower_plugin::coming::<flower_mermaid::Diagram>()
+        || flower_plugin::coming::<flower_math::Formula>()
 }
 
 /// Note the document's inline formulas, by offset, and the appearance they
@@ -481,6 +525,20 @@ mod tests {
             formula(r"\frac{", 16.0, INK_LIGHT),
             Body::Error(_)
         ));
+    }
+
+    #[test]
+    fn a_formulas_file_is_inked_by_whoever_sets_it() {
+        let f = formula_file(r"\frac{a}{b} \color{red}{c}", false).expect("a formula");
+        let svg = std::str::from_utf8(&f.file).unwrap();
+        assert!(svg.contains("currentColor"), "{svg}");
+        assert!(!svg.contains("rgb(1,"), "{svg}");
+        assert!(
+            svg.contains("rgb(255,0,0)"),
+            "its own colour is kept: {svg}"
+        );
+        assert!(f.width > 0.0 && f.height > 0.0 && f.depth > 0.0);
+        assert!(formula_file(r"\frac{", false).is_none());
     }
 
     #[test]

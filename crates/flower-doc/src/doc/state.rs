@@ -751,6 +751,24 @@ impl Doc {
         out
     }
 
+    /// Every formula, in source order, wherever it is, a footnote's note
+    /// among them: for a host that draws them on pages of its own, as
+    /// [`Doc::fences`] is.
+    pub fn formulas(&mut self) -> Vec<Formula> {
+        let mut out: Vec<Formula> = self
+            .nodes()
+            .into_iter()
+            .filter(|n| matches!(n.kind, Kind::InlineMath | Kind::DisplayMath))
+            .map(|n| Formula {
+                tex: n.text.unwrap_or_default(),
+                display: n.kind == Kind::DisplayMath,
+                span: n.span,
+            })
+            .collect();
+        out.sort_by_key(|f| f.span.start);
+        out
+    }
+
     pub fn format_name(&self) -> &'static str {
         // The wildcard is `Asciidoc`, which twig parses but flower never opens a
         // document in (see `Doc::open`) — and any language `Format` learns

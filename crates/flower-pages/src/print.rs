@@ -55,7 +55,8 @@ pub fn job(d: &mut Doc, host: Option<&dyn flower_doc_editor::Host>, choices: &Ch
         Some(host) => crate::gather(d, host, ty.dark),
         None => (Supply::default(), Vec::new()),
     };
-    // Every diagram, wherever the caret is: nobody edits on paper.
+    // Every diagram and formula, wherever the caret is: nobody edits on
+    // paper.
     let (width, tallest) = paper.text();
     let ground = crate::diagrams::Ground {
         width,
@@ -64,6 +65,7 @@ pub fn job(d: &mut Doc, host: Option<&dyn flower_doc_editor::Host>, choices: &Ch
         dark: ty.dark,
     };
     crate::diagrams::supply(d, &mut supply, ground, None);
+    crate::formulas::supply(d, &mut supply, None);
     let mut job = Job {
         source: d.source.clone(),
         format: d.format,

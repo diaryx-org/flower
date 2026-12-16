@@ -660,8 +660,9 @@ fn key(chunk: &Chunk, source: &str, holes: &[usize], how: &How) -> u64 {
     )
         .hash(&mut h);
     format!("{:?}", how.format).hash(&mut h);
-    // The pictures wherever they are, and the rooms in the chunk, by where
-    // they are in it: a chunk below an edit keeps its key.
+    // The pictures wherever they are, and the rooms and the drawn formulas
+    // in the chunk, by where they are in it: a chunk below an edit keeps its
+    // key. A formula is drawn by its TeX, which is in the chunk's source.
     how.supply.pictures_key(&mut h);
     for (i, s) in chunk.segments.iter().enumerate() {
         if s.made.is_some() {
@@ -669,6 +670,9 @@ fn key(chunk: &Chunk, source: &str, holes: &[usize], how: &How) -> u64 {
         }
         for (at, room) in how.supply.rooms.range(s.global.clone()) {
             (i, at - s.global.start, room.to_bits()).hash(&mut h);
+        }
+        for (at, _) in how.supply.formulas.range(s.global.clone()) {
+            (i, at - s.global.start).hash(&mut h);
         }
     }
     h.finish()

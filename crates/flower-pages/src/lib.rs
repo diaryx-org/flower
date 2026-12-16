@@ -42,6 +42,7 @@ use std::sync::{Arc, OnceLock};
 pub mod diagrams;
 #[cfg(target_arch = "wasm32")]
 pub mod fonts;
+pub mod formulas;
 pub mod geometry;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod net;

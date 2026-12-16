@@ -60,10 +60,9 @@ side and puts together again (`index.html`).
 - **Plugins**: what sets formulas and what draws Mermaid diagrams are each a
   wasm module of its own, `pkg/plugins/`, fetched when a document first wants
   one drawn (`crates/flower-plugin`): 2.9 MB each, 0.9 and 0.8 with brotli.
-  Until the diagrams' is here a diagram is its code, and then the pages are
-  set again; a PDF waits thirty seconds for it, and is not written without
-  it. The formulas' is fetched by nothing yet: the editor draws formulas and
-  it is under the pages, which set none.
+  Until it is here a diagram is its code and a formula its TeX, and then the
+  pages are set again; a PDF waits thirty seconds for it, and is not written
+  without it.
 - **Measure with `cargo xtask web`**, not `forge build`: the xtask runs
   cargo and so LLVM, as the spindle does, and Forge's backend makes a wasm a
   few MB larger.

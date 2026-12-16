@@ -244,6 +244,24 @@ fn every_cell_of_a_wide_table_is_reachable() {
 }
 
 #[test]
+fn formulas_are_found_wherever_they_are_with_their_tex_and_span() {
+    let src = "A $x^2$ b[^n].\n\n$$\ny\n$$\n\n> `$no$` but $q$\n\n[^n]: And $z$.\n";
+    let mut d = doc_in(View::Wysiwyg, "formulas", src);
+    let found: Vec<_> = d
+        .formulas()
+        .into_iter()
+        .map(|f| (f.tex.trim().to_owned(), f.display, &src[f.span]))
+        .collect();
+    let want = [
+        ("x^2", false, "$x^2$"),
+        ("y", true, "$$\ny\n$$"),
+        ("q", false, "$q$"),
+        ("z", false, "$z$"),
+    ];
+    assert_eq!(found, want.map(|(t, d, s)| (t.to_owned(), d, s)));
+}
+
+#[test]
 fn fences_are_found_by_language_with_their_code_and_span() {
     let src = "Top.\n\n```mermaid\ngraph TD\n  A-->B\n```\n\n```rust\nfn x() {}\n```\n\n> ```Mermaid\n> graph LR\n> ```\n\n    mermaid\n\nend\n";
     let mut d = doc_in(View::Wysiwyg, "fences_by_lang", src);

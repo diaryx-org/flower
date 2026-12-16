@@ -95,6 +95,9 @@ pub struct Supply {
     /// The code, trimmed, of the Mermaid fences set as their diagrams, which
     /// is not set itself ([`crate::diagrams::hide`]).
     pub hidden: BTreeSet<String>,
+    /// Each formula drawn, by the byte it starts at ([`crate::formulas`]).
+    /// One that is not here is set as its TeX.
+    pub formulas: BTreeMap<usize, twig_export::Formula>,
 }
 
 /// Where a picture is.
@@ -180,6 +183,11 @@ impl twig_export::Hooks for Supplied<'_> {
     fn room_drawing(&self, at: usize) -> Option<Arc<[u8]>> {
         let at = (self.global)(at)?;
         self.supply.drawings.get(&at).cloned()
+    }
+
+    fn formula(&self, at: usize, _tex: &str, _display: bool) -> Option<twig_export::Formula> {
+        let at = (self.global)(at)?;
+        self.supply.formulas.get(&at).cloned()
     }
 }
 

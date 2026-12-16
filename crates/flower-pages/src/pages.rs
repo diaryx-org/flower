@@ -1414,10 +1414,12 @@ fn unhole(glyphs: Vec<Glyph>, holes: &[usize]) -> Vec<Glyph> {
 /// on the screen; a picture that kept its own shape (SVG's default, `meet`)
 /// would shrink to the rounded box and centre in it, a line's piece moved
 /// across by as much as ten pixels, a different piece at each step of a
-/// scroll.
+/// scroll. Only the root's own say counts: a picture or a formula in the
+/// piece has one of its own.
 pub fn data_url(svg: &str) -> String {
+    let root = svg.split('>').next().unwrap_or_default();
     let svg = match svg.strip_prefix("<svg") {
-        Some(rest) if !svg.contains("preserveAspectRatio") => {
+        Some(rest) if !root.contains("preserveAspectRatio") => {
             format!("<svg preserveAspectRatio=\"none\"{rest}")
         }
         _ => svg.to_owned(),
@@ -1817,6 +1819,22 @@ mod tests {
     /// A host's `data:` picture, percent-encoded or base64, is its bytes,
     /// in the same hand each time it is given; one that is no picture Typst
     /// draws is none.
+    #[test]
+    fn a_piece_fills_its_box_whatever_is_in_it() {
+        let filled = |svg: &str| {
+            let svg = decode_data_url(&data_url(svg)).expect("an SVG");
+            String::from_utf8(svg).unwrap()
+        };
+        let inner = r#"<image preserveAspectRatio="none" width="1"/></svg>"#;
+        let none = r#"<svg preserveAspectRatio="none" width="9">"#;
+        assert_eq!(
+            filled(&format!(r#"<svg width="9">{inner}"#)),
+            format!("{none}{inner}")
+        );
+        let own = format!(r#"<svg preserveAspectRatio="xMinYMin">{inner}"#);
+        assert_eq!(filled(&own), own);
+    }
+
     #[test]
     fn a_hosts_data_url_is_decoded_once() {
         let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2"></svg>"#;

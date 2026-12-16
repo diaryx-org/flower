@@ -104,7 +104,8 @@ job
 > *
 > > # The web host (apps/flower-web: the app in a browser tab, so apps/flower
 > > # as it builds there, its `platform/web`) and the widget as it builds
-> > # there: for `wasm32-unknown-unknown`, without the system clipboard, on
+> > # there, drawn by Blitz and, with `dom`, by the browser: for
+> > # `wasm32-unknown-unknown`, without the system clipboard, on
 > > # Blitz's GPU renderer, with its plugins; and the plugins. Off the web the host
 > > # is empty and the app has another platform, so the jobs above see none
 > > # of it.
@@ -114,6 +115,6 @@ job
 > > # slowest job, and the least likely to be the one that fails.
 > > id = web
 > > name = Web host
-> > run = scripts/cargo.sh clippy -p flower-web --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-doc-editor --target wasm32-unknown-unknown --no-default-features --features dioxus-native/vello-gpu,plugins -- -D warnings && scripts/cargo.sh clippy -p flower-mermaid-plugin -p flower-math-plugin --target wasm32-unknown-unknown -- -D warnings
+> > run = scripts/cargo.sh clippy -p flower-web --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-web --features dom --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-doc-editor --target wasm32-unknown-unknown --no-default-features --features dioxus-native/vello-gpu,plugins -- -D warnings && scripts/cargo.sh clippy -p flower-mermaid-plugin -p flower-math-plugin --target wasm32-unknown-unknown -- -D warnings
 > > runner
 > > > components = clippy

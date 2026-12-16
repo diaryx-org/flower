@@ -3,7 +3,7 @@ title: A web demo drawn by the Dioxus editor
 part_of: '[Tasks](/docs/tasks/tasks.md)'
 status: open
 created: 2026-10-26
-updated: 2026-10-27
+updated: 2026-12-15
 ---
 # A web demo drawn by the Dioxus editor
 
@@ -49,6 +49,13 @@ words. Pictures load through the new `Host::picture`, and text, HTML,
 pictures and documents can be dropped. ⌘S, ⌘O and `localStorage` keep the
 document (`files.rs`); a tap follows a link or footnote; the dark appearance
 follows the system's. `pages.yml` deploys it on the next tag.
+
+**Since 2026-12-15.** The other route, begun again: the app drawn by
+dioxus-web (`cargo xtask web --dom`), with the same toolbar, menus, files,
+data editor and PDFs, on a loop of its own (`apps/flower/src/app/dom.rs`).
+`spikes/dioxus-web` showed that the pages view needs no text measured by the
+browser. The canvas is still what is deployed; `apps/flower-web/README.md`
+says what is left before that changes. WebGL 2 stops mattering if it does.
 
 Left:
 

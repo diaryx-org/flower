@@ -64,6 +64,7 @@ mod pages;
 mod pdf;
 mod platform;
 mod prefs;
+#[cfg(not(all(target_arch = "wasm32", feature = "dom")))]
 mod renderer;
 mod settings;
 #[cfg(test)]

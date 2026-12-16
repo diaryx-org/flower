@@ -24,6 +24,8 @@
 //!   and no dictionary: the desktop's answers ([`spelling`], [`lookup`]).
 
 pub mod document;
+#[cfg(feature = "dom")]
+mod events;
 mod field;
 #[path = "../desktop/lookup.rs"]
 pub mod lookup;
@@ -32,19 +34,26 @@ pub mod print;
 #[path = "../desktop/spelling.rs"]
 pub mod spelling;
 mod touch;
+#[cfg(feature = "dom")]
+pub mod window;
 
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+#[cfg(not(feature = "dom"))]
+use std::sync::Arc;
+use std::sync::OnceLock;
 
+#[cfg(not(feature = "dom"))]
 use blitz_shell::BlitzShellProxy;
 use dioxus::html::{Code, Modifiers};
+#[cfg(not(feature = "dom"))]
 use dioxus_native::FontContext;
 use dioxus_native::winit::window::{WindowAttributes, WindowId};
 use flower_doc::Format;
 use flower_doc_editor::{Faces, InputArea, Picture, Type};
 use flower_pages::fonts::{Served, Shelf};
+#[cfg(not(feature = "dom"))]
 use parley::fontique::{Collection, CollectionOptions, GenericFamily, SourceCache};
 use unit::{Answer, Dialog};
 
@@ -91,6 +100,7 @@ pub fn start_in_page(fonts: Vec<(String, Vec<u8>)>, shelf: Shelf, at: String, sa
             f
         })
         .collect();
+    #[cfg(not(feature = "dom"))]
     blitz_dom::add_svg_fonts(files.iter().map(|f| f.to_vec()));
     let _ = FILES.set(files);
     SAMPLE.set(sample);
@@ -120,6 +130,7 @@ pub fn typed(ty: &mut Type) {
 /// Blitz's font collection: the page's faces and nothing else, with every
 /// generic family the stylesheets name — the chrome is `system-ui`, a
 /// fallback is `serif` or `monospace` — answered by one of them.
+#[cfg(not(feature = "dom"))]
 pub fn font_context() -> FontContext {
     let mut cx = FontContext {
         source_cache: SourceCache::new_shared(),
@@ -152,6 +163,7 @@ pub fn font_context() -> FontContext {
 }
 
 /// A window's network provider: the browser's own fetch, through blitz-net.
+#[cfg(not(feature = "dom"))]
 pub fn net(proxy: &BlitzShellProxy) -> Arc<dyn blitz_traits::net::NetProvider> {
     blitz_net::Provider::shared(Some(Arc::new(proxy.clone()) as _))
 }
@@ -173,6 +185,7 @@ pub fn later(f: impl FnOnce() + 'static) {
 }
 
 /// The event loop's own settings: winit's defaults.
+#[cfg(not(feature = "dom"))]
 pub fn event_loop(_builder: &mut dioxus_native::winit::event_loop::EventLoopBuilder) {}
 
 /// A document window's attributes: the tab's.
@@ -183,6 +196,7 @@ pub fn document_window(attributes: WindowAttributes) -> WindowAttributes {
 /// A window's attributes, any window's: a canvas winit adds to the page,
 /// shown at once, and sized by the page's stylesheet — a size given here
 /// would be written on the canvas over it.
+#[cfg(not(feature = "dom"))]
 pub fn identified(mut attributes: WindowAttributes) -> WindowAttributes {
     use dioxus_native::winit::platform::web::WindowAttributesWeb;
     attributes.surface_size = None;
@@ -215,6 +229,8 @@ pub fn start() {}
 pub fn launched() {
     let field = Field::new();
     field.listen();
+    #[cfg(feature = "dom")]
+    events::listen();
     FIELD.set(Some(field));
     PICTURES.with(|p| {
         p.on_arrival(|| {
@@ -507,6 +523,7 @@ pub mod clipboard {
 
 /// Give the keys to `page`'s canvas: a text field of the page's own is
 /// typed in through winit and Blitz, which hear the canvas.
+#[cfg(not(feature = "dom"))]
 pub fn focus_canvas(page: &Page) {
     use dioxus_native::winit::platform::web::WindowExtWeb;
     if let Some(canvas) = page.window.canvas() {
@@ -526,6 +543,7 @@ pub fn focus_field() {
 
 /// Dress `window` as a panel over the page, `size` CSS pixels: the Settings
 /// window, in a tab, which has the one window. A press beside it closes it.
+#[cfg(not(feature = "dom"))]
 pub fn panel(window: &dyn dioxus_native::winit::window::Window, size: (f64, f64)) {
     use dioxus_native::winit::platform::web::WindowExtWeb;
     use wasm_bindgen::JsCast;
@@ -583,6 +601,92 @@ pub fn closed(id: WindowId) {
     }
     // The keys were the panel's canvas's, which is gone.
     if was_panel {
+        focus_field();
+    }
+}
+
+/// A text field of the page's own is the browser's, and has the keys
+/// already: the press that focused it gave it them.
+#[cfg(feature = "dom")]
+pub fn focus_canvas(_page: &Page) {}
+
+/// Dress `window` as a panel over the page: the Settings window, in a tab,
+/// which has the one window. Its element is the whole page's size, so that
+/// the menus it opens are placed by the same measure as any; what is in it
+/// is in the middle (`prefs.rs`), and a press beside that closes it.
+#[cfg(feature = "dom")]
+pub fn panel(window: &dyn dioxus_native::winit::window::Window, _size: (f64, f64)) {
+    use wasm_bindgen::JsCast;
+    use wasm_bindgen::closure::Closure;
+    let id = window.id();
+    let Some(root) = app::root(id) else { return };
+    let _ = root.set_attribute("data-panel", "");
+    let close = Closure::<dyn Fn(web_sys::Event)>::new(move |e: web_sys::Event| {
+        let beside = e
+            .target()
+            .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+            .is_some_and(|t| {
+                t.closest(".prefs, [class*=\"unit-menu\"]")
+                    .ok()
+                    .flatten()
+                    .is_none()
+            });
+        let open = app::page(id)
+            .and_then(|p| p.unit())
+            .is_some_and(|u| u.is_open());
+        if beside && !open {
+            app::post(AppEvent::Close(id));
+        }
+    });
+    let _ = root.add_event_listener_with_callback("mousedown", close.as_ref().unchecked_ref());
+    close.forget();
+    PANEL.set(Some((id, Vec::new())));
+}
+
+/// An element for a window's page, over whatever the tab shows.
+#[cfg(feature = "dom")]
+pub fn add_root() -> web_sys::Element {
+    let doc = web_sys::window()
+        .and_then(|w| w.document())
+        .expect("a document");
+    let root = doc.create_element("div").expect("an element");
+    root.set_class_name("flower-window");
+    if let Some(body) = doc.body() {
+        let _ = body.append_child(&root);
+    }
+    root
+}
+
+/// The browser window's size, in CSS pixels.
+#[cfg(feature = "dom")]
+pub fn inner_size() -> (u32, u32) {
+    let Some(w) = web_sys::window() else {
+        return (800, 600);
+    };
+    let px = |v: Result<wasm_bindgen::JsValue, _>| {
+        v.ok().and_then(|v| v.as_f64()).unwrap_or(800.0) as u32
+    };
+    (px(w.inner_width()), px(w.inner_height()))
+}
+
+/// Whether the system is dark.
+#[cfg(feature = "dom")]
+pub fn system_dark() -> bool {
+    web_sys::window()
+        .and_then(|w| w.match_media("(prefers-color-scheme: dark)").ok().flatten())
+        .is_some_and(|m| m.matches())
+}
+
+/// After a turn. What had the keys may have left the page with them, a
+/// dialog's field or the Settings panel: they are the page's field's again,
+/// unless a finger has not asked for a keyboard.
+#[cfg(feature = "dom")]
+pub fn settled() {
+    let nowhere = web_sys::window()
+        .and_then(|w| w.document())
+        .and_then(|d| d.active_element())
+        .is_none_or(|e| e.tag_name() == "BODY");
+    if nowhere && !field::typing() && !touch::idle() {
         focus_field();
     }
 }

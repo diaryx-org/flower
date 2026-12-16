@@ -1,46 +1,28 @@
-//! The event loop's handler: what dioxus-native's `launch` does for one
-//! window, done here for every window the app has open.
+//! What the app's windows have in common, whatever draws them: the events
+//! the platform posts, the pages open, the display choices, and how a
+//! document's window, a data file's and Settings are opened and closed.
 //!
-//! `launch` builds one `VirtualDom`, one Blitz document and one winit window
-//! before the loop starts, and has no way to make another after. A document
-//! app makes a window whenever the system opens a document — at launch,
-//! from the Open panel, from Finder — so this owns blitz-shell's
-//! [`BlitzApplication`] itself and assembles each window's page as `launch`
-//! would ([`App::make_window`]), on the handler's turn, where an
-//! `ActiveEventLoop` is to hand.
+//! Two loops run them, each a [`Windows`]. In an app, and in a browser's
+//! canvas, it is `blitz`: blitz-shell's, on winit's event loop. In a
+//! browser's page, with the `dom` feature, it is `dom`: each window a tree
+//! dioxus-web keeps in the page, on the browser's own loop.
 //!
 //! Everything the platform tells the app — a document wanting its window,
 //! a menu item chosen, a revert, the spelling checker's answer — arrives
-//! outside that turn. It is [`post`]ed as an [`AppEvent`], or queued with
-//! [`on_turn`], and the handler takes it on its next turn. So the editor is
-//! only ever touched from the handler, never while Blitz holds its document
-//! borrowed.
-//!
-//! Each window's events go to its page before Blitz sees them, as
-//! `use_window_event` handlers do under `launch`: the keys to the overlay
-//! and the editor, the rest to the editor and then Blitz.
+//! outside the loop's turn. It is [`post`]ed as an [`AppEvent`], or queued
+//! with [`on_turn`], and the loop takes it on its next turn ([`drain`]). So
+//! the editor is only ever touched from a turn, never while what draws it
+//! holds its document borrowed.
 
 use std::any::Any;
-use std::cell::{OnceCell, RefCell};
+use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use blitz_dom::DocumentConfig;
-use blitz_shell::{BlitzApplication, BlitzShellEvent, BlitzShellProxy, View, WindowConfig};
 use dioxus::prelude::*;
-use dioxus_native::DioxusDocument;
 use dioxus_native::LogicalSize;
-use dioxus_native::winit::application::ApplicationHandler;
-use dioxus_native::winit::data_transfer::TypeHint;
-use dioxus_native::winit::event::{StartCause, WindowEvent};
-use dioxus_native::winit::event_loop::{
-    ActiveEventLoop, AsyncRequestSerial, ControlFlow, DndAction, EventLoop, EventLoopProxy,
-    EventLoopProxyProvider,
-};
-use dioxus_native::winit::keyboard::ModifiersState;
 use dioxus_native::winit::window::{Window, WindowAttributes, WindowButtons, WindowId};
-use dioxus_vdom::{ScopeId, VirtualDom};
 use flower_doc_editor::Context;
 
 use crate::commands::{AppState, Command};
@@ -48,9 +30,47 @@ use crate::data::DataInit;
 use crate::guard::guard;
 use crate::page::{DocInit, Made, Page, PageKind};
 use crate::platform::{self, DocumentRef};
-use crate::renderer::Renderer;
 use crate::settings::Settings;
 use crate::shell::Shell;
+
+#[cfg(not(all(target_arch = "wasm32", feature = "dom")))]
+mod blitz;
+#[cfg(not(all(target_arch = "wasm32", feature = "dom")))]
+use blitz as imp;
+#[cfg(all(target_arch = "wasm32", feature = "dom"))]
+mod dom;
+#[cfg(all(target_arch = "wasm32", feature = "dom"))]
+use dom as imp;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub use imp::{net, proxy};
+pub use imp::{poll, run};
+#[cfg(all(target_arch = "wasm32", feature = "dom"))]
+pub use imp::{recoloured, resized, root, wake};
+
+/// What a window is made of, by the loop that draws it.
+pub trait Windows {
+    /// Make a window: a `VirtualDom` on `root` with `contexts`, built, in a
+    /// window dressed as `attributes` say.
+    fn make(
+        &mut self,
+        root: fn() -> Element,
+        contexts: Vec<Box<dyn Any>>,
+        attributes: WindowAttributes,
+    ) -> (Arc<dyn Window>, Rc<dioxus_vdom::Runtime>);
+    /// The window goes, with all it holds.
+    fn remove(&mut self, id: WindowId);
+    /// Put an element in a window's `<head>`.
+    fn head(
+        &mut self,
+        id: WindowId,
+        name: &str,
+        attributes: &[(String, String)],
+        contents: Option<String>,
+    );
+    /// The app is over.
+    fn quit(&mut self);
+}
 
 /// What the platform asked for, outside the handler's turn.
 pub enum AppEvent {
@@ -81,7 +101,6 @@ pub enum AppEvent {
 
 thread_local! {
     static QUEUE: RefCell<VecDeque<AppEvent>> = RefCell::default();
-    static PROXY: OnceCell<BlitzShellProxy> = const { OnceCell::new() };
     static PAGES: RefCell<HashMap<WindowId, Rc<Page>>> = RefCell::default();
     /// The window that last had focus.
     static FOCUSED: std::cell::Cell<Option<WindowId>> = const { std::cell::Cell::new(None) };
@@ -89,10 +108,10 @@ thread_local! {
     static SETTINGS: RefCell<Settings> = RefCell::new(Settings::load());
 }
 
-/// Ask the handler for `event` on its next turn.
+/// Ask the loop for `event` on its next turn.
 pub fn post(event: AppEvent) {
     QUEUE.with_borrow_mut(|q| q.push_back(event));
-    proxy().send_event(BlitzShellEvent::embedder_event(()));
+    imp::wake();
 }
 
 /// Run `f` on the handler's next turn.
@@ -114,11 +133,11 @@ thread_local! {
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub struct Token {
     id: u64,
-    proxy: BlitzShellProxy,
+    waker: imp::Waker,
 }
 
-/// An answer for a parked closure, as it crosses to the handler's thread.
-struct Answer {
+/// An answer for a parked closure, as it crosses to the loop's thread.
+pub struct Answer {
     id: u64,
     value: std::sync::Mutex<Option<Box<dyn Any + Send>>>,
 }
@@ -134,72 +153,28 @@ pub fn park<T: Send + 'static>(then: impl FnOnce(T) + 'static) -> Token {
         }
     });
     PARKED.with_borrow_mut(|p| p.insert(id, parked));
-    Token { id, proxy: proxy() }
+    Token {
+        id,
+        waker: imp::Waker::new(),
+    }
 }
 
 /// Answer a parked closure, from any thread.
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub fn unpark<T: Send + 'static>(token: Token, answer: T) {
-    token
-        .proxy
-        .send_event(BlitzShellEvent::embedder_event(Answer {
-            id: token.id,
-            value: std::sync::Mutex::new(Some(Box::new(answer))),
-        }));
+    token.waker.answer(Answer {
+        id: token.id,
+        value: std::sync::Mutex::new(Some(Box::new(answer))),
+    });
 }
 
 /// Run the closure an answer is for.
-fn answered(event: &(dyn Any + Send + Sync)) {
-    let Some(answer) = event.downcast_ref::<Answer>() else {
-        return;
-    };
+fn answered(answer: &Answer) {
     let value = answer.value.lock().ok().and_then(|mut v| v.take());
     let parked = PARKED.with_borrow_mut(|p| p.remove(&answer.id));
     if let (Some(value), Some(parked)) = (value, parked) {
         parked(value);
     }
-}
-
-/// Ask Blitz to poll `id`'s page: what an editor call changed is drawn.
-pub fn poll(id: WindowId) {
-    proxy().send_event(BlitzShellEvent::Poll { window_id: id });
-}
-
-/// A window's network provider: blitz-net's, with the pages' `data:` URLs
-/// loaded in order (`flower_pages::net`); and blitz-net's own under it, which
-/// the window's root context holds.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn net(
-    waker: Arc<dyn blitz_traits::net::NetWaker>,
-) -> (Arc<flower_pages::net::Ordered>, Arc<blitz_net::Provider>) {
-    let inner = Arc::new(blitz_net::Provider::new(Some(Arc::clone(&waker))));
-    let net = flower_pages::net::Ordered::new(inner.clone(), waker);
-    (net, inner)
-}
-
-/// The loop's proxy — or, with no loop (a test laying out a PDF), one that
-/// wakes nothing, with a tokio runtime entered for Blitz's network provider.
-pub fn proxy() -> BlitzShellProxy {
-    PROXY.with(|p| {
-        p.get_or_init(|| {
-            #[derive(Debug)]
-            struct Nowhere;
-            impl EventLoopProxyProvider for Nowhere {
-                fn wake_up(&self) {}
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                let rt = tokio::runtime::Builder::new_multi_thread()
-                    .enable_all()
-                    .build()
-                    .expect("a tokio runtime");
-                std::mem::forget(rt.enter());
-                std::mem::forget(rt);
-            }
-            BlitzShellProxy::new(EventLoopProxy::new(Arc::new(Nowhere))).0
-        })
-        .clone()
-    })
 }
 
 /// The page in window `id`.
@@ -279,64 +254,67 @@ pub fn run_app(c: Command) {
     }
 }
 
-/// Start the app: the platform's pieces first, then the loop, which runs
-/// until the app quits.
-pub fn run() {
-    crate::guard::install_hook();
-    let mut builder = EventLoop::builder();
-    platform::event_loop(&mut builder);
-    let event_loop = builder.build().expect("an event loop");
-    event_loop.set_control_flow(ControlFlow::Wait);
-    let (proxy, queue) = BlitzShellProxy::new(event_loop.create_proxy());
-    PROXY.with(|p| p.set(proxy.clone()).ok());
-
-    // Blitz's network provider reads pictures on tokio, and the editor's
-    // word count waits on its timer; entered for the life of the app.
-    // A browser tab has neither: its fetches and its timers are the page.s.
-    #[cfg(not(target_arch = "wasm32"))]
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()
-        .expect("a tokio runtime");
-    #[cfg(not(target_arch = "wasm32"))]
-    let _guard = rt.enter();
-
-    #[cfg(all(any(debug_assertions, feature = "drive"), not(target_arch = "wasm32")))]
-    crate::drive::start({
-        let p = proxy.clone();
-        move || p.send_event(BlitzShellEvent::embedder_event(()))
-    });
-    platform::start();
-    let app = App {
-        blitz: BlitzApplication::new(proxy, queue),
-        ready: false,
-        mods: HashMap::new(),
-        frames: HashMap::new(),
-        drops: HashMap::new(),
-    };
-    event_loop.run_app(app).expect("the event loop");
+/// Take what the platform asked for since the last turn.
+fn drain(windows: &mut dyn Windows) {
+    while let Some(event) = QUEUE.with_borrow_mut(VecDeque::pop_front) {
+        guard(|| handle(windows, event));
+    }
 }
 
-struct App {
-    blitz: BlitzApplication<Renderer>,
-    /// Whether the loop can make windows yet (`can_create_surfaces`).
-    ready: bool,
-    /// The modifiers held, per window, for the keys.
-    mods: HashMap<WindowId, ModifiersState>,
-    /// What each window has painted, for [`redraw`].
-    frames: HashMap<WindowId, Frame>,
-    /// Files dropped on a window, asked for and on their way.
-    drops: HashMap<AsyncRequestSerial, WindowId>,
+/// After a turn: every page brings its chrome — the toolbar, the menus'
+/// ticks, the document's edited state — up to date with its editor.
+fn settle() {
+    for p in pages() {
+        guard(|| p.sync());
+    }
 }
 
-/// What a window has painted, for [`redraw`].
-#[derive(Default)]
-struct Frame {
-    /// The viewport it last painted at — its drawable size, in physical
-    /// pixels, and its scale — if it has painted at all.
-    viewport: Option<((u32, u32), f32)>,
-    /// Whether its page has changed since.
-    changed: bool,
+fn handle(windows: &mut dyn Windows, event: AppEvent) {
+    match event {
+        AppEvent::Show(document) => open(windows, document),
+        AppEvent::Reload(id, source) => {
+            if let Some(p) = page(id) {
+                p.reload(source);
+            }
+        }
+        AppEvent::Moved(id) => {
+            if let Some(p) = page(id) {
+                p.moved();
+            }
+        }
+        AppEvent::Refresh(id) => {
+            if let Some(p) = page(id) {
+                p.refresh();
+            }
+        }
+        AppEvent::Command(id, c) => {
+            if let Some(p) = page(id) {
+                p.command(c);
+            }
+        }
+        AppEvent::ContextMenu(id, cx) => {
+            if let Some(p) = page(id) {
+                crate::context::show(&p, &cx);
+            }
+        }
+        AppEvent::ShowSettings => show_settings(windows),
+        AppEvent::SettingsChanged => {
+            for p in pages() {
+                p.settings_changed();
+            }
+        }
+        AppEvent::Close(id) => {
+            close(windows, id);
+            if platform::QUITS_WITH_LAST_WINDOW && !pages().iter().any(|p| !p.is_settings()) {
+                platform::clipboard::release();
+                windows.quit();
+            }
+        }
+        AppEvent::Head(id, name, attributes, contents) => {
+            windows.head(id, &name, &attributes, contents);
+        }
+        AppEvent::Run(f) => f(),
+    }
 }
 
 /// A new document window's size, before it has one of its own: US Letter's
@@ -344,550 +322,116 @@ struct Frame {
 const DOCUMENT_SIZE: (f64, f64) = (700.0, 906.0);
 const DOCUMENT_MIN: (f64, f64) = (480.0, 320.0);
 
-impl App {
-    /// Take what the platform asked for since the last turn.
-    fn drain(&mut self, event_loop: &dyn ActiveEventLoop) {
-        if !self.ready {
-            return;
-        }
-        while let Some(event) = QUEUE.with_borrow_mut(VecDeque::pop_front) {
-            guard(|| self.handle(event_loop, event));
-        }
+/// A document's window: its page, and the platform told the window is
+/// the document's.
+fn open(windows: &mut dyn Windows, document: DocumentRef) {
+    if document.page().is_some() {
+        document.show();
+        return;
     }
-
-    fn handle(&mut self, event_loop: &dyn ActiveEventLoop, event: AppEvent) {
-        match event {
-            AppEvent::Show(document) => self.open(event_loop, document),
-            AppEvent::Reload(id, source) => {
-                if let Some(p) = page(id) {
-                    p.reload(source);
-                }
-            }
-            AppEvent::Moved(id) => {
-                if let Some(p) = page(id) {
-                    p.moved();
-                }
-            }
-            AppEvent::Refresh(id) => {
-                if let Some(p) = page(id) {
-                    p.refresh();
-                }
-            }
-            AppEvent::Command(id, c) => {
-                if let Some(p) = page(id) {
-                    p.command(c);
-                }
-            }
-            AppEvent::ContextMenu(id, cx) => {
-                if let Some(p) = page(id) {
-                    crate::context::show(&p, &cx);
-                }
-            }
-            AppEvent::ShowSettings => self.show_settings(event_loop),
-            AppEvent::SettingsChanged => {
-                for p in pages() {
-                    p.settings_changed();
-                }
-            }
-            AppEvent::Close(id) => {
-                self.close(id);
-                if platform::QUITS_WITH_LAST_WINDOW && !pages().iter().any(|p| !p.is_settings()) {
-                    platform::clipboard::release();
-                    event_loop.exit();
-                }
-            }
-            AppEvent::Head(id, name, attributes, contents) => {
-                if let Some(view) = self.blitz.windows.get_mut(&id) {
-                    view.downcast_doc_mut::<DioxusDocument>()
-                        .create_head_element(&name, &attributes, &contents);
-                    poll(id);
-                }
-            }
-            AppEvent::Run(f) => f(),
-        }
+    if let Some(extension) = document.data() {
+        open_data(windows, document, &extension);
+        return;
     }
-
-    /// Make a window: a `VirtualDom` on `root` with `contexts`, its Blitz
-    /// document, and the winit window it draws in — what `launch` and
-    /// dioxus-native's `can_create_surfaces` do, for any number of windows.
-    /// The page is given the window and the renderer as `launch` gives
-    /// them; not `launch`'s window-event handlers, since the page's events
-    /// come from here.
-    fn make_window(
-        &mut self,
-        event_loop: &dyn ActiveEventLoop,
-        root: fn() -> Element,
-        contexts: Vec<Box<dyn Any>>,
-        attributes: WindowAttributes,
-    ) -> (Arc<dyn Window>, Rc<dioxus_vdom::Runtime>) {
-        let attributes = platform::identified(attributes);
-        let proxy = self.blitz.proxy.clone();
-        let mut vdom = VirtualDom::new(root);
-        for c in contexts {
-            vdom.insert_any_root_context(c);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        let config = {
-            let (net, fetches) = net(Arc::new(proxy.clone()));
-            vdom.provide_root_context(fetches);
-            DocumentConfig {
-                net_provider: Some(net as _),
-                ..Default::default()
-            }
-        };
-        // A tab's fetches are the browser's, and its faces the page's own:
-        // a browser shows Blitz no system font.
-        #[cfg(target_arch = "wasm32")]
-        let config = DocumentConfig {
-            net_provider: Some(platform::net(&proxy)),
-            font_ctx: Some(platform::font_context()),
-            ..Default::default()
-        };
-        let document = DioxusDocument::new(vdom, config);
-        let runtime = document.vdom.runtime();
-        let renderer = Renderer::new();
-        let config =
-            WindowConfig::with_attributes(Box::new(document), renderer.clone(), attributes);
-        let mut view = View::init(config, event_loop, &proxy);
-        let window = view.window.clone();
-        {
-            let doc = view.downcast_doc_mut::<DioxusDocument>();
-            let w = window.clone();
-            let head: Rc<dyn dioxus_document::Document> = Rc::new(crate::head::Head {
-                window: window.id(),
-            });
-            doc.vdom.in_scope(ScopeId::ROOT, move || {
-                provide_context(w);
-                provide_context(renderer);
-                provide_context(head);
-            });
-            doc.initial_build();
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        crate::access::install(&mut view, window.id());
-        view.resume();
-        view.request_redraw();
-        self.blitz.windows.insert(window.id(), view);
-        (window, runtime)
-    }
-
-    /// A document's window: its page, and the platform told the window is
-    /// the document's.
-    fn open(&mut self, event_loop: &dyn ActiveEventLoop, document: DocumentRef) {
-        if document.page().is_some() {
-            document.show();
-            return;
-        }
-        if let Some(extension) = document.data() {
-            self.open_data(event_loop, document, &extension);
-            return;
-        }
-        let doc = document.take_doc();
-        let init = DocInit::new(doc, Shell::new(document.clone()));
-        let attributes = platform::document_window(
-            WindowAttributes::default()
-                .with_title(document.title())
-                .with_surface_size(LogicalSize::new(DOCUMENT_SIZE.0, DOCUMENT_SIZE.1))
-                .with_min_surface_size(LogicalSize::new(DOCUMENT_MIN.0, DOCUMENT_MIN.1))
-                .with_visible(false),
-        );
-        let (window, runtime) = self.make_window(
-            event_loop,
-            crate::page::DocumentPage,
-            vec![Box::new(init.clone())],
-            attributes,
-        );
-        let id = window.id();
-        FOCUSED.set(Some(id));
-        init.desk.id.set(Some(id));
-        let page = Rc::new(Page::new(window.clone(), runtime, PageKind::Document(init)));
-        PAGES.with_borrow_mut(|p| p.insert(id, page.clone()));
-        document.attach(id, &*window);
-        page.place();
-        page.sync();
-        poll(id);
-    }
-
-    /// A data file's window: its page over the file's model. The platform
-    /// reads only text that parses (`data::model`), so a document that has
-    /// none to give — an untitled one — opens empty.
-    fn open_data(
-        &mut self,
-        event_loop: &dyn ActiveEventLoop,
-        document: DocumentRef,
-        extension: &str,
-    ) {
-        let source = document.take_source();
-        let model = match crate::data::model(&source, extension)
-            .or_else(|_| crate::data::model("", extension))
-        {
-            Ok(m) => m,
-            Err(e) => {
-                eprintln!("{}: {e}", document.title());
-                return;
-            }
-        };
-        let init = DataInit::new(model, crate::data::Shell::new(document.clone()));
-        let attributes = platform::document_window(
-            WindowAttributes::default()
-                .with_title(document.title())
-                .with_surface_size(LogicalSize::new(DOCUMENT_SIZE.0, DOCUMENT_SIZE.1))
-                .with_min_surface_size(LogicalSize::new(DOCUMENT_MIN.0, DOCUMENT_MIN.1))
-                .with_visible(false),
-        );
-        let (window, runtime) = self.make_window(
-            event_loop,
-            crate::data::DataPage,
-            vec![Box::new(init.clone())],
-            attributes,
-        );
-        let id = window.id();
-        FOCUSED.set(Some(id));
-        let page = Rc::new(Page::new(window.clone(), runtime, PageKind::Data(init)));
-        PAGES.with_borrow_mut(|p| p.insert(id, page.clone()));
-        document.attach(id, &*window);
-        page.place();
-        page.sync();
-        poll(id);
-    }
-
-    /// Settings: the one window, made or brought forward.
-    fn show_settings(&mut self, event_loop: &dyn ActiveEventLoop) {
-        if let Some(p) = pages().into_iter().find(|p| p.is_settings()) {
-            p.window.focus_window();
-            return;
-        }
-        let made = Made::default();
-        let attributes = WindowAttributes::default()
-            .with_title("Settings")
-            .with_surface_size(LogicalSize::new(crate::prefs::SIZE.0, crate::prefs::SIZE.1))
-            .with_resizable(false)
-            .with_enabled_buttons(WindowButtons::CLOSE);
-        let (window, runtime) = self.make_window(
-            event_loop,
-            crate::prefs::SettingsPage,
-            vec![Box::new(made.clone())],
-            attributes,
-        );
-        let id = window.id();
-        // A tab has no second window: Settings is a panel over the page.
-        #[cfg(target_arch = "wasm32")]
-        platform::panel(&*window, crate::prefs::SIZE);
-        let page = Rc::new(Page::new(window, runtime, PageKind::Settings(made)));
-        PAGES.with_borrow_mut(|p| p.insert(id, page.clone()));
-        page.place();
-        poll(id);
-    }
-
-    /// The window goes: its page, its Blitz view and the winit window —
-    /// dropped before the platform is told, as winit asks (its issue 4135).
-    fn close(&mut self, id: WindowId) {
-        let page = PAGES.with_borrow_mut(|p| p.remove(&id));
-        self.mods.remove(&id);
-        self.frames.remove(&id);
-        if let Some(view) = self.blitz.windows.remove(&id) {
-            drop(view);
-        }
-        if let Some(page) = page {
-            page.closed();
-        }
-        #[cfg(target_arch = "wasm32")]
-        platform::closed(id);
-    }
-
-    /// `FLOWER_DRIVE`'s gestures, to the document window in front.
-    #[cfg(all(any(debug_assertions, feature = "drive"), not(target_arch = "wasm32")))]
-    fn drive(&mut self, event_loop: &dyn ActiveEventLoop) {
-        let target = crate::drive::TARGET.lock().unwrap().clone();
-        let named = target.and_then(|t| pages().into_iter().find(|p| p.window.title() == t));
-        let Some(p) = named
-            .or_else(|| platform::main_page().and_then(page))
-            .or_else(|| pages().into_iter().find(|p| !p.is_settings()))
-        else {
-            return;
-        };
-        let id = p.window.id();
-        for event in crate::drive::take(p.window.scale_factor()) {
-            self.window_event(event_loop, id, event);
-        }
-    }
-
-    /// After a turn: every page brings its chrome — the toolbar, the menus'
-    /// ticks, the document's edited state — up to date with its editor.
-    fn settle(&self) {
-        for p in pages() {
-            guard(|| p.sync());
-        }
-    }
+    let doc = document.take_doc();
+    let init = DocInit::new(doc, Shell::new(document.clone()));
+    let attributes = platform::document_window(
+        WindowAttributes::default()
+            .with_title(document.title())
+            .with_surface_size(LogicalSize::new(DOCUMENT_SIZE.0, DOCUMENT_SIZE.1))
+            .with_min_surface_size(LogicalSize::new(DOCUMENT_MIN.0, DOCUMENT_MIN.1))
+            .with_visible(false),
+    );
+    let (window, runtime) = windows.make(
+        crate::page::DocumentPage,
+        vec![Box::new(init.clone())],
+        attributes,
+    );
+    let id = window.id();
+    FOCUSED.set(Some(id));
+    init.desk.id.set(Some(id));
+    let page = Rc::new(Page::new(window.clone(), runtime, PageKind::Document(init)));
+    PAGES.with_borrow_mut(|p| p.insert(id, page.clone()));
+    document.attach(id, &*window);
+    page.place();
+    page.sync();
+    poll(id);
 }
 
-/// Redraw a window — covered or not, when what it shows has changed.
-///
-/// Blitz paints only a window it believes visible, and believes what
-/// `Occluded` last said, or, before that, the window's visibility when it
-/// was made. A document window is made hidden and shown once it is placed,
-/// and AppKit reports occlusion only as a change: a window shown already
-/// covered — opened while another app is in front, or restored to another
-/// Space — goes from unseen to unseen, and nothing is reported. So it painted
-/// nothing, not its page and not at the frame its document restored, and
-/// stayed blank until it was uncovered: in Mission Control, in the window
-/// switcher, in a capture. (wgpu refused those frames too; the patched
-/// wgpu-hal at flower's root, `patches/wgpu-hal`, draws them.)
-///
-/// So a window Blitz thinks unseen still paints a frame that shows
-/// something new — a new size or scale, or its page changed — and is left
-/// out only of the frames that change nothing but an animation: a blinking
-/// caret would otherwise keep a window no one sees drawing.
-fn redraw(event_loop: &dyn ActiveEventLoop, view: &mut View<Renderer>, frame: &mut Frame) {
-    let (now, blocked) = {
-        let inner = view.doc.inner();
-        let viewport = inner.viewport();
-        (
-            (viewport.window_size, viewport.scale()),
-            inner.has_pending_critical_resources(),
-        )
+/// A data file's window: its page over the file's model. The platform
+/// reads only text that parses (`data::model`), so a document that has
+/// none to give — an untitled one — opens empty.
+fn open_data(windows: &mut dyn Windows, document: DocumentRef, extension: &str) {
+    let source = document.take_source();
+    let model = match crate::data::model(&source, extension)
+        .or_else(|_| crate::data::model("", extension))
+    {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("{}: {e}", document.title());
+            return;
+        }
     };
-    let owed = !view.is_visible && (frame.changed || frame.viewport != Some(now));
-    if owed {
-        view.is_visible = true;
-    }
-    let start = flower_doc_editor::clock::Instant::now();
-    view.handle_winit_event(event_loop, WindowEvent::RedrawRequested);
-    flower_doc_editor::trace(|| format!("redraw {:.1} ms", start.elapsed().as_secs_f64() * 1000.0));
-    if owed {
-        view.is_visible = false;
-    }
-    // The tree assistive tech reads, as the frame just drawn shows it: Blitz
-    // rebuilds it on a poll that finds changes, which this app's own
-    // resolves have often taken first. A no-op while no assistive tech is
-    // listening.
-    #[cfg(not(target_arch = "wasm32"))]
-    view.build_accessibility_tree();
-    // Blitz paints nothing while a stylesheet or font the page waits on is
-    // still loading; its arrival asks for another redraw.
-    if (view.is_visible || owed) && !blocked {
-        *frame = Frame {
-            viewport: Some(now),
-            changed: false,
-        };
-    }
+    let init = DataInit::new(model, crate::data::Shell::new(document.clone()));
+    let attributes = platform::document_window(
+        WindowAttributes::default()
+            .with_title(document.title())
+            .with_surface_size(LogicalSize::new(DOCUMENT_SIZE.0, DOCUMENT_SIZE.1))
+            .with_min_surface_size(LogicalSize::new(DOCUMENT_MIN.0, DOCUMENT_MIN.1))
+            .with_visible(false),
+    );
+    let (window, runtime) = windows.make(
+        crate::data::DataPage,
+        vec![Box::new(init.clone())],
+        attributes,
+    );
+    let id = window.id();
+    FOCUSED.set(Some(id));
+    let page = Rc::new(Page::new(window.clone(), runtime, PageKind::Data(init)));
+    PAGES.with_borrow_mut(|p| p.insert(id, page.clone()));
+    document.attach(id, &*window);
+    page.place();
+    page.sync();
+    poll(id);
 }
 
-impl ApplicationHandler for App {
-    fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
-        self.ready = true;
-        self.blitz.can_create_surfaces(event_loop);
-        platform::launched();
-        self.drain(event_loop);
+/// Settings: the one window, made or brought forward.
+fn show_settings(windows: &mut dyn Windows) {
+    if let Some(p) = pages().into_iter().find(|p| p.is_settings()) {
+        p.window.focus_window();
+        return;
     }
-
-    fn destroy_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
-        self.blitz.destroy_surfaces(event_loop);
-    }
-
-    fn new_events(&mut self, event_loop: &dyn ActiveEventLoop, cause: StartCause) {
-        self.blitz.new_events(event_loop, cause);
-    }
-
-    fn window_event(
-        &mut self,
-        event_loop: &dyn ActiveEventLoop,
-        window_id: WindowId,
-        event: WindowEvent,
-    ) {
-        let page = page(window_id);
-        match &event {
-            // Never Blitz's, which would drop the window and quit with the
-            // last: a document is asked first, and a document app outlives
-            // its windows.
-            WindowEvent::CloseRequested => {
-                match page {
-                    Some(p) => p.close_requested(),
-                    None => self.close(window_id),
-                }
-                return;
-            }
-            WindowEvent::Destroyed => return,
-            // Files dragged over a document window are taken as a copy, and
-            // read once they are dropped: a picture among them is put in at
-            // the caret (`insert.rs`).
-            WindowEvent::DragEntered { id, .. } | WindowEvent::DragPosition { id, .. }
-                if page.is_some() =>
-            {
-                let files = event_loop
-                    .data_transfer(*id)
-                    .is_ok_and(|t| t.has_type(&TypeHint::UriList));
-                let actions: &[DndAction] = if files { &[DndAction::Copy] } else { &[] };
-                let _ = event_loop.set_valid_dnd_actions(*id, actions);
-            }
-            WindowEvent::DragDropped { id, .. } if page.is_some() => {
-                if let Ok(serial) = event_loop.fetch_data_transfer(*id, &TypeHint::UriList) {
-                    self.drops.insert(serial, window_id);
-                }
-            }
-            // A tab is told of a drop by the page (`platform/web`), which
-            // has the files themselves and no paths to them.
-            #[cfg(not(target_arch = "wasm32"))]
-            WindowEvent::DataTransferReceived { serial, value, .. } => {
-                if self.drops.get(serial) == Some(&window_id)
-                    && let Ok(uris) = value.try_as_uris()
-                {
-                    // Files are dragged as `file://` URIs; any other is a
-                    // link, and left out.
-                    let paths = uris
-                        .iter()
-                        .filter_map(|u| url::Url::parse(u).ok()?.to_file_path().ok())
-                        .collect();
-                    self.drops.remove(serial);
-                    if let Some(p) = &page {
-                        guard(|| crate::insert::dropped(p, paths));
-                    }
-                }
-            }
-            WindowEvent::ModifiersChanged(m) => {
-                self.mods.insert(window_id, m.state());
-            }
-            WindowEvent::Focused(true) => {
-                FOCUSED.set(Some(window_id));
-                if let Some(p) = &page {
-                    guard(|| p.focused());
-                }
-            }
-            _ => {}
-        }
-        if let Some(p) = &page {
-            let mods = self.mods.get(&window_id).copied().unwrap_or_default();
-            if guard(|| p.window_event(&event, mods)).unwrap_or(true) {
-                poll(window_id);
-                self.settle();
-                self.proxy_wake_up(event_loop);
-                return;
-            }
-        }
-        if let Some(view) = self.blitz.windows.get_mut(&window_id) {
-            let frame = self.frames.entry(window_id).or_default();
-            guard(|| {
-                if matches!(event, WindowEvent::RedrawRequested) {
-                    redraw(event_loop, view, frame);
-                    return;
-                }
-                // A change a poll made to the page is laid out at the next
-                // redraw, and a pointer event before it would hit-test the
-                // tree as it was, through nodes the change removed — a
-                // panic in Blitz's `hit_inner`. So the page is brought up to
-                // date first: a no-op when nothing changed.
-                if matches!(
-                    event,
-                    WindowEvent::PointerMoved { .. }
-                        | WindowEvent::PointerButton { .. }
-                        | WindowEvent::MouseWheel { .. }
-                ) {
-                    let time = view.current_animation_time();
-                    view.doc.inner_mut().resolve(time);
-                }
-                view.handle_winit_event(event_loop, event.clone())
-            });
-        }
-        if let Some(p) = &page {
-            guard(|| p.after_event(&event));
-        }
-        poll(window_id);
-        self.settle();
-        // What other threads sent meanwhile, and the poll just asked for:
-        // winit on Wayland wakes the loop for them only once input stops, so
-        // pages set in a few milliseconds waited out a run of typing.
-        self.proxy_wake_up(event_loop);
-    }
-
-    fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
-        while let Ok(event) = self.blitz.event_queue.try_recv() {
-            // A press assistive tech asks for is carried out as a click,
-            // through this app's own handling of window events, so the page
-            // and the editor see it as they see a hand's.
-            // What it asks of the document's text is the editor's.
-            #[cfg(not(target_arch = "wasm32"))]
-            if let BlitzShellEvent::Accessibility { window_id, data } = &event
-                && let accesskit_xplat::WindowEvent::ActionRequested(request) = &**data
-            {
-                let edited = self
-                    .blitz
-                    .windows
-                    .get(window_id)
-                    .is_some_and(|view| crate::access::action(view, *window_id, request));
-                if edited {
-                    continue;
-                }
-                let events = self
-                    .blitz
-                    .windows
-                    .get(window_id)
-                    .map(|view| view.accessibility_action_events(request))
-                    .unwrap_or_default();
-                for e in events {
-                    self.window_event(event_loop, *window_id, e);
-                }
-                continue;
-            }
-            match event {
-                BlitzShellEvent::Embedder(e) => {
-                    guard(|| answered(&*e));
-                }
-                // Blitz's own handling of these, noting which windows'
-                // pages changed, for `redraw`.
-                BlitzShellEvent::Poll { window_id } => {
-                    let start = flower_doc_editor::clock::Instant::now();
-                    if let Some(view) = self.blitz.windows.get_mut(&window_id)
-                        && guard(|| view.poll()).unwrap_or(false)
-                    {
-                        self.frames.entry(window_id).or_default().changed = true;
-                    }
-                    flower_doc_editor::trace(|| {
-                        format!("poll {:.1} ms", start.elapsed().as_secs_f64() * 1000.0)
-                    });
-                }
-                BlitzShellEvent::RequestRedraw { doc_id } => {
-                    for (id, view) in &self.blitz.windows {
-                        if view.doc.id() == doc_id {
-                            self.frames.entry(*id).or_default().changed = true;
-                            view.request_redraw();
-                        }
-                    }
-                }
-                event => {
-                    guard(|| self.blitz.handle_blitz_shell_event(event_loop, event));
-                }
-            }
-        }
-        self.drain(event_loop);
-        #[cfg(all(any(debug_assertions, feature = "drive"), not(target_arch = "wasm32")))]
-        self.drive(event_loop);
-        self.settle();
-    }
-
-    fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
-        // What other threads sent, whatever woke the loop (see the end of
-        // `window_event`).
-        self.proxy_wake_up(event_loop);
-        self.blitz.about_to_wait(event_loop);
-    }
-
-    #[cfg(target_os = "macos")]
-    fn macos_handler(
-        &mut self,
-    ) -> Option<&mut dyn dioxus_native::winit::platform::macos::ApplicationHandlerExtMacOS> {
-        Some(self)
-    }
+    let made = Made::default();
+    let attributes = WindowAttributes::default()
+        .with_title("Settings")
+        .with_surface_size(LogicalSize::new(crate::prefs::SIZE.0, crate::prefs::SIZE.1))
+        .with_resizable(false)
+        .with_enabled_buttons(WindowButtons::CLOSE);
+    let (window, runtime) = windows.make(
+        crate::prefs::SettingsPage,
+        vec![Box::new(made.clone())],
+        attributes,
+    );
+    let id = window.id();
+    // A tab has no second window: Settings is a panel over the page.
+    #[cfg(target_arch = "wasm32")]
+    platform::panel(&*window, crate::prefs::SIZE);
+    #[cfg(all(target_arch = "wasm32", feature = "dom"))]
+    FOCUSED.set(Some(id));
+    let page = Rc::new(Page::new(window, runtime, PageKind::Settings(made)));
+    PAGES.with_borrow_mut(|p| p.insert(id, page.clone()));
+    page.place();
+    poll(id);
 }
 
-#[cfg(target_os = "macos")]
-impl dioxus_native::winit::platform::macos::ApplicationHandlerExtMacOS for App {
-    fn standard_key_binding(
-        &mut self,
-        event_loop: &dyn ActiveEventLoop,
-        window_id: WindowId,
-        action: &str,
-    ) {
-        self.blitz
-            .standard_key_binding(event_loop, window_id, action);
+/// The window goes: its page, what draws it and the window itself —
+/// dropped before the platform is told, as winit asks (its issue 4135).
+fn close(windows: &mut dyn Windows, id: WindowId) {
+    let page = PAGES.with_borrow_mut(|p| p.remove(&id));
+    windows.remove(id);
+    if let Some(page) = page {
+        page.closed();
     }
+    #[cfg(target_arch = "wasm32")]
+    platform::closed(id);
 }

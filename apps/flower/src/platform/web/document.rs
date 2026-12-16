@@ -89,6 +89,7 @@ pub struct Document {
     /// Whether a timer will keep it.
     keeping: Cell<bool>,
     /// The canvas its page is drawn in, which goes from the page with it.
+    #[cfg(not(feature = "dom"))]
     canvas: RefCell<Option<web_sys::HtmlCanvasElement>>,
 }
 
@@ -105,6 +106,7 @@ impl Document {
             sample,
             data: None,
             keeping: Cell::new(false),
+            #[cfg(not(feature = "dom"))]
             canvas: RefCell::new(None),
         })
     }
@@ -132,6 +134,7 @@ impl Document {
             sample: false,
             data,
             keeping: Cell::new(false),
+            #[cfg(not(feature = "dom"))]
             canvas: RefCell::new(None),
         }))
     }
@@ -235,9 +238,12 @@ impl Document {
 
     /// The page is made: the tab is this document's, and titled.
     pub fn attach(&self, id: WindowId, window: &dyn Window) {
-        use dioxus_native::winit::platform::web::WindowExtWeb;
         self.page.set(Some(id));
-        *self.canvas.borrow_mut() = window.canvas().map(|c| c.clone());
+        #[cfg(not(feature = "dom"))]
+        {
+            use dioxus_native::winit::platform::web::WindowExtWeb;
+            *self.canvas.borrow_mut() = window.canvas().map(|c| c.clone());
+        }
         self.retitle();
         window.focus_window();
         self.keep_later();
@@ -403,6 +409,7 @@ impl Document {
     /// added on the page.
     pub fn close(&self) {
         self.page.set(None);
+        #[cfg(not(feature = "dom"))]
         if let Some(canvas) = self.canvas.borrow_mut().take() {
             canvas.remove();
         }

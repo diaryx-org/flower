@@ -139,6 +139,9 @@ impl Host for Shell {
 
     fn repainted(&self, _doc: &Doc) {
         self.stale.set(true);
+        // The page's own elements press the editor with no turn after.
+        #[cfg(all(target_arch = "wasm32", feature = "dom"))]
+        app::wake();
     }
 
     /// A tab's keyboard is a text field of the page's, kept at the caret.

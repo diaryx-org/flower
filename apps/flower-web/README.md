@@ -108,6 +108,38 @@ clipboard's paste event. The page gets the first and the last back by
 keeping a text field of its own beside the caret (the app's
 `platform/web/field.rs`); the list below says where the rest stand.
 
+## Drawn by the browser (`--dom`)
+
+`cargo xtask web --dom` builds the same app drawn another way: by the browser
+itself, through dioxus-web, each window an element of the page. It is not
+what is deployed yet. The editor, the pages, the toolbar, the menus, the
+dialogs, Settings and the data editor are the canvas's, unchanged; what
+differs is the loop that runs the windows (`apps/flower/src/app/dom.rs` in
+place of `app/blitz.rs`) and how the browser's pointer reaches them
+(`platform/web/events.rs`). It needs no WebGPU, so it runs where the canvas
+cannot, and its wasm is 17.1 MB, 5.1 with brotli, for the canvas's 25.3 and
+7.1 (`cargo xtask web`, `brotli -q 9`, 2026-12-15).
+
+`tests/dom.mjs` tries it in Playwright's Chromium, Firefox and WebKit, its
+head saying how: typing, the toolbar, the Link dialog, the right-press menu,
+Settings, the dark appearance, opening and saving, a PDF, a dropped picture, a
+data file, a finger's tap and scroll, and that a press in the Source view lands
+on its letter. The gate only lints it.
+
+That last was worth trying: the Source view's text is the browser's, and the
+app measures it with parley. They agree with the page's own faces and
+`text-rendering: geometricPrecision` (`index.html`), without which Chromium on
+Linux rounds each letter's width to a pixel.
+
+Before it can take the canvas's place:
+
+- **Safari and a phone**, by hand: WebKit here is Playwright's, on Linux, and
+  no phone's keyboard has been tried.
+- **Text to read**: the Reflow and Pages views are pictures, so a screen
+  reader and the browser's find see nothing in them, and the hidden field is
+  empty there, so an autocorrection has no word to replace. All of that is so
+  of the canvas too.
+
 ## What works
 
 The editor, tried in Chrome on a Mac; the app around it, in a headless

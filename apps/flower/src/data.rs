@@ -137,6 +137,9 @@ impl Host for Shell {
 
     fn repainted(&self, _model: &Model<FigBackend>) {
         self.stale.set(true);
+        // The page's own elements press the editor with no turn after.
+        #[cfg(all(target_arch = "wasm32", feature = "dom"))]
+        app::wake();
     }
 }
 

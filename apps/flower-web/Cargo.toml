@@ -23,6 +23,10 @@ publish = false
 name = "flower_web"
 path = "src/main.rs"
 
+[features]
+# The page drawn by the browser (`flower-app/dom`): `cargo xtask web --dom`.
+dom = ["flower-app/dom"]
+
 # Typst's fonts, to write as files. The features flower-pages takes it with.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["pdf", "svg"] }

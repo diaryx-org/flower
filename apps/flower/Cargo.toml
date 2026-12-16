@@ -27,6 +27,9 @@ path = "src/main.rs"
 [features]
 # `FLOWER_DRIVE` in a release build, for timing.
 drive = []
+# In a browser, the page drawn by the browser, through dioxus-web, in place of
+# Blitz in a canvas (`app/dom.rs`). Nothing on any other target.
+dom = ["dep:dioxus-web"]
 # Print each frame's times.
 frame-times = ["dep:anyrender_vello_gpu", "anyrender_vello_gpu/log_frame_times"]
 
@@ -142,14 +145,17 @@ twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "mai
 wasm-bindgen = "0.2"
 js-sys = "0.3"
 web-sys = { version = "0.3", features = [
-    "Clipboard", "ClipboardEvent", "CompositionEvent", "CssStyleDeclaration", "DataTransfer",
+    "AddEventListenerOptions", "Clipboard", "ClipboardEvent", "CompositionEvent", "CssStyleDeclaration", "DataTransfer",
     "Document", "Element", "FocusEvent", "FocusOptions", "HtmlCanvasElement", "HtmlElement",
     "HtmlTextAreaElement", "InputEvent", "KeyboardEvent", "Navigator", "Window", "DragEvent",
     "File", "FileList", "Blob", "BlobPropertyBag", "Response", "Storage", "Url",
     "HtmlAnchorElement", "HtmlInputElement", "Location", "MediaQueryList",
-    "Event", "EventTarget", "MouseEvent", "Performance", "PointerEvent",
+    "Event", "EventTarget", "MouseEvent", "Performance", "PointerEvent", "WheelEvent",
 ] }
 wasm-bindgen-futures = "0.4"
+# `dom`: what draws the page then. `mounted`, for the elements the widgets ask
+# after. The version dioxus-native 0.8.0-alpha.4 goes with.
+dioxus-web = { version = "=0.8.0-alpha.4", default-features = false, features = ["mounted"], optional = true }
 # A picture's format, for the `data:` URI Blitz decodes it from
 # (`platform/web/pictures.rs`).
 image = { version = "0.25", default-features = false }

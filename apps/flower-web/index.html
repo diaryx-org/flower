@@ -1,4 +1,4 @@
-<!doctype html>
+dom || (navigator.gpu && ());<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
@@ -16,12 +16,20 @@
      what was dragged stops under it and a scroll comes in fits; and a
      finger held still selects, or calls up the browser's own menu. (Found
      on an iPhone in unit's gallery, which is drawn the same way.) */
-  canvas { display: block; width: 100%; height: 100%; outline: none;
+  canvas, .flower-window { display: block; width: 100%; height: 100%; outline: none;
     touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent; }
+  /* Drawn by the browser (`cargo xtask web --dom`): an element for each of
+     the app's windows, and that of Settings over the document's. Chromium
+     on Linux rounds each letter's width to a whole pixel unless it is told
+     to be precise, and the app, which measures them as they are, then puts
+     a press a letter or two off by the end of a line. */
+  .flower-window { position: fixed; inset: 0; overflow: hidden; text-rendering: geometricPrecision; }
+  .flower-window[data-panel] { z-index: 10; display: grid; place-items: center;
+    background: rgba(0, 0, 0, 0.25); touch-action: manipulation; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center;
     font: 14px system-ui, sans-serif; color: #888; }
-  canvas ~ #loading, #loading:has(~ canvas) { display: none; }
+  #loading:has(~ canvas), #loading:has(~ .flower-window) { display: none; }
 </style>
 </head>
 <body>
@@ -33,6 +41,7 @@
   // back to the first face given. The rest of Typst's fonts are fetched as
   // a document asks for one, by the catalogue.
   import init, { start } from "./pkg/flower_web.js";
+  import { dom } from "./pkg/build.js";
   const FONTS = [
     "LibertinusSerif-Regular.otf", "LibertinusSerif-Italic.otf",
     "LibertinusSerif-Bold.otf", "LibertinusSerif-BoldItalic.otf",
@@ -44,7 +53,24 @@
     if (!response.ok) throw new Error(`${name}: ${response.status}`);
     return response;
   };
-  const font = async (name) => new Uint8Array(await (await file(name)).arrayBuffer());
+  // The faces by their family, weight and style, for a page the browser
+  // draws: the app measures with the same files.
+  const FACES = {
+    "LibertinusSerif-Regular.otf": ["Libertinus Serif", {}],
+    "LibertinusSerif-Italic.otf": ["Libertinus Serif", { style: "italic" }],
+    "LibertinusSerif-Bold.otf": ["Libertinus Serif", { weight: "bold" }],
+    "LibertinusSerif-BoldItalic.otf": ["Libertinus Serif", { weight: "bold", style: "italic" }],
+    "DejaVuSansMono.ttf": ["DejaVu Sans Mono", {}],
+    "DejaVuSansMono-Bold.ttf": ["DejaVu Sans Mono", { weight: "bold" }],
+  };
+  const font = async (name) => {
+    const bytes = await (await file(name)).arrayBuffer();
+    if (dom) {
+      const [family, as] = FACES[name];
+      document.fonts.add(await new FontFace(family, bytes, as).load());
+    }
+    return new Uint8Array(bytes);
+  };
   const catalog = async () => (await file("catalog.json")).text();
   // Where the page is served from a host that takes no file as large as the
   // wasm (Cloudflare's static assets stop at 25 MiB), the deploy cuts it
@@ -102,8 +128,9 @@
   }
 
   // Blitz draws through WebGPU; its WebGL 2 path does not work yet
-  // (README.md). Say so, rather than leave a blank page and a panic.
-  const adapter = navigator.gpu && (await navigator.gpu.requestAdapter().catch(() => null));
+  // (README.md). Say so, rather than leave a blank page and a panic. A page
+  // the browser draws needs neither.
+  const adapter = dom || navigator.gpu && (await navigator.gpu.requestAdapter().catch(() => null));
   if (!adapter) {
     document.getElementById("loading").textContent =
       "Flower needs WebGPU, which this browser does not offer.";

@@ -23,6 +23,9 @@ use crate::settings::{
 /// The window's size, in points.
 pub const SIZE: (f64, f64) = (500.0, 640.0);
 
+/// The page's own. In a browser's page (`dom`) Settings is over a document
+/// whose `body` is its own, so there the background is the panel's
+/// ([`css`]).
 const CSS: &str = "
 :root { --prefs-bg: #ececec; --prefs-text: #1f1f1f; --prefs-dim: #6b6b6b; }
 @media (prefers-color-scheme: dark) {
@@ -38,6 +41,22 @@ body { background: var(--prefs-bg); }
 .prefs .other { margin-top: 5px; }
 .prefs .foot { display: flex; margin-top: 22px; }
 .prefs .grow { flex: 1; }";
+
+/// The stylesheet, for where the page is drawn: a window of its own, or the
+/// middle of the tab.
+fn css() -> std::borrow::Cow<'static, str> {
+    if !cfg!(all(target_arch = "wasm32", feature = "dom")) {
+        return CSS.into();
+    }
+    let (w, h) = SIZE;
+    let panel = format!(
+        ".prefs {{ box-sizing: border-box; width: {w}px; max-width: 100vw; max-height: 100vh; \
+         min-height: min({h}px, 100vh); overflow: auto; border-radius: 10px; \
+         box-shadow: 0 12px 48px rgba(0, 0, 0, 0.35); background: var(--prefs-bg); }}"
+    );
+    CSS.replace("body { background: var(--prefs-bg); }", &panel)
+        .into()
+}
 
 /// The Settings window's page.
 #[allow(non_snake_case)]
@@ -104,7 +123,7 @@ pub fn SettingsPage() -> Element {
     let mono_other = other_names.clone();
 
     rsx! {
-        style { {themed(CSS, appearance)} }
+        style { {themed(&css(), appearance)} }
         UnitRoot { keys: Keys::Host, appearance: unit_appearance(appearance), theme: unit_theme(),
         KeepUnit { cell: made.unit.clone() }
         div { class: "prefs",

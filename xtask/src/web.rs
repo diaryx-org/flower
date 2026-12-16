@@ -37,6 +37,10 @@ pub struct Args {
     /// Built with the workspace's `quick` profile.
     #[arg(long)]
     pub quick: bool,
+    /// Drawn by the browser itself, through dioxus-web, rather than by Blitz
+    /// into a canvas: `flower-web`'s `dom` feature. Not yet what is deployed.
+    #[arg(long)]
+    pub dom: bool,
 }
 
 pub fn run_task(args: Args) -> Result<()> {
@@ -56,8 +60,15 @@ pub fn run_task(args: Args) -> Result<()> {
         std::fs::remove_dir_all(&pkg).with_context(|| format!("clearing {}", pkg.display()))?;
     }
     let profile = if args.quick { "quick" } else { PROFILE };
-    build(&[PACKAGE], profile)?;
+    let features: &[&str] = if args.dom { &["dom"] } else { &[] };
+    build(&[PACKAGE], features, profile)?;
     module(&target, &bindgen, profile, BIN, &pkg, BIN)?;
+    // Which of the two it is, for the page to ask no WebGPU of a browser
+    // that will not need it (`index.html`).
+    std::fs::write(
+        pkg.join("build.js"),
+        format!("export const dom = {};\n", args.dom),
+    )?;
 
     // Built apart from the app, so that neither takes the other's features.
     let plugins = plugins()?;
@@ -67,6 +78,7 @@ pub fn run_task(args: Args) -> Result<()> {
         .collect();
     build(
         &packages.iter().map(String::as_str).collect::<Vec<_>>(),
+        &[],
         profile,
     )?;
     for name in &plugins {
@@ -125,13 +137,16 @@ fn plugins() -> Result<Vec<String>> {
     Ok(names)
 }
 
-/// Compile `packages` for the browser in `profile`: `web` for serving, or
+/// Compile `packages`, with `features`, for the browser in `profile`: `web` for serving, or
 /// `quick` for trying a change.
-fn build(packages: &[&str], profile: &str) -> Result<()> {
+fn build(packages: &[&str], features: &[&str], profile: &str) -> Result<()> {
     let mut cargo = cargo();
     cargo.arg("build");
     for package in packages {
         cargo.args(["-p", package]);
+    }
+    for feature in features {
+        cargo.args(["--features", feature]);
     }
     run(cargo.args(["--profile", profile, "--target", "wasm32-unknown-unknown"]))
 }

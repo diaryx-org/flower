@@ -33,7 +33,9 @@ Every window is a Dioxus page, the same on every platform:
 | `settings.rs` | the display choices, under the keys the SwiftUI app stored them by |
 | `shell.rs` | the editor's `Host` |
 | `pdf.rs`, `offscreen.rs` | Export as PDF and Print, laid out by the editor offscreen |
-| `app.rs` | the event loop's handler |
+| `app.rs` | what any window has in common, and how each kind is opened and closed |
+| `app/blitz.rs` | the event loop's handler, each window drawn by Blitz |
+| `app/dom.rs` | in its place with the `dom` feature, in a browser: each window a tree dioxus-web keeps in the page |
 
 The toolbar's buttons, the menus, the dialog and the choice controls are
 [unit](https://github.com/diaryx-org/unit)'s, diaryx-org's components for
@@ -60,7 +62,7 @@ under the same names (`platform/mod.rs` lists them):
 
 **One window per document.** dioxus-native's `launch` makes one window
 before the loop starts and none after. A document app makes one whenever
-the system opens a document, so `app.rs` owns blitz-shell's
+the system opens a document, so `app/blitz.rs` owns blitz-shell's
 `BlitzApplication` itself and assembles each window's page as `launch`
 would, on the handler's turn. What the platform tells the app — a document
 wanting its window, a menu item, the spelling checker's answer — arrives
@@ -130,7 +132,7 @@ plan for it, and for iOS's.
 window macOS does not call visible, so a window opened or restored behind
 another app's, minimized or on another Space drew nothing, and showed blank
 until it was uncovered. The Blitz fork's `patches/wgpu-hal` (its
-`PATCH.md`), which began here, lets such a window draw while a drawable is free, and the app's `redraw` (`app.rs`)
+`PATCH.md`), which began here, lets such a window draw while a drawable is free, and the app's `redraw` (`app/blitz.rs`)
 paints a covered window only when its page or size changed, never for the
 caret's blink. Diaryx and kdbx take the same wgpu-hal.
 

@@ -54,8 +54,7 @@ for (const kind of (process.env.BROWSERS ?? "chromium firefox webkit").split(" "
   check("by one plugin, fetched once", asked.join(" ") === "mermaid", asked.join(" ")); await p.close();
 
   p = await open(FORMULA); await p.waitForTimeout(1500);
-  // Nothing draws formulas there yet: the editor, whose pictures they are, is under the pages.
-  check("a formula fetches no plugin", asked.length === 0, asked.join(" ")); await p.close();
+  check("a formula, by its own, fetched once", asked.join(" ") === "math", asked.join(" ")); await p.close();
 
   p = await open(BROKEN); await p.waitForTimeout(1500);
   check("one that does not parse stays its code", !(await drawn(p)) && asked.join(" ") === "mermaid", asked.join(" ")); await p.close();

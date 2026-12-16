@@ -49,7 +49,6 @@ for (const kind of (process.env.BROWSERS ?? "chromium firefox webkit").split(" "
     "bold": ["Plain **words**.\n", "LibertinusSerif-Bold"],
     "italic": ["Plain *words*.\n", "LibertinusSerif-Italic"],
     "code": ["Plain `words`.\n", "DejaVuSansMono"],
-    // twig-export draws no formulas yet; the symbols alone are in that font.
     "symbols": ["Plain \u{1d49c}.\n", "NewCMMath"],
   };
   // The grammars: for code in a language they know, once for Typst and the editor.

@@ -67,8 +67,8 @@ and WebKit (`try.mjs`, `flicker.mjs`), with the `web` profile:
   too, which is plain until they come; code in no language and a diagram fetch
   none. The Pages view fetches one language's patterns.
 
-- **Plugins** (`plugins.mjs`), in all three: a diagram fetches the module that
-  draws it, once, and prose, code and formulas fetch none; a slow one holds
+- **Plugins** (`plugins.mjs`), in all three: a diagram or a formula fetches the
+  module that draws it, once, and prose and code fetch none; a slow one holds
   nothing up, the fence is its code until it comes and the diagram then; one
   that fails is tried again until it can be had.
 - **`opt-level`** (2026-12-15), in Chromium and Firefox: at `s` the wasm is a
@@ -118,9 +118,11 @@ is Blitz's.
   canvas app as well.
 - A screen reader and the browser's find see pictures. The glyphs' text and
   places are in `Geometry`, for a layer of text over the pieces.
-- Pictures in a document (the demo's leaf is its alt text), files, the data
-  editor and the app's own chrome. unit runs on dioxus-web already (its
-  gallery); the app's shell (`apps/flower/src/app.rs`, `page.rs`) is built on
-  Blitz's event loop, and is where the work of a port would be.
+- Pictures, files, the data editor and the app's own chrome: since answered,
+  by the app itself drawn in the DOM (`cargo xtask web --dom`,
+  `apps/flower-web/README.md`), which is where the work goes on.
 - The Source view works, and parley's line breaks looked right in the page's
-  own faces. Whether a click there lands on the right letter was not checked.
+  own faces. A click there landed a letter or two off late in a
+  line, in Chromium on Linux alone, which rounds each letter's width to a
+  pixel unless the page asks for `text-rendering: geometricPrecision`. The
+  app's page does; this one does not.

@@ -126,7 +126,7 @@ dependencies = [
 [[package]]
 name = "accesskit_xplat"
 version = "0.2.2"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "accesskit",
  "accesskit_android",
@@ -298,7 +298,7 @@ dependencies = [
 [[package]]
 name = "anyrender_svg"
 version = "0.16.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "anyrender",
  "image",
@@ -310,7 +310,7 @@ dependencies = [
 [[package]]
 name = "anyrender_vello"
 version = "0.16.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "anyrender",
  "anyrender_vello_cpu",
@@ -348,7 +348,7 @@ dependencies = [
 [[package]]
 name = "anyrender_vello_gpu"
 version = "0.12.1"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "anyrender",
  "debug_timer",
@@ -819,7 +819,7 @@ dependencies = [
 [[package]]
 name = "blitz-dom"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "accesskit",
  "anyrender",
@@ -871,7 +871,7 @@ dependencies = [
 [[package]]
 name = "blitz-html"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "blitz-dom",
  "blitz-traits",
@@ -882,7 +882,7 @@ dependencies = [
 [[package]]
 name = "blitz-net"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "blitz-traits",
  "data-url",
@@ -894,7 +894,7 @@ dependencies = [
 [[package]]
 name = "blitz-paint"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "anyrender",
  "anyrender_svg",
@@ -915,7 +915,7 @@ dependencies = [
 [[package]]
 name = "blitz-shell"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "accesskit",
  "accesskit_xplat",
@@ -946,7 +946,7 @@ dependencies = [
 [[package]]
 name = "blitz-traits"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "atomic_refcell",
  "bitflags 2.13.2",
@@ -962,7 +962,7 @@ dependencies = [
 [[package]]
 name = "blitz-tui"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "blitz-dom",
  "blitz-traits",
@@ -1807,7 +1807,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 [[package]]
 name = "debug_timer"
 version = "0.1.3"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 
 [[package]]
 name = "deranged"
@@ -2015,7 +2015,7 @@ dependencies = [
 [[package]]
 name = "dioxus-native"
 version = "0.8.0-alpha.4"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "android-activity",
  "anyrender",
@@ -2049,7 +2049,7 @@ dependencies = [
 [[package]]
 name = "dioxus-native-dom"
 version = "0.8.0-alpha.4"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "blitz-dom",
  "blitz-traits",
@@ -3325,7 +3325,7 @@ dependencies = [
 [[package]]
 name = "glifo"
 version = "0.5.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "bytemuck",
  "foldhash 0.2.0",
@@ -7637,7 +7637,7 @@ dependencies = [
 [[package]]
 name = "stylo_taffy"
 version = "0.3.0-beta.6"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "bitflags 2.13.2",
  "stylo",
@@ -9366,7 +9366,7 @@ dependencies = [
 [[package]]
 name = "vello_gpu"
 version = "0.4.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "bytemuck",
  "glifo 0.5.0",
@@ -9384,7 +9384,7 @@ dependencies = [
 [[package]]
 name = "vello_gpu_shaders"
 version = "0.4.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "naga 30.0.1",
  "wesl",
@@ -9396,7 +9396,7 @@ dependencies = [
 [[package]]
 name = "vello_shaders"
 version = "0.12.0"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "bytemuck",
  "log",
@@ -10023,7 +10023,7 @@ dependencies = [
 [[package]]
 name = "wgpu-hal"
 version = "30.0.1"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -10589,7 +10589,7 @@ dependencies = [
 [[package]]
 name = "winit-appkit"
 version = "0.31.0-beta.4"
-source = "git+https://github.com/diaryx-org/blitz?branch=leaf#bdac39a03621c80d64c7efed5f89987fce056416"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",

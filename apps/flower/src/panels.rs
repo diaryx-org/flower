@@ -8,9 +8,10 @@ use unit::{Callout, Modal, TextField, Tone};
 use crate::app;
 use crate::page::DocInit;
 
-/// Which panel is up.
+/// Which panel is up. All but Settings are a document's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Panel {
+    Settings,
     Details,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Universe,
@@ -50,6 +51,7 @@ pub fn Panels(panel: Signal<Option<Panel>>) -> Element {
     rsx! {
         style { {CSS} }
         match panel() {
+            Some(Panel::Settings) => rsx! { crate::prefs::SettingsPanel { onclose } },
             Some(Panel::Details) => rsx! { Details { onclose } },
             #[cfg(not(target_arch = "wasm32"))]
             Some(Panel::Universe) => rsx! { Universe { onclose } },

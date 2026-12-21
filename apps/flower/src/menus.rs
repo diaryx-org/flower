@@ -13,7 +13,7 @@ use crate::commands::{
     self, ALT, AppState, CMD, CTRL, Command, SHIFT, STYLE, Switch, shortcut_label,
 };
 use crate::page::Chrome;
-use crate::settings::{Choice, ColumnWidth, Template, TextSize};
+use crate::settings::{Choice, Template, TextSize};
 
 /// One thing in a menu.
 #[derive(Clone, Debug, PartialEq)]
@@ -370,6 +370,7 @@ pub fn bar() -> Vec<(&'static str, Vec<Node>)> {
                 I("Frontmatter", Command::Frontmatter),
                 I("Preserve Line Breaks", Command::PreserveBreaks),
                 Sub("Template", templates()),
+                I("Template Details…", Command::TemplateDetails),
                 Sep,
                 // Commands of their own, not chords: a Mac hands the menu a
                 // chord it names before the window sees it, which keeps
@@ -457,8 +458,8 @@ pub fn changed() {
 }
 
 /// The templates a document can be set in, paged or reflowed: twig-export's,
-/// then the person's own, then those installed; then what the one in use
-/// asks of a document, and where another comes from.
+/// then the person's own, then those installed; then where another comes
+/// from.
 pub fn templates() -> Vec<Node> {
     let all = crate::templates::all();
     let mut v = Vec::new();
@@ -473,11 +474,10 @@ pub fn templates() -> Vec<Node> {
             v.push(I(intern(&e.label), Command::Template(t)));
         }
     }
-    v.push(Sep);
-    v.push(I("Template Details…", Command::TemplateDetails));
     // A tab has no folder to keep a template in.
     #[cfg(not(target_arch = "wasm32"))]
     v.extend([
+        Sep,
         I("New Template…", Command::NewTemplate),
         I("Edit Template", Command::EditTemplate),
         I("Browse Templates…", Command::BrowseTemplates),
@@ -498,23 +498,25 @@ fn intern(label: &str) -> &'static str {
     l
 }
 
-/// The toolbar's Aa ▾: line breaks, the column, the size and the template.
+/// The toolbar's Aa ▾: the template and what it asks for, the size and
+/// line breaks, which are changed most, and the rest in Settings. A menu
+/// each for the choices, whose lists are long or grow.
 pub fn display() -> Vec<Node> {
-    let mut v = vec![I("Preserve Line Breaks", Command::PreserveBreaks), Sep];
-    v.extend(
-        ColumnWidth::ALL
-            .iter()
-            .map(|c| I(c.label(), Command::Column(*c))),
-    );
-    v.push(Sep);
-    v.extend(
-        TextSize::ALL
-            .iter()
-            .map(|s| I(s.label(), Command::Size(*s))),
-    );
-    v.push(Sep);
-    v.extend(templates());
-    v
+    vec![
+        Sub("Template", templates()),
+        I("Template Details…", Command::TemplateDetails),
+        Sep,
+        Sub(
+            "Text Size",
+            TextSize::ALL
+                .iter()
+                .map(|s| I(s.label(), Command::Size(*s)))
+                .collect(),
+        ),
+        I("Preserve Line Breaks", Command::PreserveBreaks),
+        Sep,
+        I("Settings…", Command::Settings),
+    ]
 }
 
 /// `nodes` as a page's menu: each item's id an index into the commands it

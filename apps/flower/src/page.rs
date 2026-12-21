@@ -152,7 +152,7 @@ pub struct Made {
     pub unit: Rc<Cell<Option<Unit>>>,
     pub editor: Rc<RefCell<Option<Editor>>>,
     pub chrome: Rc<Cell<Option<Signal<Chrome>>>>,
-    /// The panel over a document's page, while one is up (`panels.rs`).
+    /// The panel over the page, while one is up (`panels.rs`).
     pub panel: Rc<Cell<Option<Signal<Option<Panel>>>>>,
 }
 
@@ -270,7 +270,9 @@ pub enum PageKind {
     Document(DocInit),
     /// A data file's window.
     Data(DataInit),
-    /// The Settings window, and its overlay once made.
+    /// The Settings window, where there is no other to be over, and its
+    /// overlay once made.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     Settings(Made),
 }
 
@@ -364,6 +366,11 @@ impl Page {
             return None;
         }
         front.editor.borrow().clone()
+    }
+
+    /// Settings, over the page; the window that is Settings has them up.
+    pub fn show_settings(&self) {
+        self.open_panel(Panel::Settings);
     }
 
     /// Put `panel` up over the document.

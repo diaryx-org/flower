@@ -76,9 +76,6 @@ const BODY: &str = "Libertinus Serif";
 const MONO: &str = "DejaVu Sans Mono";
 
 thread_local! {
-    /// The Settings panel, while it is up: its window, and what was added
-    /// to the page for it.
-    static PANEL: RefCell<Option<(WindowId, Vec<web_sys::Element>)>> = const { RefCell::new(None) };
     /// The page's text field, once the app has started.
     static FIELD: RefCell<Option<Rc<Field>>> = const { RefCell::new(None) };
     static PICTURES: Rc<Pictures> = Rc::default();
@@ -541,107 +538,10 @@ pub fn focus_field() {
     });
 }
 
-/// Dress `window` as a panel over the page, `size` CSS pixels: the Settings
-/// window, in a tab, which has the one window. A press beside it closes it.
-#[cfg(not(feature = "dom"))]
-pub fn panel(window: &dyn dioxus_native::winit::window::Window, size: (f64, f64)) {
-    use dioxus_native::winit::platform::web::WindowExtWeb;
-    use wasm_bindgen::JsCast;
-    use wasm_bindgen::closure::Closure;
-    let id = window.id();
-    let Some(canvas) = window.canvas().map(|c| c.clone()) else {
-        return;
-    };
-    let Some(doc) = web_sys::window().and_then(|w| w.document()) else {
-        return;
-    };
-    let (w, h) = size;
-    let _ = canvas.set_attribute(
-        "style",
-        &format!(
-            "position: fixed; left: 50%; top: 50%; width: {w}px; height: {h}px; \
-             max-width: 100vw; max-height: 100vh; transform: translate(-50%, -50%); \
-             z-index: 11; border-radius: 10px; box-shadow: 0 12px 48px rgba(0, 0, 0, 0.35);"
-        ),
-    );
-    let mut added: Vec<web_sys::Element> = vec![canvas.into()];
-    if let Ok(veil) = doc.create_element("div") {
-        let _ = veil.set_attribute(
-            "style",
-            "position: fixed; inset: 0; z-index: 10; background: rgba(0, 0, 0, 0.25);",
-        );
-        // The press's own default would take the focus to the page's body,
-        // after the panel has gone and the field has it back.
-        let close = Closure::<dyn Fn(web_sys::Event)>::new(move |e: web_sys::Event| {
-            e.prevent_default();
-            app::post(AppEvent::Close(id));
-        });
-        let _ = veil.add_event_listener_with_callback("mousedown", close.as_ref().unchecked_ref());
-        close.forget();
-        if let Some(body) = doc.body() {
-            let _ = body.append_child(&veil);
-        }
-        added.push(veil);
-    }
-    PANEL.set(Some((id, added)));
-}
-
-/// Window `id` has gone: what the page had for it goes too.
-pub fn closed(id: WindowId) {
-    let gone = PANEL.with_borrow_mut(|p| {
-        if p.as_ref().is_some_and(|(panel, _)| *panel == id) {
-            p.take()
-        } else {
-            None
-        }
-    });
-    let was_panel = gone.is_some();
-    for element in gone.into_iter().flat_map(|(_, added)| added) {
-        element.remove();
-    }
-    // The keys were the panel's canvas's, which is gone.
-    if was_panel {
-        focus_field();
-    }
-}
-
 /// A text field of the page's own is the browser's, and has the keys
 /// already: the press that focused it gave it them.
 #[cfg(feature = "dom")]
 pub fn focus_canvas(_page: &Page) {}
-
-/// Dress `window` as a panel over the page: the Settings window, in a tab,
-/// which has the one window. Its element is the whole page's size, so that
-/// the menus it opens are placed by the same measure as any; what is in it
-/// is in the middle (`prefs.rs`), and a press beside that closes it.
-#[cfg(feature = "dom")]
-pub fn panel(window: &dyn dioxus_native::winit::window::Window, _size: (f64, f64)) {
-    use wasm_bindgen::JsCast;
-    use wasm_bindgen::closure::Closure;
-    let id = window.id();
-    let Some(root) = app::root(id) else { return };
-    let _ = root.set_attribute("data-panel", "");
-    let close = Closure::<dyn Fn(web_sys::Event)>::new(move |e: web_sys::Event| {
-        let beside = e
-            .target()
-            .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
-            .is_some_and(|t| {
-                t.closest(".prefs, [class*=\"unit-menu\"]")
-                    .ok()
-                    .flatten()
-                    .is_none()
-            });
-        let open = app::page(id)
-            .and_then(|p| p.unit())
-            .is_some_and(|u| u.is_open());
-        if beside && !open {
-            app::post(AppEvent::Close(id));
-        }
-    });
-    let _ = root.add_event_listener_with_callback("mousedown", close.as_ref().unchecked_ref());
-    close.forget();
-    PANEL.set(Some((id, Vec::new())));
-}
 
 /// An element for a window's page, over whatever the tab shows.
 #[cfg(feature = "dom")]

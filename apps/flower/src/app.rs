@@ -22,13 +22,13 @@ use std::sync::Arc;
 
 use dioxus::prelude::*;
 use dioxus_native::LogicalSize;
-use dioxus_native::winit::window::{Window, WindowAttributes, WindowButtons, WindowId};
+use dioxus_native::winit::window::{Window, WindowAttributes, WindowId};
 use flower_doc_editor::Context;
 
 use crate::commands::{AppState, Command};
 use crate::data::DataInit;
 use crate::guard::guard;
-use crate::page::{DocInit, Made, Page, PageKind};
+use crate::page::{DocInit, Page, PageKind};
 use crate::platform::{self, DocumentRef};
 use crate::settings::Settings;
 use crate::shell::Shell;
@@ -46,7 +46,7 @@ use dom as imp;
 pub use imp::{net, proxy};
 pub use imp::{poll, run};
 #[cfg(all(target_arch = "wasm32", feature = "dom"))]
-pub use imp::{recoloured, resized, root, wake};
+pub use imp::{recoloured, resized, wake};
 
 /// What a window is made of, by the loop that draws it.
 pub trait Windows {
@@ -219,7 +219,6 @@ pub fn app_state() -> AppState {
     let s = settings();
     AppState {
         switches: platform::spelling::switches(),
-        column: s.column,
         size: s.size,
         template: s.template,
     }
@@ -239,10 +238,6 @@ pub fn run_app(c: Command) {
         Command::Quit => platform::quit(),
         Command::OpenSample => platform::open_sample(),
         Command::Settings => post(AppEvent::ShowSettings),
-        Command::Column(column) => set_settings(Settings {
-            column,
-            ..settings()
-        }),
         Command::Size(size) => set_settings(Settings { size, ..settings() }),
         Command::Template(template) => set_settings(Settings {
             template,
@@ -395,13 +390,31 @@ fn open_data(windows: &mut dyn Windows, document: DocumentRef, extension: &str) 
     poll(id);
 }
 
-/// Settings: the one window, made or brought forward.
+/// Settings: a panel over the window in use, or any there is; and with none
+/// open, which only a Mac app runs with, a window of its own.
 fn show_settings(windows: &mut dyn Windows) {
     if let Some(p) = pages().into_iter().find(|p| p.is_settings()) {
         p.window.focus_window();
         return;
     }
-    let made = Made::default();
+    let over = last_focused()
+        .and_then(page)
+        .or_else(|| pages().into_iter().next());
+    if let Some(p) = over {
+        p.window.focus_window();
+        p.show_settings();
+        return;
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = windows;
+    #[cfg(not(target_arch = "wasm32"))]
+    settings_window(windows);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn settings_window(windows: &mut dyn Windows) {
+    use dioxus_native::winit::window::WindowButtons;
+    let made = crate::page::Made::default();
     let attributes = WindowAttributes::default()
         .with_title("Settings")
         .with_surface_size(LogicalSize::new(crate::prefs::SIZE.0, crate::prefs::SIZE.1))
@@ -413,11 +426,6 @@ fn show_settings(windows: &mut dyn Windows) {
         attributes,
     );
     let id = window.id();
-    // A tab has no second window: Settings is a panel over the page.
-    #[cfg(target_arch = "wasm32")]
-    platform::panel(&*window, crate::prefs::SIZE);
-    #[cfg(all(target_arch = "wasm32", feature = "dom"))]
-    FOCUSED.set(Some(id));
     let page = Rc::new(Page::new(window, runtime, PageKind::Settings(made)));
     PAGES.with_borrow_mut(|p| p.insert(id, page.clone()));
     page.place();
@@ -432,6 +440,4 @@ fn close(windows: &mut dyn Windows, id: WindowId) {
     if let Some(page) = page {
         page.closed();
     }
-    #[cfg(target_arch = "wasm32")]
-    platform::closed(id);
 }

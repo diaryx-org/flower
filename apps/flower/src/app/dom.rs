@@ -87,7 +87,7 @@ pub fn run() {
 }
 
 /// The element window `id`'s page is under.
-pub fn root(id: WindowId) -> Option<web_sys::Element> {
+fn root(id: WindowId) -> Option<web_sys::Element> {
     FRAMES.with_borrow(|f| f.get(&id).map(|f| f.root.clone()))
 }
 

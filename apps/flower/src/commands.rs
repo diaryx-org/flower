@@ -12,7 +12,7 @@ use flower_doc::{Format, InlineKind, MarkColor};
 use flower_doc_editor::{TableCommand, ZoomCommand};
 
 use crate::page::Chrome;
-use crate::settings::{ColumnWidth, Template, TextSize};
+use crate::settings::{Template, TextSize};
 
 /// ⌘ in Dioxus's terms (`META`, as Blitz reports it); off the Mac, Ctrl,
 /// as the editor reads it (flower-doc-editor's `input.rs`).
@@ -88,7 +88,6 @@ pub enum Command {
     /// Look Up a UTF-16 range of the system's text.
     LookUp(usize, usize),
     // The app's, whichever window is in front.
-    Column(ColumnWidth),
     /// Set the pages, the reflowed view and a PDF in a template.
     Template(Template),
     /// Make a template of the person's own from the one in use, and edit the
@@ -139,7 +138,6 @@ impl Command {
                 | Command::ClearRecents
                 | Command::Open
                 | Command::Quit
-                | Command::Column(_)
                 | Command::Template(_)
                 | Command::Size(_)
                 | Command::OpenSample
@@ -203,7 +201,6 @@ impl Status {
 pub fn status(c: &Command, chrome: Option<&Chrome>, app: &AppState) -> Status {
     match c {
         Command::Switch(s) => return Status::tick(app.switches.contains(s)),
-        Command::Column(w) => return Status::tick(app.column == *w),
         Command::Template(t) => return Status::tick(app.template == *t),
         Command::Size(z) => return Status::tick(app.size == *z),
         Command::EditTemplate => {
@@ -291,7 +288,6 @@ pub fn status(c: &Command, chrome: Option<&Chrome>, app: &AppState) -> Status {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AppState {
     pub switches: Vec<Switch>,
-    pub column: ColumnWidth,
     pub size: TextSize,
     pub template: Template,
 }

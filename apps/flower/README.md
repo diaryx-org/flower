@@ -28,7 +28,7 @@ Every window is a Dioxus page, the same on every platform:
 | `page.rs` | a document window: the toolbar over the editor, the page's overlay over both; and the `Page` the app keeps per window, through which its events and the menus' commands reach the editor |
 | `toolbar.rs` | the formatting toolbar — LeafToolbar's tools, in its order — then Source and the display menu |
 | `context.rs` | the context menu, and the Link prompt |
-| `prefs.rs` | the Settings window |
+| `prefs.rs` | Settings, a panel over the window |
 | `menus.rs`, `commands.rs` | every menu as data, and what each item does and whether it can — drawn as the system's menu bar where there is one, and as the page's own menus |
 | `settings.rs` | the display choices, under the keys the SwiftUI app stored them by |
 | `shell.rs` | the editor's `Host` |
@@ -386,15 +386,18 @@ appearance observer ignores a window whose appearance is set), so a forced
 appearance rewrites the dark block's media query to `all` or `not all`
 (`view::themed`).
 
-**Settings (⌘,, Flower ▸ Settings…)** are Swift's `SettingsView` choices with
-its values: font and code font, size (14/16/19), line spacing
-(1.3/1.5/1.75/2), column width (52/68/88 characters, or full) — plus
-Appearance (System/Light/Dark, through `Window::set_theme`), which Swift does
-not have and which is how to see the dark stylesheet without switching the
-whole Mac. They are a window of their own (`prefs.rs`): the book and screen
-faces the system ships as chips, and every other family installed under
-Other ▾, by letter. Choices persist in the app's user defaults, under the
-keys the SwiftUI app used (`settings.rs`), so a reader's carry over.
+**Settings (⌘,, Flower ▸ Settings…, Aa ▾ ▸ Settings…)** is every choice in
+one place (`prefs.rs`): a panel over the window it is asked for from, a
+document's or a data file's. The rows are by what they change: the document
+(template, with its details, New, Edit and Browse; text size; paper; line
+breaks), the app (Appearance, through `Window::set_theme`), the source view
+(code font, line spacing) and, on a Mac, the spelling checker's switches. A
+Mac app with no window open has it as a window of its own. Aa ▾ in the
+toolbar is a short way to the few changed most. Choices persist in the app's
+user defaults, under the keys the SwiftUI app used (`settings.rs`), so a
+reader's carry over. The body font and the column's width are stored still
+but have no row: they were the editor's own rendering's, and Reflow and Pages
+are set by the template.
 
 The faces, size and leading that were `text.rs` constants are one runtime
 `text::Type`, held by `Fonts` and written into the stylesheet by

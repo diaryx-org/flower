@@ -20,13 +20,11 @@ dom || (navigator.gpu && ());<!doctype html>
     touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent; }
   /* Drawn by the browser (`cargo xtask web --dom`): an element for each of
-     the app's windows, and that of Settings over the document's. Chromium
+     the app's windows. Chromium
      on Linux rounds each letter's width to a whole pixel unless it is told
      to be precise, and the app, which measures them as they are, then puts
      a press a letter or two off by the end of a line. */
   .flower-window { position: fixed; inset: 0; overflow: hidden; text-rendering: geometricPrecision; }
-  .flower-window[data-panel] { z-index: 10; display: grid; place-items: center;
-    background: rgba(0, 0, 0, 0.25); touch-action: manipulation; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center;
     font: 14px system-ui, sans-serif; color: #888; }
   #loading:has(~ canvas), #loading:has(~ .flower-window) { display: none; }

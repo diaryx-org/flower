@@ -171,7 +171,9 @@ fn Body() -> Element {
         || init.shell.look(),
         || init.shell.clone() as Rc<dyn Host>,
     );
+    let panel = use_signal(|| None);
     use_hook(|| {
+        init.made.panel.set(Some(panel));
         *init.editor.borrow_mut() = Some(ed.clone());
         // A toast's and a long press's time.
         unit.set_timer(|d| Box::pin(flower_doc_editor::clock::sleep(d)));
@@ -181,6 +183,7 @@ fn Body() -> Element {
         // Redo is Undo's arrow turned round.
         style { ".flower-redo svg {{ transform: scaleX(-1); }}" }
         FlowerPages { editor: ed, trailing }
+        crate::panels::Panels { panel }
     }
 }
 
@@ -365,6 +368,37 @@ mod tests {
         assert_eq!(ed.model().source_snapshot(), "second = 2\n");
         assert!(ed.model().dirty);
         assert!(init.shell.stale.get(), "the repaint told the shell");
+    }
+
+    /// Settings is a panel over a data file's page, as over a document's;
+    /// what is only a document's is not in it.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn settings_are_over_a_data_files_page() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, "first = 1\n").unwrap();
+        let document = platform::document::Document::read(&path).unwrap();
+        let ext = document.data().expect("a data file");
+        let init = DataInit::new(
+            model(&document.take_source(), &ext).unwrap(),
+            Shell::new(document),
+        );
+        INIT.with_borrow_mut(|i| *i = Some(init.clone()));
+        let mut page = crate::headless::page(Hosted, 700.0, 700.0);
+        let count = |page: &dioxus_native::DioxusDocument, of: &str| {
+            page.inner.borrow().query_selector_all(of).unwrap().len()
+        };
+        assert_eq!(count(&page, ".prefs"), 0);
+        let mut panel = init.made.panel.get().expect("the page's panel");
+        let rt = page.vdom.runtime();
+        rt.in_scope(dioxus_vdom::ScopeId::ROOT, || {
+            panel.set(Some(crate::panels::Panel::Settings));
+        });
+        crate::headless::settle(&mut page);
+        assert_eq!(count(&page, ".prefs"), 1);
+        assert!(count(&page, ".prow") >= 7);
+        assert_eq!(count(&page, ".buttons"), 0);
     }
 
     #[test]

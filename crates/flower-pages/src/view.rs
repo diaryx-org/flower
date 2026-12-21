@@ -77,6 +77,9 @@ pub struct PagesView {
     /// Why the document as it stands would not set, over the pages it last
     /// set as.
     pub error: Option<String>,
+    /// What the template adds on paper that the reflowed view, which is the
+    /// document's text, does not show.
+    pub unseen: crate::unseen::Unseen,
     pub caret: Option<PageBox>,
     pub selection: Vec<PageBox>,
     /// Whether the selection has grab handles at its ends: the editor was
@@ -234,6 +237,12 @@ pub const CSS: &str = "
 .pages .wash { position: absolute; background: rgba(250, 204, 21, 0.32); pointer-events: none; }
 .pages .washmark { position: absolute; width: 10px; height: 10px; border-radius: 5px; cursor: pointer;
                    background: rgba(202, 138, 4, 0.85); }
+.pages .unseen { position: absolute; left: 0; right: 0; height: 18px; display: flex;
+                 justify-content: center; font: 12px system-ui, -apple-system, sans-serif;
+                 line-height: 18px; color: var(--desk-text); }
+.pages .unseen button { border: none; background: none; padding: 0 8px; margin: 0; font: inherit;
+                        color: inherit; opacity: 0.75; cursor: pointer; }
+.pages .unseen button:hover { opacity: 1; text-decoration: underline; }
 .pages .note { position: absolute; left: 16px; right: 16px; top: 8px; z-index: 1;
                font: 12px system-ui, -apple-system, sans-serif; white-space: pre-wrap; }
 .pages .wrong { padding: 8px 12px; border: 1px solid #b45309; border-radius: 6px;
@@ -442,6 +451,20 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
         }
         Some((Target::Offset(at), line))
     };
+    // In the page's own margins, which are the template's: over the first
+    // line, and under the last.
+    let unseen: Vec<(bool, f64, String)> = if v.reflow && !v.sheets.is_empty() {
+        [
+            (false, 4.0, v.unseen.above()),
+            (true, spread.height * z - 24.0, v.unseen.below()),
+        ]
+        .into_iter()
+        .filter_map(|(last, y, text)| Some((last, y, text?)))
+        .collect()
+    } else {
+        Vec::new()
+    };
+    let beyond = pages.clone();
     let (press, drag, host) = (pages.clone(), pages.clone(), pages.clone());
     rsx! {
         div { class: if v.reflow { "pages reflow" } else { "pages" }, role: "region",
@@ -525,6 +548,25 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                 for (k, x, y, w, _, url) in shown {
                     img { key: "i{k}", class: "piece", src: "{url}", alt: "",
                         style: "left: {x}px; top: {y}px; width: {w}px",
+                    }
+                }
+                for (last, y, text) in unseen {
+                    div { key: "u{last}", class: "unseen", style: "top: {y}px",
+                        button {
+                            // Not a press on the text under it.
+                            onmousedown: |e| {
+                                e.prevent_default();
+                                e.stop_propagation();
+                            },
+                            onclick: {
+                                let beyond = beyond.clone();
+                                move |e: MouseEvent| {
+                                    e.stop_propagation();
+                                    beyond.show_unseen(last);
+                                }
+                            },
+                            "{text}. See it in Pages"
+                        }
                     }
                 }
                 // Over the room the pages left: the host's to press in, not

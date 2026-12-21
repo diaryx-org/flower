@@ -29,6 +29,7 @@ use crate::Host;
 use crate::geometry::{Geometry, PageLines, Piece, Sheet};
 use crate::pdf::Type;
 use crate::typeset::{Found, Supply};
+use crate::unseen::{Probe, Unseen};
 use crate::view::{Card, PagesView, ZOOM_STEP};
 
 /// The share of the area's width the preview takes.
@@ -119,6 +120,13 @@ pub struct Pages {
     /// The directives the host draws a view of, in the setting under way:
     /// each one's bytes of the source, and what the host is given to draw.
     asked: RefCell<Vec<(Range<usize>, Directive)>>,
+    /// The opening last set on paper, or being set, to find what the
+    /// reflowed view does not show ([`Unseen`]); and whether one is.
+    probed: RefCell<Option<Probe>>,
+    looking: Cell<bool>,
+    /// Which end of the pages to be at once they are set, rather than at
+    /// the caret: `true` for the last.
+    toward: Cell<Option<bool>>,
 }
 
 /// A caret and a selection as drawn: the two, the setting of the pages they
@@ -204,6 +212,9 @@ impl Pages {
             glide: Cell::new(0),
             counted: Cell::new(None),
             asked: RefCell::default(),
+            probed: RefCell::default(),
+            looking: Cell::new(false),
+            toward: Cell::new(None),
         }
     }
 
@@ -490,7 +501,7 @@ impl Pages {
             let ty = Type {
                 size: choices.size * 0.75 * choices.zoom,
                 dark: self.host.dark(),
-                ..paged
+                ..paged.clone()
             };
             (
                 ty,
@@ -499,7 +510,7 @@ impl Pages {
                 },
             )
         } else {
-            (paged, crate::pdf::Sheet::Paper(paper))
+            (paged.clone(), crate::pdf::Sheet::Paper(paper))
         };
         // Reflowed, in a built-in template, a chunk at a time (`reflow.rs`):
         // the document's top-level blocks are what it is cut by.
@@ -523,7 +534,8 @@ impl Pages {
             dark,
         };
         let carets = self.with_editor(|ed| ed.shows_caret()).unwrap_or(true);
-        let Some((source, setting, blocks, asked, cells)) = self
+        let reflow = self.mode() == Mode::Reflow;
+        let Some((source, setting, blocks, asked, cells, probe)) = self
             .with_doc(|d| {
                 let (mut supply, asked) = match &host {
                     Some(host) => gather(d, &**host, dark),
@@ -548,14 +560,27 @@ impl Pages {
                 let chunked = chunked && matches!(d.format, Format::Markdown | Format::Djot);
                 (self.from.borrow().as_ref() != Some(&setting)).then(|| {
                     self.setting.set((d.caret, d.anchor));
-                    let blocks = chunked.then(|| d.top_level());
-                    (d.source.clone(), setting, blocks, asked, d.table_cells())
+                    let blocks = (chunked || reflow).then(|| d.top_level());
+                    let probe = blocks.as_deref().filter(|_| reflow).and_then(|b| {
+                        Probe::new(&d.source, b, d.format, d.path.clone(), paged, paper)
+                    });
+                    (
+                        d.source.clone(),
+                        setting,
+                        blocks.filter(|_| chunked),
+                        asked,
+                        d.table_cells(),
+                        probe,
+                    )
                 })
             })
             .flatten()
         else {
             return;
         };
+        if reflow {
+            self.look(probe);
+        }
         *self.from.borrow_mut() = Some(setting.clone());
         *self.asked.borrow_mut() = asked;
         self.busy.set(true);
@@ -615,6 +640,62 @@ impl Pages {
             }
             answer(set);
         });
+    }
+
+    /// Find what the template adds that the reflowed view does not show, on
+    /// the worker, unless `probe` would be answered as the last was.
+    fn look(self: &Rc<Self>, probe: Option<Probe>) {
+        if *self.probed.borrow() == probe {
+            return;
+        }
+        *self.probed.borrow_mut() = probe;
+        if !self.looking.get() {
+            self.look_now();
+        }
+    }
+
+    fn look_now(self: &Rc<Self>) {
+        let Some(probe) = self.probed.borrow().clone() else {
+            self.with_view(|mut v| v.write().unseen = Unseen::default());
+            return;
+        };
+        self.looking.set(true);
+        let inbox: Arc<Mutex<Unseen>> = Arc::default();
+        let (me, answered, asked) = (Rc::downgrade(self), Arc::clone(&inbox), probe.clone());
+        let wake = self.host.park(Box::new(move || {
+            let Some(p) = me.upgrade() else { return };
+            p.looking.set(false);
+            // Changed since: what was found is of another opening.
+            if p.probed.borrow().as_ref() != Some(&asked) {
+                p.look_now();
+                return;
+            }
+            let found = answered.lock().map(|u| *u).unwrap_or_default();
+            if p.peek(|v| v.unseen) != found {
+                p.with_view(|mut v| v.write().unseen = found);
+            }
+        }));
+        let answer = move || {
+            let found = probe.look();
+            if let Ok(mut u) = inbox.lock() {
+                *u = found;
+            }
+            wake();
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        tokio::task::spawn_blocking(answer);
+        #[cfg(target_arch = "wasm32")]
+        wasm_bindgen_futures::spawn_local(async move {
+            flower_doc_editor::clock::sleep(std::time::Duration::ZERO).await;
+            answer();
+        });
+    }
+
+    /// Show the pages from their first, or at their `last`: where what the
+    /// reflowed view does not show is.
+    pub(crate) fn show_unseen(self: &Rc<Self>, last: bool) {
+        self.toward.set(Some(last));
+        self.show(Mode::Pages);
     }
 
     /// Fetch the grammars the editor's code wants, if it does, and draw it
@@ -754,7 +835,14 @@ impl Pages {
         });
         self.measure();
         self.caret();
-        if let Some(y) = held {
+        let toward = self.toward.take().filter(|_| self.mode() == Mode::Pages);
+        if let Some(last) = toward {
+            self.with_view(|mut v| {
+                let mut v = v.write();
+                v.scroll.y = if last { f64::MAX } else { 0.0 };
+                v.scroll.clamp();
+            });
+        } else if let Some(y) = held {
             self.with_view(|mut v| {
                 let mut v = v.write();
                 if let Some(b) = v.caret {

@@ -53,6 +53,7 @@ pub mod reflow;
 pub mod shown;
 pub mod templates;
 pub mod typeset;
+mod unseen;
 mod view;
 
 #[cfg(test)]

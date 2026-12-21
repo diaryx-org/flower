@@ -27,8 +27,12 @@ fig reads) that one Typst function in twig-export sets, on paper and reflowed.
 A mistake in one is said by its file and key. **New Template…** copies the one
 in use into the app's `templates` folder and opens it in the data editor;
 saving it sets the open documents again. A template names the details it wants
-of a document (`[[fields]]`), and **Template Details…** is a form of them that
+of a document (`[[field]]`), and **Template Details…** is a form of them that
 writes the document's frontmatter.
+
+What a template adds on paper that Reflow does not show (a title page, a
+contents, an MLA paper's heading) Reflow says is there, where it would be,
+and a press on that shows it in Pages (`flower-pages/src/unseen.rs`).
 
 Templates that are Typst are Typst Universe's (**To settle**, 5): **Browse
 Templates…** searches its index and installs one, with what it imports, once.

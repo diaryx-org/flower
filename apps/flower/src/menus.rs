@@ -457,12 +457,16 @@ pub fn changed() {
 }
 
 /// The templates a document can be set in, paged or reflowed: twig-export's,
-/// then those installed, then Install Template….
+/// then the person's own, then those installed; then what the one in use
+/// asks of a document, and where another comes from.
 pub fn templates() -> Vec<Node> {
     let all = crate::templates::all();
     let mut v = Vec::new();
     for (i, e) in all.iter().enumerate() {
-        if i > 0 && !e.builtin && all[i - 1].builtin {
+        let kind = |e: &flower_pages::templates::Entry| {
+            (e.builtin, twig_export::templates::is_data(&e.key))
+        };
+        if i > 0 && kind(e) != kind(&all[i - 1]) {
             v.push(Sep);
         }
         if let Some(t) = Template::parse(&e.key) {
@@ -470,7 +474,14 @@ pub fn templates() -> Vec<Node> {
         }
     }
     v.push(Sep);
-    v.push(I("Install Template…", Command::InstallTemplate));
+    v.push(I("Template Details…", Command::TemplateDetails));
+    // A tab has no folder to keep a template in.
+    #[cfg(not(target_arch = "wasm32"))]
+    v.extend([
+        I("New Template…", Command::NewTemplate),
+        I("Edit Template", Command::EditTemplate),
+        I("Browse Templates…", Command::BrowseTemplates),
+    ]);
     v
 }
 

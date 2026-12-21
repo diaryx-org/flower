@@ -40,6 +40,7 @@ use crate::commands::Command;
 use crate::data::DataInit;
 use flower_pages::{Mode, Pages};
 
+use crate::panels::Panel;
 use crate::platform::{self, DocumentRef};
 use crate::shell::Shell;
 
@@ -93,6 +94,8 @@ pub struct Chrome {
     /// the document (`front.rs`): `can_undo` and `can_redo` are then the
     /// frontmatter's editor's.
     pub frontmatter: bool,
+    /// The document can have frontmatter, for a template's details.
+    pub details: bool,
     pub front: bool,
     /// The window holds a data file, not a document: of everything above,
     /// only `dirty`, `can_undo` and `can_redo` are read off it.
@@ -122,6 +125,7 @@ impl Chrome {
             reflow: false,
             menus: crate::menus::generation(),
             frontmatter: crate::front::has(d),
+            details: crate::front::takes(d.format),
             front: false,
             data: false,
         }
@@ -148,6 +152,8 @@ pub struct Made {
     pub unit: Rc<Cell<Option<Unit>>>,
     pub editor: Rc<RefCell<Option<Editor>>>,
     pub chrome: Rc<Cell<Option<Signal<Chrome>>>>,
+    /// The panel over a document's page, while one is up (`panels.rs`).
+    pub panel: Rc<Cell<Option<Signal<Option<Panel>>>>>,
 }
 
 /// What a document's page is made with.
@@ -184,6 +190,7 @@ impl DocInit {
 pub fn DocumentPage() -> Element {
     let init = use_context::<DocInit>();
     let chrome = use_signal(Chrome::default);
+    let panel = use_signal(|| None);
     let ed = use_shared_editor(
         || init.doc.clone(),
         || init.shell.look(),
@@ -197,6 +204,7 @@ pub fn DocumentPage() -> Element {
         ed.set_idle(platform::idle());
         *init.made.editor.borrow_mut() = Some(ed.clone());
         init.made.chrome.set(Some(chrome));
+        init.made.panel.set(Some(panel));
     });
     let appearance = app::settings().appearance;
     rsx! {
@@ -210,6 +218,7 @@ pub fn DocumentPage() -> Element {
             if chrome.read().front {
                 crate::front::Pane {}
             }
+            crate::panels::Panels { panel }
         }
     }
 }
@@ -355,6 +364,22 @@ impl Page {
             return None;
         }
         front.editor.borrow().clone()
+    }
+
+    /// Put `panel` up over the document.
+    fn open_panel(&self, panel: Panel) {
+        if let Some(mut s) = self.made().panel.get() {
+            self.in_scope(|| s.set(Some(panel)));
+        }
+    }
+
+    /// Whether a panel is up: the pointer and the keys are its own, and the
+    /// document under it hears of neither.
+    fn panelled(&self) -> bool {
+        self.made()
+            .panel
+            .get()
+            .is_some_and(|s| self.in_scope(|| s.peek().is_some()))
     }
 
     /// Show the document's frontmatter in its place, or the document again.
@@ -506,6 +531,15 @@ impl Page {
     /// reads keys from winit rather than Blitz (the widget's `keys.rs` says
     /// why). The rest the editor reads and Blitz has too.
     pub fn window_event(&self, event: &WindowEvent, mods: ModifiersState) -> bool {
+        if !matches!(
+            event,
+            WindowEvent::KeyboardInput { .. }
+                | WindowEvent::Ime(_)
+                | WindowEvent::SurfaceResized(_)
+        ) && self.panelled()
+        {
+            return false;
+        }
         if let Some(taken) = self.finger(event) {
             return taken;
         }
@@ -655,6 +689,9 @@ impl Page {
             if unit.typing() {
                 return None;
             }
+        }
+        if self.panelled() {
+            return Some(true);
         }
         if let Some(front) = self.front() {
             if !platform::shortcut(self, &code, m) {
@@ -1080,6 +1117,9 @@ impl Page {
             };
             init.shell.stale.set(true);
             app::post(AppEvent::Refresh(self.window.id()));
+            // Once it is written: it may be a template's.
+            #[cfg(not(target_arch = "wasm32"))]
+            app::on_turn(crate::templates::look_again);
             return Some(source);
         }
         let source = self.with_doc(|d| {
@@ -1096,6 +1136,8 @@ impl Page {
     /// The window came forward: the document looks at its file, where the
     /// platform leaves that to the app.
     pub fn focused(&self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::templates::look_again();
         if let Some(document) = self.document() {
             document.focused(self);
         }
@@ -1204,7 +1246,8 @@ impl Page {
                 | Command::Save
                 | Command::SaveAs
                 | Command::Close
-                | Command::ExportPdf => {}
+                | Command::ExportPdf
+                | Command::EditTemplate => {}
                 Command::Reflow | Command::PageView => self.hide_front(),
                 Command::Chord(k, code, m) => {
                     self.in_scope(|| front.key(k, code, as_command(m)));
@@ -1217,7 +1260,13 @@ impl Page {
         match c {
             Command::Frontmatter => self.toggle_front(),
             Command::Link => crate::context::prompt_link(self),
-            Command::InstallTemplate => crate::templates::prompt_install(self),
+            Command::TemplateDetails => self.open_panel(Panel::Details),
+            #[cfg(not(target_arch = "wasm32"))]
+            Command::BrowseTemplates => self.open_panel(Panel::Universe),
+            #[cfg(not(target_arch = "wasm32"))]
+            Command::NewTemplate => crate::templates::prompt_new(self),
+            #[cfg(not(target_arch = "wasm32"))]
+            Command::EditTemplate => crate::templates::edit(),
             Command::InsertImage => crate::insert::image(self),
             Command::ExportPdf => platform::print::export(self),
             Command::PageView => {

@@ -76,6 +76,75 @@ pub fn find(doc: &mut Doc) -> Option<Found> {
         .then_some(found)
 }
 
+/// Whether a document in `format` can have frontmatter written for it.
+pub fn takes(format: Format) -> bool {
+    matches!(format, Format::Markdown | Format::Djot)
+}
+
+/// What `source`'s frontmatter says of each of `keys`, as a line of text:
+/// nothing, for a key it has not got.
+pub fn said(source: &str, keys: &[String]) -> Result<Vec<String>, String> {
+    use serde_json::Value;
+    fn text(v: &Value) -> String {
+        match v {
+            Value::Null => String::new(),
+            Value::String(s) => s.clone(),
+            Value::Array(items) => items.iter().map(text).collect::<Vec<_>>().join(", "),
+            // A person, by name.
+            Value::Object(map) => map.get("name").map(text).unwrap_or_default(),
+            v => v.to_string(),
+        }
+    }
+    let Some(found) = within(source) else {
+        return Ok(vec![String::new(); keys.len()]);
+    };
+    let meta = twig_export::meta::parse_metadata(found.extension, &source[found.inner])
+        .map_err(|e| format!("The frontmatter does not parse: {e:#}"))?;
+    Ok(keys
+        .iter()
+        .map(|k| meta.get(k).map(text).unwrap_or_default())
+        .collect())
+}
+
+/// `source` with each of `values`, a key and its text, in its frontmatter,
+/// which is made if there is none. Everything else in it is as it was.
+pub fn saying(source: &str, values: &[(String, String)]) -> Result<String, String> {
+    use fig::Value;
+    use flower_data::Seg;
+    if values.is_empty() {
+        return Ok(source.to_owned());
+    }
+    let (source, extension) = match within(source) {
+        Some(f) => (source.to_owned(), f.extension),
+        None => (format!("---\n---\n\n{source}"), "yaml"),
+    };
+    let found = within(&source).ok_or("This document has no frontmatter")?;
+    let mut model = crate::data::model(&source[found.inner.clone()], extension)
+        .map_err(|e| format!("The frontmatter does not parse: {e}"))?;
+    let has = twig_export::meta::parse_metadata(extension, &source[found.inner])
+        .map_err(|e| format!("The frontmatter does not parse: {e:#}"))?;
+    for (key, text) in values {
+        let value = Value::Str(text.clone());
+        if has.contains_key(key) {
+            model.set_value_at(&[Seg::Key(key.clone())], value);
+        } else {
+            model.insert_key(&[], key, value);
+        }
+    }
+    let mut text = model.source_snapshot();
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    let next = spliced(&source, &text).ok_or("This document has no frontmatter")?;
+    // An edit the model refused is said, not lost.
+    let keys: Vec<String> = values.iter().map(|(k, _)| k.clone()).collect();
+    let now = said(&next, &keys)?;
+    if now.iter().zip(values).any(|(now, (_, v))| now != v) {
+        return Err("The frontmatter could not be written; edit it in View ▸ Frontmatter.".into());
+    }
+    Ok(next)
+}
+
 /// What a document's page keeps of its frontmatter's view.
 #[derive(Default)]
 pub struct Front {
@@ -246,6 +315,53 @@ mod tests {
         );
         assert_eq!(spliced(src, "").unwrap(), "---\n---\n# T\n\nbody\n");
         assert_eq!(spliced("# T\n", "a: 1\n"), None);
+    }
+
+    fn values(of: &[(&str, &str)]) -> Vec<(String, String)> {
+        of.iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn details_are_written_into_frontmatter_and_leave_the_rest() {
+        let src = "---\n# mine\ntitle: T\nauthor: [A, B]\ntags:\n  - x\n---\n# T\n";
+        let keys = ["title", "author", "course"].map(str::to_owned);
+        assert_eq!(said(src, &keys).unwrap(), ["T", "A, B", ""]);
+        let next = saying(
+            src,
+            &values(&[("title", "New"), ("course", "English: 101 #2")]),
+        )
+        .unwrap();
+        assert!(next.contains("# mine\n") && next.contains("author: [A, B]\ntags:\n  - x\n"));
+        assert_eq!(
+            said(&next, &keys).unwrap(),
+            ["New", "A, B", "English: 101 #2"]
+        );
+        assert!(next.ends_with("---\n# T\n"));
+        // TOML's keys go before its tables, where they are its own.
+        let toml = "+++\na = 1\n[t]\nb = 2\n+++\nText\n";
+        let next = saying(toml, &values(&[("course", "X")])).unwrap();
+        assert_eq!(said(&next, &["course".into()]).unwrap(), ["X"]);
+        assert!(saying("---\na: [1\n---\n", &values(&[("a", "b")])).is_err());
+    }
+
+    #[test]
+    fn details_make_frontmatter_where_there_is_none() {
+        let next = saying(
+            "# T\n\ntext\n",
+            &values(&[("author", "Ada"), ("date", "2026-12-21")]),
+        )
+        .unwrap();
+        assert!(
+            next.starts_with("---\n") && next.ends_with("---\n\n# T\n\ntext\n"),
+            "{next}"
+        );
+        assert_eq!(
+            said(&next, &["author".into(), "date".into()]).unwrap(),
+            ["Ada", "2026-12-21"]
+        );
+        assert_eq!(saying("# T\n", &[]).unwrap(), "# T\n");
     }
 
     #[test]

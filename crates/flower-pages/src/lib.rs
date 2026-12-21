@@ -189,7 +189,10 @@ pub struct Setup {
     /// a template is looked up, so the host may cache its reading of the
     /// folder, and read it again after an install.
     pub installed: Option<Arc<dyn Fn() -> Vec<Entry> + Send + Sync>>,
-    /// Where a template not built in is set.
+    /// The folder of a person's own templates, a file of settings each
+    /// (`twig_export::data`).
+    pub data: Option<PathBuf>,
+    /// Where a template that is Typst, and not data, is set.
     pub elsewhere: Option<Arc<dyn Elsewhere>>,
     /// Font files (TrueType or OpenType, a collection or a face), found
     /// before Typst's own and the system's: a host's own faces, which the

@@ -91,8 +91,17 @@ pub enum Command {
     Column(ColumnWidth),
     /// Set the pages, the reflowed view and a PDF in a template.
     Template(Template),
-    /// Ask for a template's spec, and install it (`templates.rs`).
-    InstallTemplate,
+    /// Make a template of the person's own from the one in use, and edit the
+    /// one in use, if it is one (`templates.rs`).
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    NewTemplate,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    EditTemplate,
+    /// Ask for what the template in use says of a document, and find one on
+    /// Typst Universe (`panels.rs`).
+    TemplateDetails,
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    BrowseTemplates,
     Size(TextSize),
     New(Format),
     /// Open and Quit: the Mac's are the system's, as Save is.
@@ -197,6 +206,11 @@ pub fn status(c: &Command, chrome: Option<&Chrome>, app: &AppState) -> Status {
         Command::Column(w) => return Status::tick(app.column == *w),
         Command::Template(t) => return Status::tick(app.template == *t),
         Command::Size(z) => return Status::tick(app.size == *z),
+        Command::EditTemplate => {
+            let own = flower_pages::templates::entry(app.template.key())
+                .is_some_and(|e| !e.builtin && twig_export::templates::is_data(&e.key));
+            return if own { Status::ON } else { Status::OFF };
+        }
         c if c.is_app() => return Status::ON,
         _ => {}
     }
@@ -262,6 +276,11 @@ pub fn status(c: &Command, chrome: Option<&Chrome>, app: &AppState) -> Status {
         Command::OpenLink | Command::CopyLink => enabled(chrome.link),
         Command::CheckDocument => enabled(rich),
         Command::Frontmatter => enabled(chrome.frontmatter),
+        Command::TemplateDetails => enabled(
+            chrome.details
+                && flower_pages::templates::entry(app.template.key())
+                    .is_some_and(|e| !e.fields.is_empty()),
+        ),
         Command::PageView => Status::tick(chrome.pages),
         Command::Reflow => Status::tick(chrome.reflow),
         _ => Status::ON,

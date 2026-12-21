@@ -258,9 +258,10 @@ pub fn check_here(key: &str, layouts: &[String]) -> Result<(), String> {
         .map_err(|e| format!("{e:#}"))
 }
 
-/// Whether a template is twig-export's own, and set in this process.
+/// Whether a template is data, twig-export's own or a person's, and so set
+/// in this process: only a template that is Typst is code of its writer's.
 fn is_ours(t: &Template) -> bool {
-    twig_export::templates::builtin(t.key()).is_some()
+    twig_export::templates::is_data(t.key())
 }
 
 /// The process's typesetter: the host's own faces ahead of the embedded
@@ -273,6 +274,10 @@ fn typesetter() -> &'static Typesetter {
         let packages = match &setup.packages {
             Some(dir) => Packages::new([dir.clone()]),
             None => Packages::default(),
+        };
+        let packages = match &setup.data {
+            Some(dir) => packages.with_data(dir.clone()),
+            None => packages,
         };
         #[cfg(not(target_arch = "wasm32"))]
         let typesetter = Typesetter::new().with_fonts(setup.fonts.iter().cloned());
@@ -298,7 +303,32 @@ pub fn here(job: &Job, shown: bool) -> Result<Layout, String> {
         .hooks(job.path.as_deref().and_then(Path::parent), &Some, shown);
     let words = twig_export::render_words_with(tree, &job.source, &cfg, &hooks)
         .map_err(|e| format!("{e:#}"))?;
-    here_words(&words, root(job.path.as_deref()))
+    here_words(&words, root(job.path.as_deref())).map_err(|e| fault(&job.ty.template).unwrap_or(e))
+}
+
+/// What is wrong with a person's own template, in the words of its file:
+/// what to say when a document would not set in it, in place of what Typst
+/// says of a package it could not load. `None` if nothing is, or it is not
+/// one of theirs.
+pub fn fault(template: &Template) -> Option<String> {
+    let dir = crate::setup().data.as_deref()?;
+    fault_in(dir, template.key())
+}
+
+fn fault_in(dir: &Path, key: &str) -> Option<String> {
+    use twig_export::templates as tx;
+    let spec = tx::Spec::parse(key).filter(|_| tx::is_data(key))?;
+    let Some(path) = tx::data_in(dir, &spec.name) else {
+        return Some(format!(
+            "There is no template \u{201c}{}\u{201d} in {} any more.",
+            spec.name,
+            dir.display()
+        ));
+    };
+    let wrong = tx::read_data(&path).err()?;
+    let file = path.file_name()?.to_string_lossy();
+    // The cause alone: the context around it is the path.
+    Some(format!("In {file}, {}", wrong.root_cause()))
 }
 
 /// Words already rendered, laid out in this process.
@@ -332,4 +362,28 @@ fn today() -> (i32, u8, u8) {
     let m = if mp < 10 { mp + 3 } else { mp - 9 } as u8;
     let y = (yoe + era * 400 + i64::from(m <= 2)) as i32;
     (y, m, d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_template_with_a_mistake_is_said_by_its_file_and_the_key() {
+        let dir = std::env::temp_dir().join(format!("flower-fault-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("essay.toml");
+        std::fs::write(&file, "label = \"Essay\"\n[page]\nmargin = \"wide\"\n").unwrap();
+        let said = fault_in(&dir, "@data/essay:0.1.0").unwrap();
+        assert!(said.contains("In essay.toml,"), "{said}");
+        assert!(said.contains("page.margin"), "{said}");
+        std::fs::write(&file, "label = \"Essay\"\n[page]\nmargin = \"2in\"\n").unwrap();
+        assert_eq!(fault_in(&dir, "@data/essay:0.1.0"), None);
+        std::fs::remove_file(&file).unwrap();
+        let said = fault_in(&dir, "@data/essay:0.1.0").unwrap();
+        assert!(said.contains("no template"), "{said}");
+        // None of the person's own.
+        assert_eq!(fault_in(&dir, "mla"), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

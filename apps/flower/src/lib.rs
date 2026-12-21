@@ -61,6 +61,7 @@ mod menus;
 mod offscreen;
 mod page;
 mod pages;
+mod panels;
 mod pdf;
 mod platform;
 mod prefs;
@@ -101,6 +102,7 @@ pub fn main() {
     let setup = flower_pages::Setup {
         packages: Some(templates::packages()),
         installed: Some(std::sync::Arc::new(templates::installed)),
+        data: Some(templates::folder()),
         elsewhere: (!serving).then(|| {
             std::sync::Arc::new(typeset::Sandbox) as std::sync::Arc<dyn flower_pages::Elsewhere>
         }),

@@ -235,7 +235,9 @@ pub const CSS: &str = "
 .pages .washmark { position: absolute; width: 10px; height: 10px; border-radius: 5px; cursor: pointer;
                    background: rgba(202, 138, 4, 0.85); }
 .pages .note { position: absolute; left: 16px; right: 16px; top: 8px; z-index: 1;
-               font: 12px system-ui, -apple-system, sans-serif; white-space: pre-wrap; }";
+               font: 12px system-ui, -apple-system, sans-serif; white-space: pre-wrap; }
+.pages .wrong { padding: 8px 12px; border: 1px solid #b45309; border-radius: 6px;
+                background: #fffbeb; color: #451a03; }";
 
 #[derive(Props, Clone)]
 pub struct PagesPaneProps {
@@ -327,7 +329,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
     let spread = v.spread();
     let s = spread.scale;
     let note = match (&v.error, v.sheets.is_empty()) {
-        (Some(e), _) => Some(format!("This version will not set as a PDF:\n{e}")),
+        (Some(e), _) => Some(format!("The pages could not be set.\n{e}")),
         (None, true) => Some("Setting the pages…".to_string()),
         (None, false) => None,
     };
@@ -486,7 +488,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                 }
             },
             if let Some(n) = note {
-                div { class: "note", "{n}" }
+                div { class: if v.error.is_some() { "note wrong" } else { "note" }, "{n}" }
             }
             // Down the right edge, and along the bottom once the pages are
             // zoomed wider than the view.

@@ -145,6 +145,9 @@ const HOLD: std::time::Duration = std::time::Duration::from_millis(12);
 #[derive(Clone, Debug, PartialEq)]
 struct Setting {
     revision: u64,
+    /// The reading of the templates it is set in
+    /// ([`crate::templates::changed`]).
+    templates: u64,
     /// Where a stand-in is set for the caret's empty line ([`hole`]).
     hole: Option<usize>,
     format: Format,
@@ -533,6 +536,7 @@ impl Pages {
                 crate::formulas::supply(d, &mut supply, caret);
                 let setting = Setting {
                     revision: d.revision(),
+                    templates: crate::templates::revision(),
                     hole: hole(&d.source, d.caret),
                     format: d.format,
                     path: d.path.clone(),
@@ -1496,6 +1500,7 @@ mod tests {
         let blocks = d.top_level();
         let setting = Setting {
             revision: 0,
+            templates: 0,
             hole: None,
             supply: Arc::default(),
             notes: true,
@@ -1794,6 +1799,7 @@ mod tests {
         let below = |rooms: &[(usize, f32)]| {
             let setting = Setting {
                 revision: 0,
+                templates: 0,
                 hole: None,
                 notes: true,
                 format: Format::Markdown,

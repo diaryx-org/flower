@@ -148,14 +148,14 @@ pub struct How {
 }
 
 /// Whether a document set in `ty` is reflowed a chunk at a time: when the
-/// template it reflows in is one of twig-export's own, set in this process.
+/// template it reflows in is data, and so set in this process.
 /// Any other is set whole, where the host sets it (`typeset.rs`).
 pub fn chunks(ty: &Type) -> bool {
     let cfg = crate::pdf::config(ty, crate::pdf::Sheet::Reflow { width: 400.0 });
     cfg.document
         .template
         .as_deref()
-        .is_some_and(|t| twig_export::templates::builtin(t).is_some())
+        .is_some_and(twig_export::templates::is_data)
 }
 
 /// `source`, whose top-level blocks are `blocks`, reflowed as `how` says,
@@ -249,7 +249,7 @@ pub fn lay_out(
         }
     }
     if let Some(e) = failed {
-        return Err(e);
+        return Err(crate::typeset::fault(&how.ty.template).unwrap_or(e));
     }
 
     let set_by = started.elapsed();
@@ -654,6 +654,7 @@ fn key(chunk: &Chunk, source: &str, holes: &[usize], how: &How) -> u64 {
     (chunk.footnotes_from, chunk.notes, holes).hash(&mut h);
     (
         how.ty.template.key(),
+        crate::templates::revision(),
         how.ty.size.to_bits(),
         how.ty.dark,
         how.width.to_bits(),

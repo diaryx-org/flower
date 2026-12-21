@@ -18,18 +18,27 @@ on Typst's glyphs) are built, and takes the step that proposal left open:
 whether the flowing editor stays flower's own. Adam has decided three things
 (**Decisions**); the rest is argued here and listed under **To settle**.
 
-Built since: step 1 and most of step 3 of **Order of work**. twig-export ships
-three templates, Classic, Modern and Editorial, each a Typst package with a
-paged and a reflowed layout; flower has a Reflow view and a Template menu. A
-template is loaded as a package, so it reads only its own files, never the
-document's folder. Beyond the proposal, templates can be added at runtime
-(**To settle**, 5): View ▸ Template ▸ Install Template… fetches a Typst
-Universe template and what it imports, once; twig-export writes an adapter
-from its starter that gives its arguments the document's frontmatter; and
-the template is checked by setting a sample before it is listed. Such a
-template sets paper only, and is reflowed in Classic, and it is set in a
-typesetter process of its own, limited to 2 GiB and 30 seconds a setting,
-so a template that loops or eats memory stops without the app.
+Built since: step 1 and most of step 3 of **Order of work**. flower has a
+Reflow view and a Template menu, and twig-export ships six templates: Classic,
+Modern, Editorial, MLA Paper, APA Student Paper and Manuscript.
+
+A template is data, not a program: a file of settings (TOML, or any language
+fig reads) that one Typst function in twig-export sets, on paper and reflowed.
+A mistake in one is said by its file and key. **New Template…** copies the one
+in use into the app's `templates` folder and opens it in the data editor;
+saving it sets the open documents again. A template names the details it wants
+of a document (`[[fields]]`), and **Template Details…** is a form of them that
+writes the document's frontmatter.
+
+Templates that are Typst are Typst Universe's (**To settle**, 5): **Browse
+Templates…** searches its index and installs one, with what it imports, once.
+twig-export writes an adapter from its starter that gives its arguments the
+document's frontmatter, and the template is checked by setting a sample before
+it is listed; about half fit. Such a template reads only its own files, never
+the document's folder, sets paper only, and is reflowed in Classic. It is set
+in a typesetter process of its own, limited to 30 seconds a setting and, where
+the system enforces it, 2 GiB, so one that loops or eats memory stops without
+the app.
 
 ## The ask
 

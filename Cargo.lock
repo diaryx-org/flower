@@ -2719,6 +2719,7 @@ dependencies = [
  "dioxus-vdom",
  "dioxus-web",
  "dispatch2",
+ "fig",
  "flower-data",
  "flower-data-editor",
  "flower-doc",
@@ -8405,7 +8406,7 @@ dependencies = [
 [[package]]
 name = "twig-export"
 version = "0.1.0"
-source = "git+https://github.com/diaryx-org/twig-export?branch=main#86df45a74e34b5d9a0a55d2a51e24fa3ee309af6"
+source = "git+https://github.com/diaryx-org/twig-export?branch=main#35925d2f36e7ececc30e034c9912573831c9a187"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

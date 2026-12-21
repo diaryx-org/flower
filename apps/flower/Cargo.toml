@@ -74,6 +74,9 @@ blitz-paint = { version = "=0.3.0-beta.6", default-features = false, features = 
 skrifa = "0.44"
 # The font `Editor::font_at` answers with, for Look Up.
 parley = "=0.13.0"
+# The values a template's settings and a document's frontmatter are written
+# as, through flower-data (`templates.rs`, `front.rs`).
+fig = { workspace = true }
 # What a typesetter is asked, and answers, a line each (`typeset.rs`).
 serde_json = "1"
 # A PDF from the typesetter, on the wire (`typeset.rs`).

@@ -322,6 +322,8 @@ impl Document {
         }
         self.dirty.set(false);
         self.retitle();
+        // It may be a template's file, and a document set in it.
+        crate::templates::look_again();
     }
 
     /// The window came forward: take what another program wrote to the

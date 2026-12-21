@@ -1,10 +1,16 @@
-//! The templates a document can be set in: twig-export's three, and any the
-//! host has installed ([`crate::Setup::installed`]), each a Typst package
-//! (`twig_export::templates`).
+//! The templates a document can be set in: twig-export's own, a person's own
+//! in the host's folder of them ([`crate::Setup::data`]), and any the host
+//! has installed. The first two are data, a file of settings each
+//! (`twig_export::data`), and are set in this process; the last are Typst
+//! packages (`twig_export::templates`), and are set where the host says.
 //!
 //! Installing one — fetching it from Typst Universe, adapting it, checking
 //! it sets — is the host's: nothing here reaches the network.
 
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+pub use twig_export::data::Field;
 use twig_export::templates as tx;
 
 /// The template the pages, the reflowed view and a PDF are set in, by what
@@ -40,8 +46,24 @@ pub struct Entry {
     /// Whether it sets a reflowed page; one that does not is reflowed in
     /// Classic.
     pub reflows: bool,
-    /// Whether it is twig-export's own, set in this process.
+    /// Whether it is twig-export's own.
     pub builtin: bool,
+    /// What it asks of a document's frontmatter.
+    pub fields: Vec<Field>,
+}
+
+/// How many times the host's templates have changed under it.
+static REVISION: AtomicU64 = AtomicU64::new(0);
+
+/// Tell the views that a template's file has changed, so that what is set
+/// in it is set again; the host then updates its pages.
+pub fn changed() {
+    REVISION.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Which reading of the templates this is.
+pub(crate) fn revision() -> u64 {
+    REVISION.load(Ordering::Relaxed)
 }
 
 /// The template a reflowed view falls back to.
@@ -49,7 +71,7 @@ pub const FALLBACK: &str = "classic";
 
 /// Every template: the built-ins, then those the host installed.
 pub fn all() -> Vec<Entry> {
-    let mut out = builtins();
+    let mut out = builtins().to_vec();
     if let Some(installed) = &crate::setup().installed {
         out.extend(installed());
     }
@@ -57,19 +79,23 @@ pub fn all() -> Vec<Entry> {
 }
 
 /// twig-export's own templates.
-pub fn builtins() -> Vec<Entry> {
-    tx::BUILTIN
-        .iter()
-        .map(|b| {
-            let m = b.manifest();
-            Entry {
-                key: b.name.into(),
-                label: m.twig().map_or(b.name.into(), |t| t.label.clone()),
-                reflows: m.sets("reflow"),
-                builtin: true,
-            }
-        })
-        .collect()
+pub fn builtins() -> &'static [Entry] {
+    static BUILTINS: OnceLock<Vec<Entry>> = OnceLock::new();
+    BUILTINS.get_or_init(|| {
+        tx::BUILTIN
+            .iter()
+            .map(|b| {
+                let t = b.data();
+                Entry {
+                    key: b.name.into(),
+                    label: t.label,
+                    reflows: true,
+                    builtin: true,
+                    fields: t.fields,
+                }
+            })
+            .collect()
+    })
 }
 
 /// The template a setting names.

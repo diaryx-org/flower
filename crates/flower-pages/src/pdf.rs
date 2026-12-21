@@ -147,7 +147,54 @@ pub fn config(ty: &Type, sheet: Sheet) -> Config {
     // shows it: in verse 1, `[^1a]` is `a`.
     d.footnote_labels = Some("written".into());
     cfg.rules = rules(ty.dark);
+    cfg.rules.extend(page_breaks(reflow));
     cfg
+}
+
+/// The page break the editor writes (`Doc::insert_page_break`): a container
+/// named `page-break`, or in djot, which names none, one of that class. On
+/// paper it ends the page. Reflowed there is no page to end, and a second
+/// one would be lost to the view, so it is a dashed line where it stands.
+fn page_breaks(reflow: bool) -> Vec<Rule> {
+    use twig_export::style::{Break, RawTypst};
+    const LINE: &str = "#block(width: 100%, height: 0.5pt, \
+                        stroke: (top: (paint: gray, thickness: 0.5pt, dash: \"dashed\")))";
+    let style = |to: Break| {
+        if reflow {
+            Style {
+                raw: Some(RawTypst {
+                    before: Some(LINE.to_owned()),
+                    ..RawTypst::default()
+                }),
+                ..Style::default()
+            }
+        } else {
+            Style {
+                break_before: Some(to),
+                ..Style::default()
+            }
+        }
+    };
+    let spelled = ["container[name=page-break]", "container[class~=page-break]"];
+    let mut rules: Vec<Rule> = spelled
+        .iter()
+        .map(|s| Rule {
+            select: (*s).to_owned(),
+            style: style(Break::Page),
+        })
+        .collect();
+    // Typst refuses the whole document for a page break inside a block, and
+    // takes a column break there, which where there is one column ends the
+    // page. The later rule wins.
+    if !reflow {
+        for around in ["block_quote", "list_item", "task_list_item", "container"] {
+            rules.extend(spelled.iter().map(|s| Rule {
+                select: format!("{around} {s}"),
+                style: style(Break::Column),
+            }));
+        }
+    }
+    rules
 }
 
 /// What flower draws that twig-export draws only when a rule asks: the
@@ -304,6 +351,75 @@ mod tests {
             .map(|g| g.x + g.width)
             .fold(0.0, f64::max);
         assert!(right <= f64::from(US_LETTER.width), "a glyph at {right}");
+    }
+
+    fn pages(src: &str, format: Format, ty: &Type, sheet: Sheet) -> usize {
+        layout(
+            src,
+            format,
+            None,
+            ty,
+            sheet,
+            Default::default(),
+            &Default::default(),
+        )
+        .unwrap_or_else(|e| panic!("{src:?} in {:?}: {e}", ty.template))
+        .pages
+        .len()
+    }
+
+    /// Insert Page Break, in each format as the editor spells it there,
+    /// ends the page, in every template; reflowed, it leaves the one page.
+    #[test]
+    fn a_page_break_ends_the_page() {
+        for format in [
+            Format::Markdown,
+            Format::Djot,
+            Format::Html,
+            Format::Asciidoc,
+        ] {
+            let one = match format {
+                Format::Html => "<p>one</p>\n",
+                _ => "one\n",
+            };
+            let mut doc = flower_doc::Doc::from_source(one.into(), format).unwrap();
+            doc.view = flower_doc::View::Wysiwyg;
+            doc.caret = one.find("one").unwrap() + 3;
+            doc.insert_page_break();
+            doc.insert("two");
+            assert_ne!(doc.source, one, "{format:?} has a page break");
+            for name in twig_export::templates::NAMES {
+                let ty = Type {
+                    template: crate::Template::parse(name).unwrap(),
+                    ..ty()
+                };
+                let on = |src: &str, sheet| pages(src, format, &ty, sheet);
+                let paper = Sheet::Paper(US_LETTER);
+                assert_eq!(
+                    on(&doc.source, paper),
+                    on(one, paper) + 1,
+                    "{format:?} in {name}: {:?}",
+                    doc.source
+                );
+                assert_eq!(on(&doc.source, Sheet::Reflow { width: 400.0 }), 1);
+            }
+        }
+    }
+
+    /// In a quote, a list or a fence too, where Typst takes no page break.
+    #[test]
+    fn a_page_break_inside_a_block_ends_the_page() {
+        for src in [
+            "> one\n>\n> ::page-break\n>\n> two\n",
+            "- one\n\n  ::page-break\n\n  two\n",
+            "1. - one\n\n     ::page-break\n\n     two\n",
+            "- [ ] one\n\n  ::page-break\n\n  two\n",
+            ":::note\none\n\n::page-break\n\ntwo\n:::\n",
+        ] {
+            let on = |sheet| pages(src, Format::Markdown, &ty(), sheet);
+            assert_eq!(on(Sheet::Paper(US_LETTER)), 2, "{src:?}");
+            assert_eq!(on(Sheet::Reflow { width: 400.0 }), 1, "{src:?}");
+        }
     }
 
     #[test]

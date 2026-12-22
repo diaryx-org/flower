@@ -174,8 +174,18 @@ pub struct Line {
     baseline: f64,
     ascent: f64,
     descent: f64,
-    /// Shared, so that a line moved down a page is a cheap copy.
+    /// Shared, so that a line moved down a page is a cheap copy. Their bytes
+    /// are `by` short of where they are now.
     glyphs: std::sync::Arc<[Placed]>,
+    /// How far its text has moved in the source since its glyphs were read:
+    /// a letter typed moves every line below it, by one number each. Zero on
+    /// a line with a table's cell on it, whose glyphs and cells are read
+    /// together with other lines'.
+    by: isize,
+    /// The first byte and the last its glyphs are set from, `by` short as
+    /// they are: what most lines are passed over by, without their glyphs
+    /// being read.
+    span: (usize, usize),
     /// How wide a space is on the line: one Typst set there, or a quarter
     /// of an em, the em guessed from the line's height.
     space: Option<f64>,
@@ -187,10 +197,32 @@ impl Line {
         self.baseline
     }
 
-    /// This line `dy` points further down its page.
-    pub fn shifted(&self, dy: f64) -> Line {
+    /// The bytes of the source it is set from: from the first any glyph of
+    /// it is to the last.
+    pub fn bytes(&self) -> Range<usize> {
+        self.now(self.span.0)..self.now(self.span.1)
+    }
+
+    /// Where a byte of its glyphs' is now.
+    fn now(&self, at: usize) -> usize {
+        at.saturating_add_signed(self.by)
+    }
+
+    /// Whether a table's cell is on it.
+    fn tabled(&self) -> bool {
+        self.glyphs.first().is_some_and(|g| g.cell.is_some())
+            || self.glyphs.iter().any(|g| g.cell.is_some())
+    }
+
+    /// This line `dy` points further down its page, its text `by` bytes
+    /// further on in the source.
+    pub fn shifted(&self, dy: f64, by: isize) -> Line {
+        if by != 0 && self.tabled() {
+            return self.moved(dy, &|at| at.saturating_add_signed(by));
+        }
         Line {
             baseline: self.baseline + dy,
+            by: self.by + by,
             ..self.clone()
         }
     }
@@ -199,6 +231,7 @@ impl Line {
     /// moved where `at` says the first of them is now, and the cell each is
     /// in with them.
     pub fn moved(&self, dy: f64, at: &dyn Fn(usize) -> usize) -> Line {
+        let at = |b: usize| at(self.now(b));
         let glyphs: Vec<_> = self
             .glyphs
             .iter()
@@ -217,6 +250,8 @@ impl Line {
             .collect();
         Line {
             baseline: self.baseline + dy,
+            by: 0,
+            span: bytes_of(&glyphs),
             glyphs: glyphs.into(),
             ..self.clone()
         }
@@ -227,11 +262,11 @@ impl Line {
     }
 
     fn first(&self) -> usize {
-        self.glyphs.first().map_or(0, |g| g.src.start)
+        self.glyphs.first().map_or(0, |g| self.now(g.src.start))
     }
 
     fn last(&self) -> usize {
-        self.glyphs.last().map_or(0, |g| g.src.end)
+        self.glyphs.last().map_or(0, |g| self.now(g.src.end))
     }
 
     /// Its glyphs, a run each table cell's on it, and one for all of them on
@@ -243,7 +278,13 @@ impl Line {
     /// The box of the glyphs of `run`, one of this line's, that the bytes
     /// `lo..hi` cover: from the first of them to the last.
     fn covered(&self, run: &[Placed], lo: usize, hi: usize) -> Option<PageBox> {
-        let mut inside = run.iter().filter(|g| g.src.start < hi && g.src.end > lo);
+        let bytes = self.bytes();
+        if bytes.start >= hi || bytes.end <= lo {
+            return None;
+        }
+        let mut inside = run
+            .iter()
+            .filter(|g| self.now(g.src.start) < hi && self.now(g.src.end) > lo);
         let first = inside.next()?;
         let last = inside.next_back().unwrap_or(first);
         Some(PageBox {
@@ -273,8 +314,14 @@ impl Line {
     /// column's gutter) the press lands on the side it is nearer, not past
     /// the gap, and in a table, in the cell it is in.
     fn offset_at(&self, x: f64) -> usize {
-        nearest_edge(self.run_at(x), x).unwrap_or_else(|| self.last())
+        nearest_edge(self.run_at(x), x).map_or_else(|| self.last(), |at| self.now(at))
     }
+}
+
+/// The first byte and the last any of `glyphs` is set from.
+fn bytes_of(glyphs: &[Placed]) -> (usize, usize) {
+    let from = glyphs.iter().map(|g| g.src.start).min().unwrap_or(0);
+    (from, glyphs.iter().map(|g| g.src.end).max().unwrap_or(from))
 }
 
 /// The left of the first of `glyphs` and the right of the last.
@@ -376,7 +423,7 @@ impl Geometry {
     pub fn from_lines(lines: Vec<Line>, tops: Vec<f64>) -> Geometry {
         let mut cells: Vec<CellBox> = Vec::new();
         let mut at: std::collections::HashMap<(usize, usize), usize> = Default::default();
-        for l in &lines {
+        for l in lines.iter().filter(|l| l.tabled()) {
             for run in l.runs() {
                 let (Some(first), Some(last)) = (run.first(), run.last()) else {
                     continue;
@@ -431,6 +478,8 @@ impl Geometry {
                     ascent: 0.0,
                     descent: 0.0,
                     glyphs: std::sync::Arc::new([]),
+                    by: 0,
+                    span: (0, 0),
                     space: None,
                 };
                 mine.push((line, Vec::new()));
@@ -451,6 +500,7 @@ impl Geometry {
         mine.into_iter()
             .map(|(mut l, mut on)| {
                 on.sort_by(|a, b| a.x.total_cmp(&b.x));
+                l.span = bytes_of(&on);
                 l.glyphs = on.into();
                 l
             })
@@ -470,8 +520,18 @@ impl Geometry {
         let mut after = None;
         let mut nearest: Option<(usize, usize, f64, usize)> = None;
         for (i, line) in self.lines.iter().enumerate() {
+            // None of its glyphs is nearer than its bytes are: a line that
+            // has not got `offset` in it is read only if it may be nearest.
+            let bytes = line.bytes();
+            let gap = bytes
+                .start
+                .saturating_sub(offset)
+                .max(offset.saturating_sub(bytes.end));
+            if gap > 0 && nearest.is_some_and(|(best, ..)| gap >= best) {
+                continue;
+            }
             for g in line.glyphs.iter() {
-                let r = &g.src;
+                let r = line.now(g.src.start)..line.now(g.src.end);
                 if r.start == offset {
                     return Some((i, g.x, offset));
                 }
@@ -571,8 +631,12 @@ impl Geometry {
             .iter()
             .flat_map(|l| l.runs().map(move |run| (l, run)))
             .filter_map(|(l, run)| {
-                let from = run.iter().map(|g| g.src.start).min()?;
-                let to = run.iter().map(|g| g.src.end).max()?;
+                if !l.tabled() {
+                    let bytes = l.bytes();
+                    return Some((l, run, bytes.start, bytes.end));
+                }
+                let from = run.iter().map(|g| l.now(g.src.start)).min()?;
+                let to = run.iter().map(|g| l.now(g.src.end)).max()?;
                 Some((l, run, from, to))
             })
             .collect();
@@ -591,7 +655,14 @@ impl Geometry {
     /// twig-export's object glyph), if it is on the pages.
     pub fn object(&self, span: Range<usize>) -> Option<PageBox> {
         self.lines.iter().find_map(|l| {
-            let g = l.glyphs.iter().find(|g| g.src == span)?;
+            let bytes = l.bytes();
+            if span.start < bytes.start || span.end > bytes.end {
+                return None;
+            }
+            let g = l
+                .glyphs
+                .iter()
+                .find(|g| l.now(g.src.start) == span.start && l.now(g.src.end) == span.end)?;
             Some(PageBox {
                 page: l.page,
                 x: g.x,
@@ -694,7 +765,7 @@ impl Geometry {
             .min_by(|a, b| {
                 distance(&self.lines[a.0], y).total_cmp(&distance(&self.lines[b.0], y))
             })?;
-        Some((i, nearest_edge(run, x)?))
+        Some((i, self.lines[i].now(nearest_edge(run, x)?)))
     }
 
     /// Whether a press at `y` on `page` is below the document's last line,
@@ -754,7 +825,8 @@ impl Geometry {
         let (i, x) = self.caret(offset)?;
         let run = self.lines[i].run_at(x);
         let g = if end { run.last() } else { run.first() }?;
-        Some(if end { g.src.end } else { g.src.start })
+        let l = &self.lines[i];
+        Some(l.now(if end { g.src.end } else { g.src.start }))
     }
 
     /// Line `i`'s baseline, in points down the pages laid end to end.
@@ -767,25 +839,44 @@ impl Geometry {
 /// The edit between two sources: how many bytes they share at the start,
 /// and at the end, on character boundaries.
 fn edit_of(now: &str, laid: &str) -> (usize, usize) {
-    let pre = now
-        .char_indices()
-        .zip(laid.chars())
-        .find(|((_, a), b)| a != b)
-        .map_or(now.len().min(laid.len()), |((i, _), _)| i);
-    let most = now.len().min(laid.len()) - pre;
-    let suf = now[pre..]
-        .chars()
-        .rev()
-        .zip(laid[pre..].chars().rev())
+    // By bytes, eight at a time, then back to a character's edge: the two are
+    // a whole document each, compared at every keystroke.
+    const N: usize = 8;
+    let (a, b) = (now.as_bytes(), laid.as_bytes());
+    let most = a.len().min(b.len());
+    let mut pre = a
+        .as_chunks::<N>()
+        .0
+        .iter()
+        .zip(b.as_chunks::<N>().0)
         .take_while(|(a, b)| a == b)
-        .map(|(a, _)| a.len_utf8())
-        .scan(0, |n, l| {
-            *n += l;
-            Some(*n)
-        })
-        .take_while(|&n| n <= most)
-        .last()
-        .unwrap_or(0);
+        .count()
+        * N;
+    pre += a[pre..]
+        .iter()
+        .zip(&b[pre..])
+        .take_while(|(a, b)| a == b)
+        .count();
+    while !(now.is_char_boundary(pre) && laid.is_char_boundary(pre)) {
+        pre -= 1;
+    }
+    let (a, b) = (&a[a.len() - (most - pre)..], &b[b.len() - (most - pre)..]);
+    let mut suf = a
+        .rchunks_exact(N)
+        .zip(b.rchunks_exact(N))
+        .take_while(|(a, b)| a == b)
+        .count()
+        * N;
+    let left = a.len() - suf;
+    suf += a[..left]
+        .iter()
+        .rev()
+        .zip(b[..left].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    while !now.is_char_boundary(now.len() - suf) {
+        suf -= 1;
+    }
     (pre, suf)
 }
 
@@ -1017,6 +1108,76 @@ mod tests {
         // Repeated letters: the shared end is not counted twice.
         assert_eq!(edit_of("aaa", "aa"), (2, 0));
         assert_eq!(edit_of("é!", "é"), (2, 0));
+    }
+
+    /// The edit is found by bytes, and never cuts a character: letters that
+    /// share their first byte, or their last, are not half shared.
+    #[test]
+    fn an_edit_is_between_characters() {
+        let words = [
+            "",
+            "a",
+            "é",
+            "è",
+            "一",
+            "丁",
+            "x一y",
+            "abcdefgh",
+            "abcdefghé",
+        ];
+        for a in words {
+            for b in words {
+                for c in words {
+                    let (laid, now) = (format!("{a}{c}"), format!("{a}{b}{c}"));
+                    let (pre, suf) = edit_of(&now, &laid);
+                    assert_eq!(now.get(..pre), laid.get(..pre), "{now} {laid}");
+                    let end = |s: &str| s.get(s.len() - suf..).map(str::to_owned);
+                    assert!(end(&now).is_some(), "{now} {laid}");
+                    assert_eq!(end(&now), end(&laid), "{now} {laid}");
+                    assert!(pre + suf <= laid.len().min(now.len()));
+                    assert_eq!(pre + suf, laid.len(), "{now} {laid}: all but the typed");
+                }
+            }
+        }
+    }
+
+    /// Lines moved in the source by a number each answer as lines read again
+    /// where they are now do.
+    #[test]
+    fn lines_moved_answer_as_lines_read_again() {
+        let read = |by: usize| {
+            let g = |x, b, r: Range<usize>| glyph(x, b, Some(r.start + by..r.end + by));
+            Geometry::new(
+                &[(
+                    200.0,
+                    vec![
+                        g(10.0, 20.0, 2..3),
+                        g(15.0, 20.0, 3..5),
+                        g(10.0, 40.0, 9..10),
+                        g(20.0, 40.0, 12..13),
+                    ],
+                )],
+                &[],
+            )
+        };
+        let (was, now) = (read(0), read(7));
+        let moved = was.lines.iter().map(|l| l.shifted(0.0, 7)).collect();
+        let moved = Geometry::from_lines(moved, vec![0.0]);
+        let src = " ".repeat(40);
+        for at in 0..30 {
+            assert_eq!(moved.caret_box(at, &src), now.caret_box(at, &src), "{at}");
+            assert_eq!(moved.vertical(at, true, None), now.vertical(at, true, None));
+            assert_eq!(moved.line_edge(at, true), now.line_edge(at, true));
+            for to in at..30 {
+                assert_eq!(moved.selection(at, to), now.selection(at, to));
+                assert_eq!(moved.object(at..to), now.object(at..to));
+            }
+        }
+        for y in [0.0, 20.0, 35.0, 90.0] {
+            for x in [0.0, 12.0, 17.0, 90.0] {
+                assert_eq!(moved.hit(0, x, y), now.hit(0, x, y));
+            }
+        }
     }
 
     /// Typing a space and a letter on stale pages moves the caret on, not

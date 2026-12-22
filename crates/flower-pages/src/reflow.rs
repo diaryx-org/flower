@@ -90,8 +90,9 @@ struct Set {
     tiles: Vec<twig_export::tiles::Tile>,
     layout: Arc<twig_export::pdf::Layout>,
     /// Its lines, naming the document's bytes as they were when it was set:
-    /// [`place`] moves them to where its segments' text is now.
-    lines: Vec<Line>,
+    /// [`place`] moves them to where its segments' text is now. Each with the
+    /// segment all its glyphs are set from, if they are of one.
+    lines: Vec<(Line, Option<usize>)>,
     /// Where each of the chunk's segments was in the document when it was
     /// set: a chunk kept and used again after an edit above it has the
     /// same text somewhere else, and its lines are moved there.
@@ -334,27 +335,36 @@ fn place(
     for (p, t) in set.pieces.iter().zip(&set.tiles) {
         let svg = (!known.contains(&p.key) && sent.insert(p.key))
             .then(|| p.svg.clone().unwrap_or_else(|| set.layout.tile_svg(t)));
+        // Not `..p.clone()`, which copies the picture it has to drop it.
         pieces.push(Tiled {
+            page: p.page,
             top: p.top + y,
+            height: p.height,
+            width: p.width,
+            key: p.key,
             svg,
-            ..p.clone()
         });
     }
-    let now: Vec<Range<usize>> = chunk.segments.iter().map(|s| s.global.clone()).collect();
-    if now == set.globals {
-        lines.extend(set.lines.iter().map(|l| l.shifted(y)));
-        return;
-    }
+    // A line is moved whole by how far its text's segment has: a keystroke
+    // moves every line below it, and none of their glyphs is looked at.
+    let now = &chunk.segments;
+    let by = |i: usize| {
+        now.get(i).map_or(0, |s| {
+            s.global.start as isize - set.globals[i].start as isize
+        })
+    };
     // A byte as set, in the segment it was set from, where that segment is
-    // now.
+    // now: for a line whose glyphs are of more than one.
     let moved = |at: usize| {
         set.globals
             .iter()
-            .zip(&now)
-            .find(|(then, _)| then.start <= at && at <= then.end)
-            .map_or(at, |(then, now)| at - then.start + now.start)
+            .position(|then| then.start <= at && at <= then.end)
+            .map_or(at, |i| at.saturating_add_signed(by(i)))
     };
-    lines.extend(set.lines.iter().map(|l| l.moved(y, &moved)));
+    lines.extend(set.lines.iter().map(|(l, segment)| match segment {
+        Some(i) => l.shifted(y, by(*i)),
+        None => l.moved(y, &moved),
+    }));
 }
 
 /// The document's blocks, and the stand-in's line as a block of its own,
@@ -838,12 +848,23 @@ fn set_chunk(
         .collect();
     let context_top = context_top.map(|t| (t, context_line));
     let last_top = (last_top, last_line);
+    let globals: Vec<Range<usize>> = chunk.segments.iter().map(|s| s.global.clone()).collect();
+    let lines = Geometry::lines_of(0, &glyphs, 0.0, cells)
+        .into_iter()
+        .map(|l| {
+            let r = l.bytes();
+            let i = globals
+                .iter()
+                .position(|g| g.start <= r.start && r.end <= g.end);
+            (l, i)
+        })
+        .collect();
     Ok(Set {
         pieces,
         tiles: drawn,
         layout: Arc::new(layout),
-        lines: Geometry::lines_of(0, &glyphs, 0.0, cells),
-        globals: chunk.segments.iter().map(|s| s.global.clone()).collect(),
+        lines,
+        globals,
         context_top,
         last_top,
         content_bottom,
@@ -1380,7 +1401,8 @@ mod tests {
             let drawn = |p: &[Tiled]| p.iter().map(|p| p.height).sum::<f64>();
             let (a, b) = (drawn(&cut.pieces), drawn(&whole.pieces));
             assert!((a - b).abs() < 1.0, "{thing:?}: {a} drawn, {b} whole");
-            let whole = Geometry::from_lines(whole.lines, vec![0.0]);
+            let whole =
+                Geometry::from_lines(whole.lines.into_iter().map(|(l, _)| l).collect(), vec![0.0]);
             for i in 0..24 {
                 let at = src.find(&format!("Under {i},")).unwrap();
                 let a = cut.geometry.caret_box(at, &src).unwrap().top;

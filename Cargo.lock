@@ -2893,6 +2893,7 @@ version = "0.0.0"
 dependencies = [
  "base64 0.22.1",
  "blitz-traits",
+ "comemo",
  "dioxus",
  "flower-doc",
  "flower-doc-editor",

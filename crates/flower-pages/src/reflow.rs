@@ -299,6 +299,7 @@ pub fn lay_out(
     }
     // Let go of what no refresh has used in a while.
     kept.sets.retain(|_, (_, used)| now - *used < 8);
+    crate::typeset::settle();
 
     lines.sort_by(|a: &Line, b: &Line| a.baseline().total_cmp(&b.baseline()));
     flower_doc_editor::trace(|| {

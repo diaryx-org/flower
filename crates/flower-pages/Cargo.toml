@@ -46,6 +46,11 @@ unit = { git = "https://github.com/diaryx-org/unit", branch = "main" }
 # nothing here fetches; a host that installs templates turns `install` on in
 # its own dependency. It brings diaryx-org's Typst fork.
 twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["pdf", "svg"] }
+# The memory Typst keeps of what it has set, let go of what no setting has
+# used in a while (`typeset::settle`). It must be the version Typst takes: a
+# second one in the graph would empty a memory of its own, and Typst's would
+# grow for as long as the program runs.
+comemo = "0.5"
 # The pieces' pictures, as `data:` URLs for Blitz to draw (`pages.rs`), and
 # read back in order (`net.rs`).
 base64 = "0.22"

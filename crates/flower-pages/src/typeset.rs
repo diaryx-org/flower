@@ -242,20 +242,35 @@ pub fn pdf(job: &Job) -> Result<Vec<u8>, String> {
 
 /// `job` laid out in this process, whatever its template.
 pub fn layout_here(job: &Job, known: &HashSet<u128>) -> Result<Laid, String> {
-    here(job, true).map(|l| laid(&l, known))
+    let set = here(job, true).map(|l| laid(&l, known));
+    settle();
+    set
 }
 
 /// `job` as a PDF, set in this process, whatever its template.
 pub fn pdf_here(job: &Job) -> Result<Vec<u8>, String> {
-    here(job, false)?.pdf().map_err(|e| format!("{e:#}"))
+    let pdf = here(job, false).and_then(|l| l.pdf().map_err(|e| format!("{e:#}")));
+    settle();
+    pdf
 }
 
 /// Check, in this process, that the template `key` sets a sample in each
 /// of `layouts`: what makes an installed template one the views can set.
 pub fn check_here(key: &str, layouts: &[String]) -> Result<(), String> {
-    typesetter()
+    let checked = typesetter()
         .check(key, layouts)
-        .map_err(|e| format!("{e:#}"))
+        .map_err(|e| format!("{e:#}"));
+    settle();
+    checked
+}
+
+/// Let go of what Typst remembers and has not used for ten settings, as its
+/// own `watch` does. Typst keeps every step of every setting so that the
+/// next is quick, and lets go of none of it by itself: a paragraph typed in
+/// is a new one at each letter, and an hour's typing was gigabytes. To be
+/// called once a setting, whole or in chunks, after it.
+pub(crate) fn settle() {
+    comemo::evict(10);
 }
 
 /// Whether a template is data, twig-export's own or a person's, and so set

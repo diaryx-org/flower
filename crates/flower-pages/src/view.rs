@@ -19,7 +19,7 @@ use dioxus::prelude::*;
 use flower_doc_editor::{Directive, Pointer, Target, press_mode};
 
 use crate::Pages;
-use crate::geometry::{Geometry, PAD, PageBox, Piece, Sheet, Spread};
+use crate::geometry::{Geometry, Look, PAD, PageBox, Piece, Sheet, Spread};
 
 /// The least and the most the pages zoom.
 pub const ZOOMS: (f64, f64) = (0.25, 4.0);
@@ -226,7 +226,7 @@ pub const CSS: &str = "
 .pages.reflow .sheet { background: transparent; box-shadow: none; }
 .pages .sheet { position: absolute; display: block; background: white;
                 box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
-.pages .piece { position: absolute; display: block; }
+.pages .piece { position: absolute; display: block; pointer-events: none; }
 .pages .card { position: absolute; overflow: hidden; }
 .pages .card > div { transform-origin: 0 0; }
 .pages .caret { position: absolute; width: 1.5px; background: #1d4ed8; }
@@ -409,7 +409,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
     let (total_w, total_h) = (width * z, spread.height * z);
     let mut seen: std::collections::HashMap<u128, usize> = Default::default();
     let mut ids = Vec::with_capacity(v.pieces.len());
-    let shown: Vec<(usize, f64, f64, f64, f64, Rc<str>)> = v
+    let shown: Vec<(usize, f64, f64, f64, f64, Look)> = v
         .pieces
         .iter()
         .filter_map(|p| {
@@ -420,7 +420,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
             let (left, top) = (*spread.lefts.get(p.page)?, *spread.tops.get(p.page)?);
             let (x, y) = (left * z, (top + p.top * s) * z);
             let (w, h) = (p.width * s * z, p.height * s * z);
-            (y + h >= from && y <= to).then(|| (ids.len() - 1, x, y, w, h, p.url.clone()))
+            (y + h >= from && y <= to).then(|| (ids.len() - 1, x, y, w, h, p.look.clone()))
         })
         .collect();
     let all: std::collections::HashSet<&str> = ids.iter().map(String::as_str).collect();
@@ -429,10 +429,10 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
         .map(|&(i, _, y, _, h, _)| (ids[i].clone(), y, y + h))
         .collect();
     let nodes = slots.borrow_mut().assign(&placed, &all);
-    let shown: Vec<(u64, f64, f64, f64, f64, Rc<str>)> = shown
+    let shown: Vec<(u64, f64, f64, f64, f64, Look)> = shown
         .into_iter()
         .zip(nodes)
-        .map(|((_, x, y, w, h, url), slot)| (slot, x, y, w, h, url))
+        .map(|((_, x, y, w, h, look), slot)| (slot, x, y, w, h, look))
         .collect();
     // A press, or a drag, at a point in the window: the line and the byte it
     // lands on, as the editor's target. A press or a tap, not a drag, in the
@@ -540,15 +540,8 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                 }
                 // Only the pieces within a screen of the view: a long
                 // document is a few screens' pictures, not all of them.
-                // A piece's height is its picture's: a node given a new
-                // picture of another height (a line added or taken away)
-                // keeps drawing the old one until the new one is loaded,
-                // and given the new height, the old picture, which fills
-                // its box, would be stretched to it for as long.
-                for (k, x, y, w, _, url) in shown {
-                    img { key: "i{k}", class: "piece", src: "{url}", alt: "",
-                        style: "left: {x}px; top: {y}px; width: {w}px",
-                    }
+                for (k, x, y, w, h, look) in shown {
+                    OnePiece { key: "i{k}", x, y, w, h, look }
                 }
                 for (last, y, text) in unseen {
                     div { key: "u{last}", class: "unseen", style: "top: {y}px",
@@ -613,6 +606,46 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                 }
             }
         }
+    }
+}
+
+/// A piece at its place, drawn by the renderer or as a picture.
+#[component]
+fn OnePiece(x: f64, y: f64, w: f64, h: f64, look: Look) -> Element {
+    // The widget of what the node draws, made once for each thing it does:
+    // another is another drawing, however alike.
+    #[cfg(not(target_arch = "wasm32"))]
+    let widget = {
+        type Kept = Option<(crate::drawn::Drawn, dioxus_native::CustomWidgetAttr)>;
+        let kept = use_hook(|| Rc::new(RefCell::new(Kept::None)));
+        let mut kept = kept.borrow_mut();
+        match &look {
+            Look::Drawn(d) => {
+                if kept.as_ref().is_none_or(|(was, _)| was != d) {
+                    *kept = Some((d.clone(), d.attr()));
+                }
+            }
+            Look::Url(_) => *kept = None,
+        }
+        kept.as_ref().map(|(_, attr)| attr.clone())
+    };
+    match look {
+        // A picture's height is its own: a node given a new picture of
+        // another height (a line added or taken away) keeps drawing the old
+        // one until the new one is loaded, and given the new height, the
+        // old picture, which fills its box, would be stretched to it for as
+        // long.
+        Look::Url(url) => rsx! {
+            img { class: "piece", src: "{url}", alt: "",
+                style: "left: {x}px; top: {y}px; width: {w}px",
+            }
+        },
+        #[cfg(not(target_arch = "wasm32"))]
+        Look::Drawn(_) => rsx! {
+            object { class: "piece", role: "presentation", "data": widget,
+                style: "left: {x}px; top: {y}px; width: {w}px; height: {h}px",
+            }
+        },
     }
 }
 

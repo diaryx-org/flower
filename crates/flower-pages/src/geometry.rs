@@ -41,8 +41,28 @@ pub struct Piece {
     pub width: f64,
     /// What it draws, as a hash: the same picture wherever it is.
     pub key: u128,
-    /// A `data:` URL of its SVG.
-    pub url: Rc<str>,
+    pub look: Look,
+}
+
+/// How a piece is drawn. Cheap to clone.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Look {
+    /// As an `img`, of a `data:` URL of its SVG.
+    Url(std::sync::Arc<str>),
+    /// By Blitz's renderer itself.
+    #[cfg(not(target_arch = "wasm32"))]
+    Drawn(crate::drawn::Drawn),
+}
+
+impl From<crate::typeset::Picture> for Look {
+    fn from(p: crate::typeset::Picture) -> Look {
+        use crate::typeset::Picture;
+        match p {
+            Picture::Svg(svg) => Look::Url(crate::data_url(&svg).into()),
+            #[cfg(not(target_arch = "wasm32"))]
+            Picture::Drawn(d) => Look::Drawn(d),
+        }
+    }
 }
 
 /// The pages placed down a view `width` CSS pixels wide: the scale from

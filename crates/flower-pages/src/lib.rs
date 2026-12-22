@@ -40,6 +40,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 pub mod diagrams;
+#[cfg(not(target_arch = "wasm32"))]
+mod drawn;
 #[cfg(target_arch = "wasm32")]
 pub mod fonts;
 pub mod formulas;

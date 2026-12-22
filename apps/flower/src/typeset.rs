@@ -26,7 +26,7 @@ use std::time::Duration;
 use base64::Engine;
 use flower_doc::Format;
 use flower_pages::pdf::{Paper, Sheet, Type};
-use flower_pages::typeset::{Found, Job, Laid, Supply, Tiled};
+use flower_pages::typeset::{Found, Job, Laid, Picture, Supply, Tiled};
 use serde_json::{Value, json};
 use twig_export::pdf::{Glyph, Page};
 
@@ -422,7 +422,7 @@ fn laid_json(l: &Laid) -> Value {
         .map(|t| {
             json!({
                 "page": t.page, "top": t.top, "height": t.height, "width": t.width,
-                "key": format!("{:x}", t.key), "svg": t.svg,
+                "key": format!("{:x}", t.key), "svg": t.picture.as_ref().and_then(Picture::svg),
             })
         })
         .collect();
@@ -450,7 +450,7 @@ fn laid_of(v: &Value) -> Result<Laid, String> {
                     .as_str()
                     .and_then(|k| u128::from_str_radix(k, 16).ok())
                     .unwrap_or_default(),
-                svg: t["svg"].as_str().map(str::to_owned),
+                picture: t["svg"].as_str().map(|s| Picture::Svg(s.to_owned())),
             })
             .collect(),
     })
@@ -570,7 +570,7 @@ mod tests {
                 height: 20.0,
                 width: 612.0,
                 key: u128::MAX - 7,
-                svg: Some("<svg/>".into()),
+                picture: Some(Picture::Svg("<svg/>".into())),
             }],
         };
         let back = laid_of(&laid_json(&laid)).unwrap();

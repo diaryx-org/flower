@@ -2891,10 +2891,14 @@ dependencies = [
 name = "flower-pages"
 version = "0.0.0"
 dependencies = [
+ "anyrender",
+ "anyrender_vello_cpu",
  "base64 0.22.1",
+ "blitz-dom",
  "blitz-traits",
  "comemo",
  "dioxus",
+ "dioxus-native",
  "flower-doc",
  "flower-doc-editor",
  "flower-plugin",
@@ -2902,6 +2906,8 @@ dependencies = [
  "image",
  "js-sys",
  "kamadak-exif",
+ "kurbo",
+ "peniko",
  "png 0.18.1",
  "resvg 0.48.1",
  "tokio",
@@ -8407,7 +8413,7 @@ dependencies = [
 [[package]]
 name = "twig-export"
 version = "0.1.0"
-source = "git+https://github.com/diaryx-org/twig-export?branch=main#35925d2f36e7ececc30e034c9912573831c9a187"
+source = "git+https://github.com/diaryx-org/twig-export?branch=main#7a2ae216564e965d0c06323607efa019a6824fb2"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -8421,6 +8427,7 @@ dependencies = [
  "fig-zon",
  "serde",
  "serde_json",
+ "ttf-parser",
  "twig-djot",
  "twig-doc",
  "twig-html",

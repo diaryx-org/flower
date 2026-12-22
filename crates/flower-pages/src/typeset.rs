@@ -28,7 +28,7 @@ pub struct Laid {
 }
 
 /// A piece of a page as laid out: where it is on its page, in points, what
-/// it draws as a key, and its SVG if the window asking has none of that key.
+/// it draws as a key, and its picture if the window asking has none of that key.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tiled {
     pub page: usize,
@@ -36,12 +36,47 @@ pub struct Tiled {
     pub height: f64,
     pub width: f64,
     pub key: u128,
-    pub svg: Option<String>,
+    pub picture: Option<Picture>,
+}
+
+/// What a piece looks like.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Picture {
+    /// An SVG, which anything can draw and another process can send.
+    Svg(String),
+    /// What Blitz's renderer draws, without a picture between.
+    #[cfg(not(target_arch = "wasm32"))]
+    Drawn(crate::drawn::Drawn),
+}
+
+impl Picture {
+    /// Its SVG, if that is what it is.
+    pub fn svg(&self) -> Option<&str> {
+        match self {
+            Picture::Svg(svg) => Some(svg),
+            #[cfg(not(target_arch = "wasm32"))]
+            Picture::Drawn(_) => None,
+        }
+    }
+
+    /// `tile` of `layout`, for a window of this process: drawn by the
+    /// renderer if all of it can be, else its SVG.
+    pub(crate) fn of(layout: &Layout, tile: &twig_export::tiles::Tile) -> Picture {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(d) = tile.drawing() {
+            return Picture::Drawn(crate::drawn::Drawn::new(d, tile.width));
+        }
+        Picture::Svg(layout.tile_svg(tile))
+    }
 }
 
 /// `layout` as pages and pieces, a picture made for each piece whose key is
-/// not `known`, once.
-pub fn laid(layout: &Layout, known: &HashSet<u128>) -> Laid {
+/// not `known`, once, by `picture`.
+fn laid(
+    layout: &Layout,
+    known: &HashSet<u128>,
+    picture: impl Fn(&Layout, &twig_export::tiles::Tile) -> Picture,
+) -> Laid {
     let mut made = HashSet::new();
     let tiles = layout
         .tiles()
@@ -52,7 +87,7 @@ pub fn laid(layout: &Layout, known: &HashSet<u128>) -> Laid {
             height: t.height,
             width: t.width,
             key: t.key,
-            svg: (!known.contains(&t.key) && made.insert(t.key)).then(|| layout.tile_svg(t)),
+            picture: (!known.contains(&t.key) && made.insert(t.key)).then(|| picture(layout, t)),
         })
         .collect();
     Laid {
@@ -228,7 +263,7 @@ fn read(path: &Path) -> Option<Arc<[u8]>> {
 pub fn layout(job: &Job, known: &HashSet<u128>) -> Result<Laid, String> {
     match crate::setup().elsewhere.as_ref() {
         Some(e) if !is_ours(&job.ty.template) => e.layout(job, known),
-        _ => layout_here(job, known),
+        _ => layout_as(job, known, Picture::of),
     }
 }
 
@@ -240,9 +275,18 @@ pub fn pdf(job: &Job) -> Result<Vec<u8>, String> {
     }
 }
 
-/// `job` laid out in this process, whatever its template.
+/// `job` laid out in this process, whatever its template, each picture an
+/// SVG: a typesetter's own process sends them to the window's.
 pub fn layout_here(job: &Job, known: &HashSet<u128>) -> Result<Laid, String> {
-    let set = here(job, true).map(|l| laid(&l, known));
+    layout_as(job, known, |l, t| Picture::Svg(l.tile_svg(t)))
+}
+
+fn layout_as(
+    job: &Job,
+    known: &HashSet<u128>,
+    picture: impl Fn(&Layout, &twig_export::tiles::Tile) -> Picture,
+) -> Result<Laid, String> {
+    let set = here(job, true).map(|l| laid(&l, known, picture));
     settle();
     set
 }

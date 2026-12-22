@@ -36,7 +36,7 @@ use twig_export::pdf::Glyph;
 
 use crate::geometry::{Geometry, Line, Sheet};
 use crate::pdf::Type;
-use crate::typeset::Tiled;
+use crate::typeset::{Picture, Tiled};
 
 /// The least a chunk holds before it may end, and the most, in bytes.
 const LEAST: usize = 1500;
@@ -333,8 +333,11 @@ fn place(
     lines: &mut Vec<Line>,
 ) {
     for (p, t) in set.pieces.iter().zip(&set.tiles) {
-        let svg = (!known.contains(&p.key) && sent.insert(p.key))
-            .then(|| p.svg.clone().unwrap_or_else(|| set.layout.tile_svg(t)));
+        let picture = (!known.contains(&p.key) && sent.insert(p.key)).then(|| {
+            p.picture
+                .clone()
+                .unwrap_or_else(|| Picture::of(&set.layout, t))
+        });
         // Not `..p.clone()`, which copies the picture it has to drop it.
         pieces.push(Tiled {
             page: p.page,
@@ -342,7 +345,7 @@ fn place(
             height: p.height,
             width: p.width,
             key: p.key,
-            svg,
+            picture,
         });
     }
     // A line is moved whole by how far its text's segment has: a keystroke
@@ -820,7 +823,8 @@ fn set_chunk(
             height: t.height,
             width: t.width,
             key: t.key,
-            svg: (!known.contains(&t.key) && made.insert(t.key)).then(|| layout.tile_svg(t)),
+            picture: (!known.contains(&t.key) && made.insert(t.key))
+                .then(|| Picture::of(&layout, t)),
         });
         drawn.push(t.clone());
     }
@@ -1071,7 +1075,7 @@ mod tests {
         edited.insert_str(at, "Edited. ");
         let b = blocks(&edited);
         let second = lay_out(&edited, &b, None, &[], &[], &how(), &known).unwrap();
-        let drawn = second.pieces.iter().filter(|p| p.svg.is_some()).count();
+        let drawn = second.pieces.iter().filter(|p| p.picture.is_some()).count();
         assert_eq!(drawn, 1, "one piece drawn anew");
         // A chunk kept, below the edit, names the bytes it is at now.
         let p50 = edited.find("Paragraph 50,").unwrap();
@@ -1090,7 +1094,7 @@ mod tests {
             let missing: Vec<u128> = out
                 .pieces
                 .iter()
-                .filter(|p| p.svg.is_none() && !known.contains(&p.key))
+                .filter(|p| p.picture.is_none() && !known.contains(&p.key))
                 .map(|p| p.key)
                 .collect();
             assert!(missing.is_empty(), "{src:?}: no picture for {missing:x?}");
@@ -1201,7 +1205,7 @@ mod tests {
         let jpeg = out
             .pieces
             .iter()
-            .filter_map(|t| t.svg.as_deref())
+            .filter_map(|t| t.picture.as_ref()?.svg())
             .find_map(|svg| {
                 let at = svg.find("data:image/jpeg;base64,")? + "data:image/jpeg;base64,".len();
                 let len = svg[at..].find('"')?;

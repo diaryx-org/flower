@@ -1,12 +1,13 @@
 //! The page view and the PDF, drawn side by side and compared, page by page.
 //!
-//! The page view draws a document as twig-export's pieces (`tiles`), each an
-//! SVG that Blitz reads with usvg and paints where [`crate::view`] puts it on
-//! a white sheet; Export as PDF writes the same layout as a PDF. What the
+//! The page view draws a document as twig-export's pieces (`tiles`), each
+//! where [`crate::view`] puts it on a white sheet: what Blitz's renderer is
+//! told to draw (`drawn.rs`) or, where that cannot say it, an SVG that Blitz
+//! reads with usvg; Export as PDF writes the same layout as a PDF. What the
 //! reader sees on the screen is to be what prints. So each document here is
 //! set both ways, as a host sets it ([`crate::print`]), the pieces
-//! painted where the view paints them (resvg, from the usvg tree Blitz
-//! reads) and the PDF's pages rasterised (hayro), both at [`SCALE`] pixels
+//! painted where the view paints them (vello, on the CPU, and resvg, from
+//! the usvg tree Blitz reads) and the PDF's pages rasterised (hayro), both at [`SCALE`] pixels
 //! a point, and the two are held to the same pages, the same size, and the
 //! same pixels but for the edges of glyphs, which two rasterisers smooth a
 //! little differently.
@@ -21,7 +22,9 @@ use std::sync::Arc;
 
 use flower_doc::Format;
 
-use crate::typeset::{Job, Supply};
+use anyrender::PaintScene;
+
+use crate::typeset::{Job, Picture, Supply};
 
 /// Pixels a point: a phone's screen, about.
 pub const SCALE: f32 = 2.0;
@@ -33,16 +36,21 @@ pub struct Drawn {
     pub rgba: Vec<u8>,
 }
 
-/// `job` as the page view draws it: each page a white sheet, each piece's
-/// SVG over it at the piece's place and the page's width, as
-/// `view.rs` places an `img` (its height the picture's own).
-pub fn view(job: &Job) -> Result<Vec<Drawn>, String> {
-    let laid = crate::typeset::layout_here(job, &HashSet::new())?;
+/// `job` as the page view draws it: each page a white sheet, each piece
+/// over it at its place and the page's width, as `view.rs` places it (an
+/// `img`'s height the picture's own). `svg` for every piece as an SVG, as a
+/// browser's are and those another process set.
+pub fn view(job: &Job, svg: bool) -> Result<Vec<Drawn>, String> {
+    let laid = if svg {
+        crate::typeset::layout_here(job, &HashSet::new())?
+    } else {
+        crate::typeset::layout(job, &HashSet::new())?
+    };
     // A picture is made once for a key; a second piece of it has none.
-    let svgs: HashMap<u128, String> = laid
+    let pictures: HashMap<u128, Picture> = laid
         .tiles
         .iter()
-        .filter_map(|t| Some((t.key, t.svg.clone()?)))
+        .filter_map(|t| Some((t.key, t.picture.clone()?)))
         .collect();
     let opts = resvg::usvg::Options::default();
     let mut out = Vec::new();
@@ -50,13 +58,38 @@ pub fn view(job: &Job) -> Result<Vec<Drawn>, String> {
         let (w, h) = px(page.width, page.height);
         let mut pixmap = resvg::tiny_skia::Pixmap::new(w, h).ok_or("an empty page")?;
         pixmap.fill(resvg::tiny_skia::Color::WHITE);
+        let mut scene = anyrender::Scene::new();
         for t in laid.tiles.iter().filter(|t| t.page == i) {
-            let svg = svgs.get(&t.key).ok_or("a piece with no picture")?;
+            let svg = match pictures.get(&t.key).ok_or("a piece with no picture")? {
+                Picture::Svg(svg) => svg,
+                Picture::Drawn(d) => {
+                    let down = kurbo::Affine::translate((0.0, t.top * f64::from(SCALE)));
+                    scene.append_scene(d.at(f64::from(SCALE)), down);
+                    continue;
+                }
+            };
             let tree = resvg::usvg::Tree::from_str(svg, &opts).map_err(|e| e.to_string())?;
             let s = (t.width as f32 * SCALE) / tree.size().width();
             let at =
                 resvg::tiny_skia::Transform::from_row(s, 0.0, 0.0, s, 0.0, t.top as f32 * SCALE);
             resvg::render(&tree, at, &mut pixmap.as_mut());
+        }
+        if !scene.commands.is_empty() {
+            let drawn = anyrender::render_to_buffer::<anyrender_vello_cpu::VelloCpuImageRenderer, _>(
+                |p| p.append_scene(scene, kurbo::Affine::IDENTITY),
+                w,
+                h,
+            );
+            let size = resvg::tiny_skia::IntSize::from_wh(w, h).ok_or("an empty page")?;
+            let drawn = resvg::tiny_skia::Pixmap::from_vec(drawn, size).ok_or("not a page")?;
+            pixmap.draw_pixmap(
+                0,
+                0,
+                drawn.as_ref(),
+                &Default::default(),
+                Default::default(),
+                None,
+            );
         }
         out.push(Drawn {
             width: w,
@@ -177,8 +210,8 @@ pub fn differ(a: &Drawn, b: &Drawn) -> Differs {
 }
 
 /// Both ways, compared: `Err` naming every page that differs.
-pub fn compare(name: &str, job: &Job, pdf_bytes: Vec<u8>) -> Result<(), String> {
-    let seen = view(job)?;
+pub fn compare(name: &str, job: &Job, svg: bool, pdf_bytes: Vec<u8>) -> Result<(), String> {
+    let seen = view(job, svg)?;
     let max = std::env::var("FLOWER_PARITY_TRACE").is_ok();
     let printed = pdf(pdf_bytes)?;
     let out = std::env::var_os("FLOWER_PARITY_OUT").map(PathBuf::from);
@@ -370,8 +403,10 @@ mod tests {
             let mut d = doc(&src, &dir);
             let job = crate::print::job(&mut d, None, &choices());
             let printed = crate::print::print(&mut d, None, &choices()).expect("a PDF");
-            if let Err(e) = compare(name, &job, printed) {
-                wrong.push(e);
+            for (svg, name) in [(true, format!("{name}-svg")), (false, name.into())] {
+                if let Err(e) = compare(&name, &job, svg, printed.clone()) {
+                    wrong.push(e);
+                }
             }
         }
         let _ = std::fs::remove_dir_all(&dir);
@@ -397,7 +432,7 @@ mod tests {
         };
         let printed = crate::print::print(&mut d, None, &larger).unwrap();
         assert!(
-            compare("larger", &job, printed).is_err(),
+            compare("larger", &job, false, printed).is_err(),
             "a larger size passed"
         );
         let mut roomy = job.clone();
@@ -405,7 +440,10 @@ mod tests {
         supply.rooms.insert(src.find("Paragraph 3,").unwrap(), 60.0);
         roomy.supply = Arc::new(supply);
         let printed = crate::typeset::pdf_here(&roomy).unwrap();
-        assert!(compare("roomy", &job, printed).is_err(), "a room passed");
+        assert!(
+            compare("roomy", &job, false, printed).is_err(),
+            "a room passed"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

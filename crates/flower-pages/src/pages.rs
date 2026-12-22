@@ -26,7 +26,7 @@ use flower_doc_editor::{Directive, Editor, Pointer, ZoomCommand};
 use twig_export::pdf::Glyph;
 
 use crate::Host;
-use crate::geometry::{Geometry, PageLines, Piece, Sheet};
+use crate::geometry::{Geometry, Look, PageLines, Piece, Sheet};
 use crate::pdf::Type;
 use crate::typeset::{Found, Supply};
 use crate::unseen::{Probe, Unseen};
@@ -108,7 +108,7 @@ pub struct Pages {
     /// Which setting of the pages is on show, counting up.
     set: Cell<u64>,
     /// The pictures of the pieces on show, by key.
-    pictures: RefCell<HashMap<u128, Rc<str>>>,
+    pictures: RefCell<HashMap<u128, Look>>,
     /// The source the pages on show were set from: until the pages of an
     /// edit are set, the caret is drawn through the edit onto these.
     laid: RefCell<Rc<str>>,
@@ -171,11 +171,11 @@ struct Setting {
 
 /// The pages as the worker sets them, for the view to take on its turn:
 /// each page's size, the lines of their glyphs, and their pieces, each with
-/// its picture as a `data:` URL if the window had none of its key.
+/// its picture, as it is drawn, if the window had none of its key.
 struct Set {
     sheets: Vec<Sheet>,
     geometry: Geometry,
-    pieces: Vec<(crate::typeset::Tiled, Option<String>)>,
+    pieces: Vec<(crate::typeset::Tiled, Option<Look>)>,
 }
 
 /// What a setting answers: the source it was set from, and the pages.
@@ -795,19 +795,19 @@ impl Pages {
             let pieces = set
                 .pieces
                 .into_iter()
-                .filter_map(|(t, url)| {
-                    let url = match url {
-                        Some(u) => Rc::from(u),
+                .filter_map(|(t, look)| {
+                    let look = match look {
+                        Some(l) => l,
                         None => kept.get(&t.key).or_else(|| pictures.get(&t.key)).cloned()?,
                     };
-                    kept.insert(t.key, Rc::clone(&url));
+                    kept.insert(t.key, look.clone());
                     Some(Piece {
                         page: t.page,
                         top: t.top,
                         height: t.height,
                         width: t.width,
                         key: t.key,
-                        url,
+                        look,
                     })
                 })
                 .collect();
@@ -1198,8 +1198,8 @@ fn set(
                 .pieces
                 .into_iter()
                 .map(|mut t| {
-                    let url = t.svg.take().map(|svg| data_url(&svg));
-                    (t, url)
+                    let look = t.picture.take().map(Look::from);
+                    (t, look)
                 })
                 .collect(),
         });
@@ -1271,8 +1271,8 @@ fn set(
             .tiles
             .into_iter()
             .map(|mut t| {
-                let url = t.svg.take().map(|svg| data_url(&svg));
-                (t, url)
+                let look = t.picture.take().map(Look::from);
+                (t, look)
             })
             .collect();
         Set {
@@ -1791,14 +1791,9 @@ mod tests {
         assert_eq!(layout.pages.len(), 1);
         assert_eq!(layout.tiles.len(), 2, "the heading and the paragraph");
         for t in &layout.tiles {
-            let svg = t.svg.as_deref().expect("a picture for a key not known");
-            let url = data_url(svg);
-            let b64 = url.strip_prefix("data:image/svg+xml;base64,").unwrap();
-            let bytes = base64::engine::general_purpose::STANDARD
-                .decode(b64)
-                .unwrap();
-            // It fills the box it is drawn in, rounded or not.
-            assert!(bytes.starts_with(b"<svg preserveAspectRatio=\"none\""));
+            // Of writing alone: the renderer's to draw.
+            let picture = t.picture.as_ref();
+            assert!(matches!(picture, Some(crate::typeset::Picture::Drawn(_))));
             assert_eq!(t.width, 612.0);
         }
         // A key the window has is sent with no picture.
@@ -1821,7 +1816,7 @@ mod tests {
             &known,
         )
         .expect("a layout");
-        assert!(again.tiles.iter().all(|t| t.svg.is_none()));
+        assert!(again.tiles.iter().all(|t| t.picture.is_none()));
 
         let pages = layout.pages.clone();
         let g = Geometry::new(&[(pages[0].height, pages[0].glyphs.clone())], &[]);

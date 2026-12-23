@@ -229,7 +229,7 @@ pub const CSS: &str = "
 .pages .piece { position: absolute; display: block; pointer-events: none; }
 .pages .card { position: absolute; overflow: hidden; }
 .pages .card > div { transform-origin: 0 0; }
-.pages .caret { position: absolute; width: 1.5px; background: #1d4ed8; }
+.pages .caret { position: absolute; width: 2px; background: #1d4ed8; }
 .pages .selected { position: absolute; background: rgba(37, 99, 235, 0.25); }
 .pages .grip { position: absolute; width: 2px; background: #2563eb; pointer-events: none; }
 .pages .knob { position: absolute; width: 10px; height: 10px; border-radius: 5px;

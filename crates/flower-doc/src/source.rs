@@ -2,11 +2,10 @@
 //! than as rendered text.
 //!
 //! [`crate::View::Wysiwyg`] resolves the document's markup away and styles what
-//! is left; [`crate::View::Source`] shows the markup itself, and until now
-//! showed it unstyled. This module is the missing half: a [`SourceMap`] of
-//! styled byte ranges over `Doc::source`, so a frontend painting raw source can
-//! tell a heading from its `# `, a link from its destination, and a fence from
-//! the code inside it.
+//! is left; [`crate::View::Source`] shows the markup itself. This module styles
+//! it: a [`SourceMap`] of styled byte ranges over `Doc::source`, so a frontend
+//! painting raw source can tell a heading from its `# `, a link from its
+//! destination, and a fence from the code inside it.
 //!
 //! # Why this and not a syntax-highlighting library
 //!

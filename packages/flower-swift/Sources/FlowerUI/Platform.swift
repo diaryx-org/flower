@@ -1,8 +1,8 @@
 //  Platform.swift
 //
 //  The thin AppKit⇄UIKit shim that lets the rest of FlowerUI stay platform-
-//  neutral. Colours are the only place macOS and iOS truly diverge for a
-//  SwiftUI tree view; everything above this file is written once.
+//  neutral. Colours are the only place macOS and iOS truly diverge here;
+//  everything above this file is written once.
 
 import SwiftUI
 

@@ -3,7 +3,7 @@
 //! winit focuses the canvas as a finger comes down, and
 //! the page's field takes the focus straight back (`field.rs`). On a phone
 //! a field focused under a finger raises the keyboard, so every touch
-//! raised it, and a scroll was cut short by the window it shrank. So a
+//! would raise it, and a scroll be cut short by the window it shrinks. So a
 //! finger that comes down while no keyboard is up leaves the keys with
 //! the canvas, and the field takes them when the finger comes up where it
 //! went down, on the document: a tap there is what asks for the keyboard,

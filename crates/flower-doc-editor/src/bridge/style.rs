@@ -1,14 +1,13 @@
-//! A glyph's toolkit-agnostic [`Style`] as CSS — the same job
-//! `leaf-ratatui`'s `style.rs` does for a terminal cell, and that
-//! `leaf-web`'s `editor.js` does for a `<span>`.
+//! A glyph's toolkit-agnostic [`Style`] as CSS.
 //!
-//! Two halves, for the reason the measurements in README.md turn on: a
-//! **class** for everything a stylesheet can say once (the roles, the syntax
-//! tokens, the emphasis flags), and an **inline style** only for what varies
-//! per run. A class is a short, shared string, so a run that differs from its
-//! neighbour costs one `set_attribute` of a few bytes rather than a rebuilt
-//! declaration list — and runs with the same role compare equal, which is what
-//! lets a row memoize.
+//! Two halves, for the reason the measurements in
+//! `spikes/dioxus-widget/README.md` turn on: a **class** for everything a
+//! stylesheet can say once (the roles, the syntax tokens, the emphasis
+//! flags), and an **inline style** only for what varies per run. A class is a
+//! short, shared string, so a run that differs from its neighbour costs one
+//! `set_attribute` of a few bytes rather than a rebuilt declaration list —
+//! and runs with the same role compare equal, which is what lets a row
+//! memoize.
 
 use flower_doc::{Baseline, MarkColor, Role, Style, Token};
 
@@ -95,16 +94,13 @@ fn token_class(t: Token) -> &'static str {
     }
 }
 
-/// The stylesheet the classes above are written against. A spike's worth of it
-/// — enough that the rendered document is legible in a browser and that the
-/// class strings are real, not enough to be a theme.
+/// The stylesheet the classes above are written against.
 ///
 /// Every colour is a custom property, set once for a light appearance and
 /// once for a dark one (`prefers-color-scheme`, which a browser, a webview
-/// and Blitz all answer from the system's). The values are the Swift
-/// editor's (`LeafUI/Platform.swift`'s `Palette`): AppKit's semantic colours
-/// as each appearance resolves them, its syntax pairs, and its highlighter
-/// washes — the system colours at 28%.
+/// and Blitz all answer from the system's). The values are AppKit's semantic
+/// colours as each appearance resolves them, a light and dark pair for each
+/// syntax class, and the highlighter washes — the system colours at 28%.
 pub const STYLESHEET: &str = r#"
 :root {
   color-scheme: light dark;

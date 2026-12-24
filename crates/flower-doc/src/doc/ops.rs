@@ -5,7 +5,7 @@
 //! bold over a word is two inserts and the word kept, and the span asked for
 //! a keystroke. [`refresh`](Doc::refresh), the funnel every change comes
 //! through, folds them in order into one list against the text the host last
-//! took. A host sends that list where it sent the whole body, and a replica
+//! took. A host sends that list in place of the whole body, and a replica
 //! that holds the same text applies it with [`twig::Op::apply`].
 
 use super::*;

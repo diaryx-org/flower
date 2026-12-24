@@ -10,11 +10,11 @@
 //! `apps/flower` answers all of them but where pictures are.
 //!
 //! The clipboard gestures themselves — what Copy, Cut and Paste do to the
-//! document — are here, over the host's raw clipboard. Both flavors travel, as
-//! leaf-swift publishes them: the source slice as `text/plain`, and
-//! [`Doc::selection_html`] as `text/html`, so a paste into Mail or Docs keeps
-//! its formatting. A paste prefers the HTML and falls back to the text, which
-//! is [`Doc::paste_html`]'s own contract. A webview would need the `paste`
+//! document — are here, over the host's raw clipboard. Both flavors travel:
+//! the source slice as `text/plain`, and [`Doc::selection_html`] as
+//! `text/html`, so a paste into Mail or Docs keeps its formatting. A paste
+//! prefers the HTML and falls back to the text, which is
+//! [`Doc::paste_html`]'s own contract. A webview would need the `paste`
 //! event's `DataTransfer` for these; native has no such restriction.
 
 use std::cell::Cell;
@@ -155,9 +155,9 @@ pub trait Host {
     /// A reader followed a footnote reference — a ⌘-click, a tap, a click on
     /// a page only to be read — or the phrase written against one: show the
     /// note where they are, a card beside the reference, and answer `true`;
-    /// or answer `false` (the default) and the caret goes down to the note,
-    /// as it always has. `note.reference` is where to put a card
-    /// ([`Editor::drawn_rect_of`] finds it on the screen).
+    /// or answer `false` (the default) and the caret goes down to the note.
+    /// `note.reference` is where to put a card ([`Editor::drawn_rect_of`]
+    /// finds it on the screen).
     fn footnote(&self, ed: &Editor, note: &flower_doc::FootnoteRef) -> bool {
         let _ = (ed, note);
         false
@@ -180,7 +180,7 @@ pub trait Host {
 
     /// The host's own reading of a picture, video or audio source in `doc`
     /// — `dest` as written, `![alt](dest)` — answered on the spot: the file on
-    /// disk it names. leaf-swift's `onLocateMedia`.
+    /// disk it names.
     ///
     /// Asked first. `None` (the default) is no opinion, and the editor's own
     /// reading stands: an absolute path or a `file:` URL as it is, a relative
@@ -191,11 +191,11 @@ pub trait Host {
     /// a chip with the alt text.
     ///
     /// A path, not a URL, because the editor reads the file's header for the
-    /// box's size before Blitz decodes it (as a `file://` URL). Asked on every
-    /// repaint, for every block, while the document is borrowed; the editor
-    /// measures each path once, so an answer only has to be quick. Like
-    /// LeafUI, the editor never touches the network: a remote source is the
-    /// host's to fetch, and to answer here with the file it fetched to.
+    /// box's size before Blitz decodes it (as a `file://` URL). Asked on
+    /// every repaint, for every block, while the document is borrowed; the
+    /// editor measures each path once, so an answer only has to be quick. The
+    /// editor never touches the network: a remote source is the host's to
+    /// fetch, and to answer here with the file it fetched to.
     fn locate_media(&self, doc: &Doc, dest: &str) -> Option<PathBuf> {
         let _ = (doc, dest);
         None

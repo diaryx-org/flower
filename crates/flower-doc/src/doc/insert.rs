@@ -128,11 +128,11 @@ impl Doc {
     /// just past the inserted image.
     ///
     /// Both halves go through twig (`insert_literal` for the alt text,
-    /// `insert_image` for the image), so neither is spelled here. That used to be a
-    /// `format!`, and it was wrong the first time an app inserted a real filename:
-    /// Markdown ends a destination at the first space, so `![](my photo.png)` is
-    /// not an image at all — and the fix is per-format, since moving into the
-    /// `<…>` form is exactly wrong for Djot, where `<…>` becomes the URL itself.
+    /// `insert_image` for the image), so neither is spelled here. A `format!`
+    /// would be wrong for a filename with a space in it: Markdown ends a
+    /// destination at the first space, so `![](my photo.png)` is not an image
+    /// at all — and the fix is per-format, since moving into the `<…>` form is
+    /// exactly wrong for Djot, where `<…>` becomes the URL itself.
     pub fn insert_image(&mut self, destination: &str, alt: &str) {
         if self.read_only || self.refuse_unsupported("image", Gesture::InsertImage) {
             return;
@@ -186,10 +186,10 @@ impl Doc {
     /// renderer already understands, and what flower's own reader picks back up
     /// through `html_elements` promotion (see [`parse_extensions`]).
     ///
-    /// The one-line spelling needs twig ≥ 2.5.1, which widened CommonMark's
-    /// HTML-block tag list to cover `<video>`/`<audio>`/`<picture>` under
-    /// `html_elements`. Before that only the multi-line form parsed as a block at
-    /// all, and this wrote three lines to work around it.
+    /// The one-line spelling needs twig ≥ 2.5.1, whose HTML-block tag list
+    /// covers `<video>`/`<audio>`/`<picture>` under `html_elements`;
+    /// CommonMark's own list does not, and parses only the multi-line form as a
+    /// block.
     ///
     /// `controls` is always written: a player with no transport is a still frame
     /// the reader can't do anything with. Any selection becomes the element's
@@ -266,8 +266,8 @@ impl Doc {
     }
 
     /// Insert a thematic break at the caret — the toolbar's Horizontal Rule
-    /// button. Spelling and placement are both twig's; flower used to write `---`
-    /// itself, which was the Markdown spelling in a djot document too.
+    /// button. Spelling and placement are both twig's: `---` is Markdown's
+    /// spelling and not djot's.
     ///
     /// A rule is a block, so `insert_thematic_break` alone has nowhere to put one
     /// mid-paragraph and lands it after the caret's whole block. To get a rule
@@ -282,7 +282,7 @@ impl Doc {
     /// would write the separator anyway — a blank line and the empty slot Enter
     /// leaves for the next paragraph, which the rule then lands above and
     /// nothing fills — so there the rule goes straight after the paragraph,
-    /// which is where the split-and-aim was sending it regardless. At the
+    /// which is where the split-and-aim would send it regardless. At the
     /// paragraph's *start* the split is kept, though it parts nothing either:
     /// `|para` becomes `\npara` with the caret on the new blank line, and a
     /// rule aimed at a blank line is written on it (twig ≥ 3.5.2), which is how
@@ -298,10 +298,10 @@ impl Doc {
     /// The caret ends on the line under the rule, which is where the writer
     /// goes on: at the start of the paragraph's second half when the rule
     /// parted one, and otherwise on an empty line opened under the rule — see
-    /// [`stand_under_block`](Self::stand_under_block). It used to be left at
-    /// the end of what twig wrote, which is the rule's own row: the caret was
-    /// drawn beside the rule, and mid-document the next keystroke joined the
-    /// block below.
+    /// [`stand_under_block`](Self::stand_under_block). The end of what twig
+    /// wrote is no place for it: that is the rule's own row, where the caret
+    /// would be drawn beside the rule, and mid-document the next keystroke
+    /// would join the block below.
     pub fn insert_thematic_break(&mut self) {
         if self.read_only || self.refuse_unsupported("thematic break", Gesture::InsertThematicBreak)
         {
@@ -343,10 +343,10 @@ impl Doc {
     /// to, and say whether it was parted.
     ///
     /// The split is counted as a step of its own, so the gesture can fold the
-    /// block it writes next into it. It used to go to twig uncounted: twig
-    /// kept it as a step and flower's count did not, so one Undo took back the
-    /// block and left the paragraph parted, with Undo then reporting nothing
-    /// left to undo.
+    /// block it writes next into it. Uncounted, twig would keep it as a step
+    /// and flower's count would not, so one Undo would take back the block and
+    /// leave the paragraph parted, with Undo then reporting nothing left to
+    /// undo.
     pub(super) fn part_for_block(&mut self, at: usize) -> bool {
         if !self.caret_parts_bare_paragraph() || self.editor.split_block(at).is_err() {
             return false;
@@ -584,7 +584,8 @@ impl Doc {
     /// paragraph), so it writes only the separator — a blank line and the
     /// slot Enter leaves for the paragraph to come — and a block then aimed at
     /// the first half lands above a slot that nothing fills: `para\n` with the
-    /// caret at 4 came out as `para\n\n* * *\n\n\n`. Trailing whitespace counts
+    /// caret at 4 would come out as `para\n\n* * *\n\n\n`. Trailing whitespace
+    /// counts
     /// as nothing ahead, since the split would shed it as the second half's
     /// leading indent and leave the same slot. Which end of the newline a
     /// paragraph's span stops at differs between the formats (Markdown before

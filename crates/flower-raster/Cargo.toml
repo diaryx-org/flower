@@ -11,8 +11,8 @@ description = "CPU rasterization shared by flower frontends: image decode/fit/pa
 [dependencies]
 # Text shaping and glyph rasterization for the oversized-heading rasters.
 cosmic-text = "0.19"
-# Decoding image files to `DynamicImage`s. The same 0.25 line ratatui-image and
-# leaf-gpui pin, so the `image` types line up across one resolved version; it is
+# Decoding image files to `DynamicImage`s. The same 0.25 line ratatui-image
+# pins, so the `image` types line up across one resolved version; it is
 # re-exported so consumers can't accidentally pull a second copy.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
 # SVG rasterization: the `image` codec crate can't decode SVG at all, so a

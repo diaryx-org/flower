@@ -236,8 +236,8 @@ impl Doc {
     /// A table row is a single source line, so the newline-spelled hard break
     /// can't live in a cell. twig spells the in-cell break the format's way
     /// (`<br>` for Markdown) and reparses it as a *semantic* `hard_break`, so the
-    /// break round-trips as structure the renderer reads back as a line — not the
-    /// opaque raw HTML the old raw-splice left behind.
+    /// break round-trips as structure the renderer reads back as a line — not
+    /// as opaque raw HTML.
     ///
     /// Djot has no idiomatic in-cell break, so twig refuses it
     /// (`UnsupportedFormat`) rather than emit a `<br>` that any other djot reader
@@ -247,9 +247,9 @@ impl Doc {
     /// so on the status line. A rollback (`EditConflict`) is swallowed the same.
     ///
     /// Which formats refuse is [`Capabilities::cell_line_break`], and the two
-    /// have to be read together: djot is not the only `false`, and naming it in
-    /// the message was already a guess that HTML — which spells the break as its
-    /// own `<br>` — would have made wrong.
+    /// have to be read together: djot is not the only `false`, so naming it in
+    /// the message would be a guess, and one HTML — which spells the break as
+    /// its own `<br>` — makes wrong.
     pub fn cell_line_break(&mut self) -> bool {
         if self.read_only || !self.caret_in_table() {
             return false;

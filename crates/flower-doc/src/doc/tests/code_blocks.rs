@@ -186,9 +186,9 @@ fn triple_click_selects_a_paragraph_across_its_soft_breaks() {
 #[test]
 fn the_wheel_can_scroll_away_from_a_caret_that_stays_put() {
     // The reader scrolls down past the caret's row. Nothing moved the
-    // caret, so the view must stay where it was put — the old code revealed
-    // the caret every frame, which dragged the view straight back and made
-    // the document unscrollable past the caret.
+    // caret, so the view must stay where it was put — revealing the caret every
+    // frame would drag the view straight back and make the document
+    // unscrollable past the caret.
     let mut d = wysiwyg_doc("scroll_free", "a\n\nb\n\nc\n\nd\n\ne\n");
     d.caret = 0;
     d.follow_caret(0, 3, 9); // first frame: the caret is at the top

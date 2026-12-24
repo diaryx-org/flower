@@ -1,7 +1,6 @@
 //! What the terminal app can be asked to do, as one table: the command menu
 //! (⌃P or F10) is built from it, each item showing the keys that do the same
-//! thing, so the menu is the key reference too. leaf-tui's palette, menus
-//! and key reference come from one table the same way.
+//! thing, so the menu is the key reference too.
 //!
 //! Most commands are the editor's own key bindings (flower-doc-editor's
 //! `input.rs`), carried as the chord they stand for and replayed through

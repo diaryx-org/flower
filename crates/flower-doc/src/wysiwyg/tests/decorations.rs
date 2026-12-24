@@ -2,10 +2,9 @@ use super::*;
 
 #[test]
 fn a_markdown_highlight_is_a_mark_and_a_coloured_one_names_its_colour() {
-    // twig 3.3's `highlight`/`highlight_colors`, which `parse_extensions`
-    // turns on for every flower document: `==text==` is a `mark` in Markdown
-    // and not the literal `==` it used to be, and `==🔴 text==` is one
-    // carrying a colour.
+    // twig's `highlight`/`highlight_colors`, which `parse_extensions` turns on
+    // for every flower document: `==text==` is a `mark` in Markdown and not a
+    // literal `==`, and `==🔴 text==` is one carrying a colour.
     //
     // `doc_built` rather than `map`, deliberately — the extensions are
     // flower's choice, not twig's default, so a test that parsed bare
@@ -33,8 +32,8 @@ fn the_emoji_that_named_a_highlight_is_markup_and_never_drawn() {
 
 #[test]
 fn a_superscript_and_a_subscript_sit_off_the_baseline() {
-    // Regression: both rendered flat, so the toolbar's superscript button
-    // produced markup that looked exactly like the text around it.
+    // Drawn flat, the toolbar's superscript button would produce markup that
+    // looks exactly like the text around it.
     let m = map_djot("H~2~O and x^2^\n");
     assert_eq!(baselines_of(&m, '2'), vec![Baseline::Sub, Baseline::Super]);
     assert_eq!(baselines_of(&m, 'H'), vec![Baseline::Normal]);
@@ -86,8 +85,8 @@ fn a_footnote_references_brackets_are_decoration_and_only_its_label_is_a_stop() 
 
 #[test]
 fn a_task_item_draws_its_box_where_the_bullet_would_be() {
-    // Regression: the `[ ] ` is markup twig consumes — the item's paragraph
-    // content starts past it — so a task item used to render as `• todo`,
+    // The `[ ] ` is markup twig consumes — the item's paragraph content starts
+    // past it — so without a drawn box a task item would render as `• todo`,
     // identical to a plain bullet and with no way to see it was ticked.
     let m = map("- [ ] todo\n- [x] done\n- plain\n");
     assert_eq!(rendered(&m), "☐ todo\n☑ done\n• plain");

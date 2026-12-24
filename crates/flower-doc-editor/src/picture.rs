@@ -31,7 +31,7 @@ use crate::media::GAP;
 use crate::row::{PAD, Pointer, PointerSink, Target, press_mode};
 
 /// The widest a diagram is drawn, so a wide one does not run off the page
-/// at its natural size — the Swift editor's Mermaid fence.
+/// at its natural size.
 pub const MAX_DIAGRAM: f32 = 600.0;
 
 /// The ink a formula is set in: the body text's, `--flower-text`.

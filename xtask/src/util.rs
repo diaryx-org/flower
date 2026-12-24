@@ -12,12 +12,9 @@ use std::process::Command;
 ///
 /// Asked at *runtime*, not baked in with `env!`. The compile-time answer is a
 /// string literal in the binary, and cargo does not rebuild on a path change
-/// alone: moving the checkout (`~/Code/leaf` → `~/diaryx/flower`) carries `target/`
-/// along with it, the stale `xtask` is reused, and every task then reads and
-/// writes a directory that no longer exists. `cargo xtask web` failed that way
-/// with `could not read /Users/adamharris/Code/leaf/packages/0/src` —
-/// naming a path nothing in the checkout mentions, from a tree that was moved
-/// weeks earlier.
+/// alone: moving the checkout carries `target/` along with it, the stale
+/// `xtask` is reused, and every task then reads and writes a directory that no
+/// longer exists.
 ///
 /// Cargo sets `CARGO_MANIFEST_DIR` in the environment of what it runs, so the
 /// alias in `.cargo/config.toml` hands us the truth for free. The walk up from
@@ -194,8 +191,7 @@ mod tests {
 
     /// The root is the checkout the test binary was built from — and, crucially,
     /// a directory that exists. A stale compile-time answer passes the first
-    /// assertion and fails the second, which is the bug this function was
-    /// rewritten to stop.
+    /// assertion and fails the second.
     #[test]
     fn root_is_a_real_checkout() {
         let root = root();

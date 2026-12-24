@@ -11,8 +11,8 @@
 //! is presentation, and presentation belongs to the frontend — a terminal tells
 //! a heading from body text by color because color is all it can vary, while a
 //! GUI varies size and font instead. So each frontend maps a [`Role`] to its own
-//! look: `leaf-tui` turns it into terminal colors, `leaf-gpui` into an `Hsla`
-//! plus a font size and family. Core stays out of that argument.
+//! look: a terminal turns it into terminal colors, a GUI into a color plus a
+//! font size and family. Core stays out of that argument.
 //!
 //! The one place core does carry a paint value is the presentation vocabulary
 //! the author writes by hand: a `data-size` is a *name* ([`SizeStep`]) where a
@@ -132,9 +132,8 @@ pub enum Role {
     /// A hyperlink's visible text (or bare URL/email).
     Link,
     /// Highlighted / marked text (`==mark==`), carrying the colour the author
-    /// named if they named one. `None` is a plain highlight — the only kind
-    /// there was before twig grew Obsidian's `==🔴 red==` spelling, and
-    /// still the only kind a format without the colour extension can produce.
+    /// named if they named one. `None` is a plain highlight — the only kind a
+    /// format without the colour extension can produce.
     Mark(Option<MarkColor>),
     /// A list item's bullet or number — synthetic decoration, not authored text.
     ListMarker,
@@ -255,9 +254,9 @@ impl MarkColor {
     /// the one triple [`TextColor`] reads back as the name rather than as an
     /// exact colour, so the theme keeps both of its inks for it.
     ///
-    /// The mid-tones `presentation.css` has always fallen back to, each clearing
-    /// 4:1 against white and against a near-black page: a renderer that is not
-    /// flower draws this one ink in both appearances, and it has to read in both.
+    /// Mid-tones, each clearing 4:1 against white and against a near-black
+    /// page: a renderer that is not flower draws this one ink in both
+    /// appearances, and it has to read in both.
     pub const fn hex(self) -> &'static str {
         match self {
             Self::Red => "#d24b3f",
@@ -300,8 +299,8 @@ impl MarkColor {
 }
 
 /// How a block's lines are set across the measure — the one presentation
-/// property an author reaches for before any other, and the only one of the
-/// six whose vocabulary is a *class* rather than a `data-` key.
+/// property an author reaches for before any other. Written as CSS's
+/// `text-align`; flower 0.2 wrote it as a `class` token, which is still read.
 ///
 /// A `class` is a space-separated token list in every format flower opens, and
 /// this reads the one token it knows and leaves the rest: a paragraph that
@@ -320,8 +319,7 @@ pub enum Align {
 }
 
 impl Align {
-    /// The alignment a block's attributes name, if any — the first token of
-    /// `class` that is one of the three, in source order.
+    /// The alignment a block's attributes name, if any.
     ///
     /// Takes the attribute list rather than the node for [`MarkColor`]'s
     /// reason: this module stays free of twig as well as of any toolkit, and
@@ -408,8 +406,7 @@ pub enum LineSpacing {
 }
 
 impl LineSpacing {
-    /// The spacing a block's attributes name, if any — twig records it under
-    /// `data-line-height`.
+    /// The spacing a block's attributes name, if any.
     pub fn from_attrs(attrs: &[(String, Option<String>)]) -> Option<Self> {
         LineHeight::from_attrs(attrs)?.step()
     }
@@ -486,8 +483,7 @@ pub enum SizeStep {
 }
 
 impl SizeStep {
-    /// The size a run's or block's attributes name, if any — twig records it
-    /// under `data-size`.
+    /// The size a run's or block's attributes name, if any.
     pub fn from_attrs(attrs: &[(String, Option<String>)]) -> Option<Self> {
         FontSize::from_attrs(attrs)?.step()
     }
@@ -593,8 +589,7 @@ pub enum FontFamily {
 }
 
 impl FontFamily {
-    /// The face a run's or block's attributes name, if any — twig records it
-    /// under `data-font`.
+    /// The face a run's or block's attributes name, if any.
     pub fn from_attrs(attrs: &[(String, Option<String>)]) -> Option<Self> {
         FontFace::from_attrs(attrs)?.generic()
     }
@@ -647,15 +642,13 @@ impl FontFamily {
 //
 // Each of the four run- and block-level properties gets an *open* type beside
 // its closed enum: the name, or the measurement the name cannot be. The enums
-// above are unchanged and still the menus' first offer — a name is portable
-// and a value is exact, and the author who takes the second takes the
-// portability cost knowingly.
+// above are the menus' first offer — a name is portable and a value is exact,
+// and the author who takes the second takes the portability cost knowingly.
 //
 // Each open type reads its own key with `from_attrs`, tries the **name first**
 // and the value second, and spells what it holds back with `name()`. A value
 // the grammar does not cover — `huge`, `14px`, `rgb(…)`, `1.3em` — answers
-// `None` exactly as it did before these types existed: carried untouched by the
-// document and drawn at the theme's default.
+// `None`: carried untouched by the document and drawn at the theme's default.
 
 /// A number a presentation value carries, in hundredths — 14 points is `1400`,
 /// a ratio of 1.3 is `130`.
@@ -774,8 +767,7 @@ pub enum FontSize {
 }
 
 impl FontSize {
-    /// The size a run's or block's attributes name, if any — twig records it
-    /// under `data-size`.
+    /// The size a run's or block's attributes name, if any.
     ///
     /// CSS's `font-size` first, and flower 0.2's `data-size` where the `style`
     /// does not declare one. The value grammar is the same either way, because
@@ -861,8 +853,7 @@ pub enum LineHeight {
 }
 
 impl LineHeight {
-    /// The spacing a block's attributes name, if any — twig records it under
-    /// `data-line-height`.
+    /// The spacing a block's attributes name, if any.
     ///
     /// CSS's `line-height` first — a unitless number, which is the one
     /// spelling of a multiple — and flower 0.2's `data-line-height` where the
@@ -898,8 +889,7 @@ impl LineHeight {
     /// for a token outside the grammar, and the two mean opposite things: `1`
     /// is an author asking for the theme's spacing, and `huge` is a typo. A
     /// binding that turns the first into a cleared key and the second into a
-    /// refusal asks this to tell them apart — leaf-wasm's `setLineSpacing`
-    /// does.
+    /// refusal asks this to tell them apart.
     pub fn is_absence(value: &str) -> bool {
         Hundredths::parse(value.trim()).is_some_and(|r| r.hundredths() == Self::SINGLE)
     }
@@ -971,10 +961,9 @@ pub enum TextColor {
 }
 
 impl TextColor {
-    /// The colour a run's or block's attributes name, if any — twig records it
-    /// under `data-color`, the key a `mark` node carries its *highlight's*
-    /// colour under. The two never collide: a `mark` is a `mark` and a span is
-    /// a span.
+    /// The colour a run's or block's attributes name, if any. A `mark` node
+    /// carries its *highlight's* colour under `data-color` too, and the two
+    /// never collide: a `mark` is a `mark` and a span is a span.
     ///
     /// CSS's `color` first, and flower 0.2's `data-color` where the `style` does
     /// not declare one. A `color` that is one of the seven names' own inks
@@ -1089,8 +1078,7 @@ pub enum FontFace {
 }
 
 impl FontFace {
-    /// The face a run's or block's attributes name, if any — twig records it
-    /// under `data-font`.
+    /// The face a run's or block's attributes name, if any.
     ///
     /// CSS's `font-family` first — its first family, unquoted, since a list's
     /// later families are fallbacks for a renderer without the first — and flower
@@ -1245,9 +1233,6 @@ impl FaceTable {
     /// `None` for an id no table knows, which is an id from another map: a
     /// frontend draws that in the theme's body face, and a face that draws as
     /// absence names itself as absence too.
-    ///
-    /// leaf-ffi's and leaf-wasm's `Run::font` are this; leaf-swift's and
-    /// leaf-ratatui's face resolvers can be.
     pub fn spell(&self, face: FaceRef) -> Option<Cow<'_, str>> {
         match face {
             FaceRef::Generic(generic) => Some(Cow::Borrowed(generic.name())),
@@ -1322,8 +1307,7 @@ impl FaceTable {
 /// Only a glyph with [`Role::Code`] carries one, and only in a fenced block
 /// whose info string names a language the bundled grammars know (see
 /// [`crate::syntax`]). Inline `` `code` ``, an indented block, a bare fence, and
-/// a language no grammar covers all carry `None`, and draw in the code colour
-/// exactly as they did before this existed.
+/// a language no grammar covers all carry `None`, and draw in the code colour.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Token {
     /// Brackets, operators, separators — `punctuation.*`. The quietest class:
@@ -1416,8 +1400,7 @@ impl Token {
 /// because unlike bold-and-italic these do not compose: a glyph is raised, or
 /// lowered, or neither, and two flags would let a caller ask for both.
 ///
-/// A frontend that ignores this draws every glyph on the normal baseline, which
-/// is what every frontend did before the variant existed.
+/// A frontend that ignores this draws every glyph on the normal baseline.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Baseline {
     /// The ordinary text baseline.
@@ -1433,8 +1416,7 @@ pub enum Baseline {
 /// A glyph's style: a typographic [`Role`] plus the compositional emphasis flags
 /// the author wrote. Deliberately *no* color — that is a frontend's call, keyed
 /// on the [`Role`]. Builder methods (`.bold`, `.italic`, …) mirror the shape of
-/// ratatui's `Style` so the WYSIWYG builder reads the same as it did before the
-/// split.
+/// ratatui's `Style`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Style {
     pub bold: bool,
@@ -1446,17 +1428,15 @@ pub struct Style {
     /// Which line the glyph sits on — [`Baseline::Normal`] for ordinary text.
     pub baseline: Baseline,
     /// What a code glyph is to its language — `None` for every glyph outside a
-    /// highlighted fenced block, which is every glyph there was before syntax
-    /// highlighting. Only meaningful beside [`Role::Code`]; a frontend that
-    /// ignores it draws code in one colour, as every frontend once did.
+    /// highlighted fenced block. Only meaningful beside [`Role::Code`]; a
+    /// frontend that ignores it draws code in one colour.
     pub token: Option<Token>,
     /// How large this run is set — the author's `data-size` as a step or a
-    /// point size, and `None` for the theme's own size, which is every glyph
-    /// there was before the presentation vocabulary.
+    /// point size, and `None` for the theme's own size.
     ///
     /// Read at both levels, the nearer winning: a span's `data-size` inside a
     /// block carrying its own applies to the span. A frontend that ignores it
-    /// draws one size, as `leaf-ratatui` does — a cell has one size.
+    /// draws one size, as a terminal does — a cell has one size.
     pub size: Option<FontSize>,
     /// The face this run is set in — the author's `data-font` as a generic or
     /// as an id into the map's [`FaceTable`], and `None` for the theme's body
@@ -1762,11 +1742,11 @@ mod tests {
         assert_eq!(face("Garamond").unwrap().generic(), None);
     }
 
-    /// A value outside the grammar is what it was before the vocabulary opened:
-    /// `None` here, carried untouched by the document, and drawn at the theme's
-    /// default. `px` is a screen's unit and a document is not a screen; the
-    /// relative units are what the steps already are; and a colour function is
-    /// a CSS parser flower is not going to become.
+    /// A value outside the grammar is `None` here, carried untouched by the
+    /// document, and drawn at the theme's default. `px` is a screen's unit and
+    /// a document is not a screen; the relative units are what the steps
+    /// already are; and a colour function is a CSS parser flower is not going
+    /// to become.
     #[test]
     fn a_value_outside_the_grammar_is_carried_and_not_guessed_at() {
         for v in ["huge", "14px", "1.3em", "14", "pt", "-14pt", "0pt", ""] {

@@ -316,9 +316,9 @@ fn append_media_needs_no_separator_after_a_blank_line_or_in_an_empty_document() 
 #[test]
 fn insert_media_spells_a_video_as_html_and_reads_it_back_as_a_block() {
     // The round trip is the point: it's no use writing markup the reader
-    // can't pick up again. This is the pair that only holds from twig 2.5.1
-    // on — before it, the one-line form went in fine and came back as a
-    // paragraph of raw tags, publishing no media at all.
+    // can't pick up again. This is the pair that only holds from twig 2.5.1 on
+    // — an older one takes the one-line form for a paragraph of raw tags,
+    // publishing no media at all.
     let mut d = doc_with("vid_rt", "\n");
     d.caret = 0;
     d.insert_media(MediaKind::Video, "clip.mp4", "a clip");

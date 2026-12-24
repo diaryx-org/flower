@@ -66,9 +66,9 @@ fn fixture_path(file_name: &str) -> PathBuf {
     p
 }
 
-// Source-view document for the source-behaviour tests. `Doc::open` now
-// defaults to WYSIWYG (flower's default view), so pin the source view here;
-// `wysiwyg_doc` builds the rich-text variant on top of this.
+// Source-view document for the source-behaviour tests. `Doc::open` defaults to
+// WYSIWYG (flower's default view), so pin the source view here; `wysiwyg_doc`
+// builds the rich-text variant on top of this.
 fn doc_with(name: &str, body: &str) -> Doc {
     doc_in(View::Source, name, body)
 }
@@ -114,10 +114,8 @@ fn walk_right(d: &mut Doc) -> Vec<usize> {
 /// The node the source parses as at `caret` — what confirms an inserted
 /// `---` actually reads back as a rule, not stray text or a setext heading.
 ///
-/// The *narrowest* node covering the offset. Every ancestor covers it too,
-/// and since twig 2.8 that includes the `doc` root, which now carries a real
-/// span (it reported none before, so taking the first match used to land on
-/// the block by luck and now always answers `"doc"`).
+/// The *narrowest* node covering the offset. Every ancestor covers it too, the
+/// `doc` root included, so taking the first match would always answer `"doc"`.
 fn kind_at(d: &mut Doc, caret: usize) -> Option<Kind> {
     d.nodes()
         .into_iter()

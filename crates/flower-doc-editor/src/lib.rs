@@ -1,5 +1,5 @@
 //! flower-doc-editor — an **embeddable** editor widget for Dioxus's native backend
-//! (`dioxus-native` 0.8.0-alpha.3, Blitz): an HTML/CSS renderer on wgpu, with
+//! (`dioxus-native` 0.8.0-alpha.4, Blitz): an HTML/CSS renderer on wgpu, with
 //! no webview and no browser engine.
 //!
 //! A host makes an [`Editor`] with [`use_editor`] in its component, puts
@@ -33,8 +33,7 @@
 //! `FLOWER_OUTLINE=1` outlines every visual line and run.
 //!
 //! Underneath the markup is [`bridge`]: the glyph→run coalescing, the class
-//! mapping and the frame delta, from the virtual-DOM spike
-//! (`spikes/dioxus-widget`), which name no Dioxus type.
+//! mapping and the frame delta, which name no Dioxus type.
 //!
 //! Two things a host should know, both from Blitz rather than from the editor:
 //!

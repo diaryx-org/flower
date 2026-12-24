@@ -118,7 +118,7 @@ fn an_empty_paragraph_between_blocks_renders_its_own_rows() {
 #[test]
 fn a_tight_block_boundary_still_gets_one_separator() {
     // A heading directly above text (no blank line between) keeps the single
-    // conventional separator row, as before.
+    // conventional separator row.
     let m = map("# H\ntext\n");
     let text: Vec<String> = m
         .rows
@@ -156,8 +156,8 @@ fn an_escaped_hash_stays_a_paragraph_and_shows_the_hash() {
 fn a_tight_nested_list_hangs_its_sublist_directly_under_the_item() {
     // A list item's own text and the sub-list nested under it are written on
     // adjacent source lines, so the rich view butts them together — no
-    // fabricated blank row. Regression: the synthetic "breathe" separator
-    // used to open a gap between `• a` and its `  ◦ b`.
+    // fabricated blank row, no synthetic "breathe" separator between
+    // `• a` and its `  ◦ b`.
     assert_eq!(rendered(&map("- a\n  - b\n")), "• a\n  ◦ b");
 }
 
@@ -173,8 +173,8 @@ fn a_loose_nested_list_keeps_its_real_blank_line() {
 #[test]
 fn a_code_block_in_a_list_item_wears_one_marker() {
     // The item's marker goes on the block's first line and its indent on
-    // the rest, as a wrapped paragraph's rows do. Every line wore the
-    // marker once, so a two-line block in an item read as two items.
+    // the rest, as a wrapped paragraph's rows do. With the marker on every
+    // line, a two-line block in an item would read as two items.
     assert_eq!(
         rendered(&map("- ```\n  one\n  two\n  ```\n")),
         "• one\n  two"
@@ -213,9 +213,9 @@ fn an_items_later_rows_wear_its_marker_as_a_blank_indent() {
 
 #[test]
 fn a_code_block_in_a_quote_draws_no_row_for_its_closing_fence() {
-    // The gutter is the same on every row. The closing fence is markup,
-    // and drew an empty quoted line under the code as if the writer had
-    // typed one, at the end of the document or before more.
+    // The gutter is the same on every row. The closing fence is markup, and
+    // draws no empty quoted line under the code as if the writer had typed one,
+    // at the end of the document or before more.
     assert_eq!(
         rendered(&map("> ```\n> one\n> two\n> ```\n")),
         "│ one\n│ two"
@@ -256,10 +256,10 @@ fn frontmatter_is_hidden_and_the_document_opens_into_its_content() {
 #[test]
 fn a_frontmatter_only_document_puts_the_floor_after_the_frontmatter() {
     // Nothing to render, so the caret floor is the end of the hidden
-    // frontmatter — not 0, which is *before* the opening `---` and made the
-    // first keystroke in a fresh metadata-only note land ahead of it. And
-    // the frontmatter's own newlines are not trailing blank lines: they used
-    // to open phantom rows at offsets 1..4, inside the metadata.
+    // frontmatter — not 0, which is *before* the opening `---` and would make
+    // the first keystroke in a fresh metadata-only note land ahead of it. And
+    // the frontmatter's own newlines are not trailing blank lines: counted,
+    // they would open phantom rows at offsets 1..4, inside the metadata.
     let src = "---\ntitle: 2026-08-29\nid: f8s32cd\n---\n";
     let m = map(src);
     assert_eq!(m.content_start, src.len(), "floor must clear the metadata");
@@ -338,10 +338,9 @@ fn a_headings_trailing_space_is_a_caret_stop_too() {
 
 #[test]
 fn a_table_cells_trailing_padding_is_not_mistaken_for_block_trailing_space() {
-    // A cell's own `span` is the whole row, so the trailing-whitespace
-    // recovery must not run for cells or it would swallow the `│` delimiters
-    // and neighbours between the cell text and the row's end. The grid stays
-    // exactly as before.
+    // A cell's own `span` runs from pipe to pipe, so the trailing-whitespace
+    // recovery must not run for cells or it would add the source's padding to
+    // the padding the grid draws.
     let text = rendered(&map(TABLE));
     assert!(
         text.contains("│ Pear │   3 │"),
@@ -351,11 +350,11 @@ fn a_table_cells_trailing_padding_is_not_mistaken_for_block_trailing_space() {
 
 #[test]
 fn a_click_below_the_last_row_lands_on_the_last_stop_not_offset_zero() {
-    // A drag into the empty space under a short document used to resolve to
-    // offset 0 — the wrong direction, and not even a caret stop when the
-    // document opens on hidden frontmatter (its `content_start` floor is not
-    // a stop), which crashed the caret invariant. It now lands on the last
+    // A drag into the empty space under a short document lands on the last
     // stop: the end of the document, where dragging downward should reach.
+    // Offset 0 is the wrong direction, and not even a caret stop when the
+    // document opens on hidden frontmatter (its `content_start` floor is not a
+    // stop), which breaks the caret invariant.
     let fm = "---\ntitle: n\n---\n";
     let m = map(&format!("{fm}# Hi\n\nbody\n"));
     let below = m.num_rows() + 5;

@@ -1,5 +1,4 @@
-//! IME composition and dead keys: README.md's "What it would take", item 3,
-//! for the native backend.
+//! IME composition and dead keys, for the native backend.
 //!
 //! A webview editor needs `onbeforeinput` and the composition events, which
 //! `dioxus-html` does not have. Native needs neither: winit reports the

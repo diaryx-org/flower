@@ -379,7 +379,7 @@ impl Doc {
         Some((side, span))
     }
 
-    /// A delete key pressed at one of a block picture's or a block flower
+    /// A delete key pressed at one of a block picture's or a block leaf
     /// directive's two caret stops, handled as the block being an *atom* rather
     /// than a run of bytes. Returns whether the key was consumed.
     ///
@@ -390,9 +390,9 @@ impl Doc {
     /// for: Backspace at the stop past `![](p.png)` removes the closing paren, and
     /// a photo becomes the literal text `![](p.png`. That is how a picture goes
     /// missing from a document with nobody having touched it — the same
-    /// dissolution [`open_paragraph_at_block_edge`](Self::open_paragraph_at_block_edge)
-    /// prevents from the typing side, and it cost this repository's own test vault
-    /// a photo before it was found.
+    /// dissolution
+    /// [`open_paragraph_at_block_edge`](Self::open_paragraph_at_block_edge)
+    /// prevents from the typing side.
     ///
     /// So the key aimed *at* the picture deletes the picture, whole — Backspace
     /// when it is behind the caret, Delete when it is in front — which is what
@@ -644,9 +644,9 @@ impl Doc {
     /// grew: the two delimiters are the same length only in some spellings.
     /// `**`…`**` splits evenly around its content, but `<u>`…`</u>` and
     /// `<strong>`…`</strong>` close with one byte more than they open, and
-    /// halving the growth put the content's end one byte inside the closing
-    /// tag — so the caret the typing path leaves there wrote the next character
-    /// into the tag itself: `x` then `y` under ⌘U was `<u>x<y/u>`.
+    /// halving the growth would put the content's end one byte inside the
+    /// closing tag — so the caret the typing path leaves there would write the
+    /// next character into the tag itself: `x` then `y` under ⌘U, `<u>x<y/u>`.
     fn wrap_span(&mut self, s: usize, e: usize, kind: InlineKind) -> (usize, usize) {
         // The read-only gate — this door reaches twig without the splice.
         if self.read_only {
@@ -659,8 +659,8 @@ impl Doc {
                 self.dirty = self.source != self.clean_source;
                 self.wrapped_content(&change.new, e - s, kind)
             }
-            // Unsupported here (e.g. mark on Markdown): leave the text unwrapped
-            // rather than lose the keystroke.
+            // Unsupported here (e.g. superscript on Markdown): leave the text
+            // unwrapped rather than lose the keystroke.
             Err(e2) => {
                 self.status = Some(format!("{kind:?}: {e2}"));
                 (s, e)

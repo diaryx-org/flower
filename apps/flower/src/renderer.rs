@@ -1,11 +1,8 @@
 //! The renderer the app's windows draw with: dioxus-native's own, Blitz's
 //! `vello-gpu` on wgpu, in a window and in a browser's canvas alike.
 //!
-//! Until Blitz's fork drew `vello-gpu`'s glyphs from an atlas the windows
-//! drew with classic Vello, built here with area antialiasing in place of
-//! dioxus-native's sixteen samples, whose edges read as faintly stepped
-//! beside the system's text. `vello-gpu` covers a pixel by its exact area
-//! as it comes.
+//! `vello-gpu` covers a pixel by its exact area. Classic Vello's sixteen
+//! samples leave edges that read as faintly stepped beside the system's text.
 //!
 //! Shareable as dioxus-native's renderer is: the view and the document's
 //! context hold the same one.

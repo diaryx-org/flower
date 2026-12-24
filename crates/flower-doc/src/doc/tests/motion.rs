@@ -38,9 +38,9 @@ fn motion_handles_a_combining_accent_as_one_character() {
 
 #[test]
 fn vertical_motion_goal_column_survives_a_short_line() {
-    // Regression: re-deriving the column from the clamped position on
-    // every step permanently forgets it once a short line clamps it.
-    // Down through "xy" (2 cols) and into "ghijkl" must return to col 4.
+    // Re-deriving the column from the clamped position on every step would
+    // permanently forget it once a short line clamps it. Down through "xy" (2
+    // cols) and into "ghijkl" must return to col 4.
     let g = |m, f: fn(&mut Doc)| golden("goalcol", m, f);
     assert_eq!(
         g("abcd|ef\nxy\nghijkl\n", |d| {
@@ -94,10 +94,8 @@ fn vertical_motion_on_an_empty_document_is_a_no_op() {
 
 #[test]
 fn vertical_motion_at_the_document_edges_runs_to_them_in_both_views() {
-    // The reproduction, and the disagreement: Down on the last line ran to
-    // the end of the document in the source view — by accident, an
-    // out-of-range row clamping to the end of the string — and did nothing
-    // whatever in the view flower opens in. One rule now, in both.
+    // Down on the last line runs to the end of the document. One rule, in both
+    // views.
     for (view, tag) in VIEWS {
         let mut d = doc_in(view, &format!("edge_{tag}"), "abc");
         d.caret = 1;
@@ -137,8 +135,8 @@ fn vertical_motion_at_the_edges_carries_the_column_across_the_lines_between() {
 
 #[test]
 fn vertical_motion_with_nowhere_to_go_latches_no_goal_column() {
-    // `goal_col.get_or_insert` ran *before* the early return at row 0, so an
-    // Up that did nothing still armed a goal column, and the next Down aimed
+    // The goal column must not be latched before the early return at row 0, or
+    // an Up that did nothing would still arm one, and the next Down would aim
     // at a column the caret had never been in.
     for (view, tag) in VIEWS {
         let mut d = doc_in(view, &format!("noop_goal_{tag}"), "abc\n\ndef");
@@ -158,9 +156,9 @@ fn vertical_motion_with_nowhere_to_go_latches_no_goal_column() {
 }
 
 // ── soft wrap ────────────────────────────────────────────────────────────
-// Every other test here builds the map at 80 columns, where no fixture is
-// long enough to fold. A wrap is where one offset belongs to two rows at
-// once, and it broke everything that asks the caret what row it is on.
+// Every other test here builds the map at 80 columns, where no fixture is long
+// enough to fold. A wrap is where one offset belongs to two rows at once, which
+// everything that asks the caret what row it is on has to settle.
 
 /// The wrapped fixture these cases share, folded at 12 columns into
 /// `one two ` / `three four ` / `five six ` / `seven eight`.
@@ -172,11 +170,10 @@ fn wrapped_doc(name: &str) -> Doc {
 
 #[test]
 fn home_and_end_work_from_a_wrapped_row() {
-    // The reproduction: offset 19 is the `f` of "five", the first character
-    // of the third row — and also the offset the second row ends at. It
-    // resolved to the *second* row, so End aimed at a place the caret was
-    // already in and did nothing, while Home walked backwards onto a row the
-    // caret had left.
+    // Offset 19 is the `f` of "five", the first character of the third row —
+    // and also the offset the second row ends at. Resolved to the *second* row,
+    // End would aim at a place the caret was already in and do nothing, while
+    // Home walked backwards onto a row the caret had left.
     let mut d = wrapped_doc("wrap_home_end");
     d.caret = 19;
     assert_eq!(
@@ -212,9 +209,9 @@ fn end_of_a_wrapped_row_stays_put_when_pressed_again() {
 
 #[test]
 fn vertical_motion_crosses_a_soft_wrap() {
-    // Down aimed at the row below's column 0, an offset that resolved *up*
-    // to the row above's end — so it landed on the offset it already had and
-    // the caret could never leave a paragraph's first row.
+    // Down aims at the row below's column 0. If that offset resolved *up* to
+    // the row above's end, Down would land on the offset it already had and the
+    // caret could never leave a paragraph's first row.
     let mut d = wrapped_doc("wrap_down");
     d.caret = 0;
     for (want, row) in [(8, 1), (19, 2), (28, 3), (39, 3)] {
@@ -349,10 +346,11 @@ fn arrow_without_a_selection_moves_one_character_as_before() {
 
 #[test]
 fn the_caret_crosses_a_soft_break() {
-    // A newline inside a paragraph is a `soft_break`, which twig gives no
-    // span of its own — the space it renders as used to borrow the offset of
-    // the character before it, and a caret can't move without changing
-    // offset. Right must walk clean off the end of the first line.
+    // A newline inside a paragraph is a `soft_break`, which twig gives no span
+    // of its own — if the space it renders as borrowed the offset of the
+    // character before it, the caret would stall there, since it can't move
+    // without changing offset. Right must walk clean off the end of the first
+    // line.
     let mut d = wysiwyg_doc("soft_break_walk", "one two\nthree four\n");
     d.caret = 0;
     let seen = walk_right(&mut d);
@@ -395,8 +393,9 @@ fn the_caret_still_crosses_a_preserved_soft_break() {
 
 #[test]
 fn the_caret_walks_a_code_block() {
-    // Every glyph of a code block used to map to the block's start, so the
-    // whole block was a single offset and the caret couldn't move inside it.
+    // Every glyph of a code block maps to its own source byte. Mapped to the
+    // block's start, the whole block would be a single offset the caret
+    // couldn't move inside.
     let src = "```rust\nlet x = 1;\nfn f() {}\n```\n";
     let mut d = wysiwyg_doc("code_walk", src);
     d.caret = 0;
@@ -434,8 +433,8 @@ fn the_caret_walks_an_indented_code_block() {
 #[test]
 fn the_caret_leaves_a_tight_heading() {
     // "# H" with text directly under it: the heading row's end and the
-    // separator row's end are the same offset. Right used to find the
-    // separator's copy, set the caret to where it already was, and stop.
+    // separator row's end are the same offset. Finding the separator's copy,
+    // Right would set the caret to where it already was, and stop.
     let mut d = wysiwyg_doc("tight_heading_walk", "# H\ntext\n");
     d.caret = 2; // the "H"
     let seen = walk_right(&mut d);
@@ -451,10 +450,10 @@ fn the_caret_leaves_a_tight_heading() {
 
 #[test]
 fn the_caret_skips_the_gap_between_two_paragraphs() {
-    // The blank line between two paragraphs is the boundary itself. The
-    // caret used to be able to sit on it, and typing there landed in the
-    // previous paragraph — "A\n\nB" became "A\nx\nB", one paragraph with a
-    // soft break, so the text visibly snapped back up.
+    // The blank line between two paragraphs is the boundary itself, and no
+    // place for the caret: typing there would land in the previous paragraph —
+    // "A\n\nB" becoming "A\nx\nB", one paragraph with a soft break, the text
+    // visibly snapping back up.
     let mut d = wysiwyg_doc("gap_skip", "A\n\nB\n");
     d.caret = 1; // the end of "A"
     d.move_right(false);

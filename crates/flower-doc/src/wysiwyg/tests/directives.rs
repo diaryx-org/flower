@@ -40,11 +40,9 @@ fn a_directive_container_is_tinted_and_labeled_on_its_first_row() {
 
 #[test]
 fn a_bare_word_directive_is_labeled_same_as_dot_classes() {
-    // diaryx_core::visibility's own `:::vis{public family}` — no leading
-    // dots — is what apps/web's directive serializer and the native
-    // publish-time filter both actually write today, distinct from twig's
-    // `.class` convention. Both must label the same way so every existing
-    // diaryx `:::vis{...}` block reads, not just newly dot-authored ones.
+    // `:::vis{public family}` — no leading dots — is distinct from twig's
+    // `.class` convention. Both must label the same way, so a bare-worded
+    // diaryx `:::vis{...}` block reads, not just a dot-authored one.
     let src = ":::vis{public family}\nhello\n:::\n";
     let m = map_directives(src);
     let label = m.rows.iter().find_map(|r| r.directive_label.clone());
@@ -53,11 +51,11 @@ fn a_bare_word_directive_is_labeled_same_as_dot_classes() {
 
 #[test]
 fn a_text_directive_keeps_its_paragraph_visible() {
-    // Regression: an inline `:name[label]{…}` used to make its paragraph
-    // fail the "all children inline" test, so the whole line was walked as
-    // a container of blocks and rendered as empty rows with NO caret stops —
-    // the text vanished from the editor and the caret couldn't enter it.
-    // diaryx's inline `:vis[…]` is exactly this shape.
+    // An inline `:name[label]{…}` is an inline child. Taken for a block, it
+    // would make its paragraph fail the "all children inline" test, and the
+    // whole line would be walked as a container of blocks and render as empty
+    // rows with NO caret stops — the text gone from the editor and the caret
+    // unable to enter it. diaryx's inline `:vis[…]` is exactly this shape.
     let src = "Text with :abbr[HTML]{title=\"HyperText\"} inline.\n";
     let m = map_directives(src);
     assert_eq!(rendered(&m).trim_end(), "Text with HTML inline.");
@@ -75,17 +73,17 @@ fn a_text_directive_keeps_its_paragraph_visible() {
 
 #[test]
 fn a_text_directives_label_maps_to_its_true_source_bytes() {
-    // Regression (needs twig-doc >= 2.5.0): twig parses a `[label]` as a
-    // detached slice, and until it rebased the enclosing scan's segments
-    // onto it every node inside the label reported a span of `(0,0)`. Read
-    // by anything that trusts a span that means "byte 0", so the label's
-    // glyphs mapped to the START OF THE DOCUMENT — a click on the label put
-    // the caret at the top of the file, its stops collided with the real
-    // first line's, and an edit there landed on the wrong bytes entirely.
+    // twig parses a `[label]` as a detached slice, and has to rebase the
+    // enclosing scan's segments onto it, or every node inside the label reports
+    // a span of `(0,0)`. Read by anything that trusts a span that means "byte
+    // 0", so the label's glyphs would map to the START OF THE DOCUMENT — a
+    // click on the label would put the caret at the top of the file, its stops
+    // would collide with the real first line's, and an edit there would land on
+    // the wrong bytes entirely.
     //
     // The sibling test `a_text_directive_keeps_its_paragraph_visible` only
-    // counts stops, which is exactly why this went unnoticed: the right
-    // NUMBER of stops at completely wrong offsets.
+    // counts stops, which would not show it: the right NUMBER of stops at
+    // completely wrong offsets.
     let src = "x :abbr[HTML]{title=\"y\"} z\n";
     let m = map_directives(src);
     let stops: Vec<(char, usize)> = m
@@ -115,9 +113,8 @@ fn a_text_directives_label_maps_to_its_true_source_bytes() {
 #[test]
 fn every_glyph_in_a_directive_label_points_at_its_source_byte() {
     // The `every_glyph_points_at_its_source_byte` invariant, extended over
-    // directive labels now that their offsets are real. Nested markup is
-    // included: its delimiters are hidden, so the visible glyphs must skip
-    // them and still name their own bytes.
+    // directive labels. Nested markup is included: its delimiters are hidden,
+    // so the visible glyphs must skip them and still name their own bytes.
     let src = "x :abbr[a *b* c] y and :vis[family only] z\n";
     let m = map_directives(src);
     for g in m.rows.iter().flat_map(|r| &r.glyphs).filter(|g| g.stop) {
@@ -149,11 +146,11 @@ fn a_directive_labels_nested_emphasis_keeps_both_its_style_and_its_offsets() {
 
 #[test]
 fn a_bare_colon_word_renders_as_the_prose_it_almost_always_is() {
-    // Regression: twig matches a colon followed by any letter-led word, so
-    // ordinary prose is full of "text directives" nobody meant to write.
-    // With no `[label]` there are no children, and the arm recursed into
-    // them — rendering *nothing*. The word vanished from the document with
-    // no caret stop left behind, so it could not even be deleted.
+    // twig matches a colon followed by any letter-led word, so ordinary prose
+    // is full of "text directives" nobody meant to write. With no `[label]`
+    // there are no children to recurse into, and rendering only those would
+    // render *nothing*: the word would vanish from the document with no caret
+    // stop left behind, so it could not even be deleted.
     for src in ["a :word b\n", "note :see below\n", ":smile: hi\n"] {
         let m = map_directives(src);
         assert_eq!(
@@ -192,8 +189,8 @@ fn an_attribute_bearing_text_directive_draws_a_chip() {
     // `{…}` is deliberate in a way a bare colon is not — diaryx writes
     // `:vis{.family}` inline — so this one reads as an embed, on the same
     // `⧉ label` recipe the leaf form's placeholder row uses.
-    // Both attribute conventions label it: twig's dot-prefixed classes and
-    // the bare pandoc-style words diaryx also writes.
+    // Both attribute conventions label it: twig's dot-prefixed classes and the
+    // bare pandoc-style words.
     for src in ["a :vis{.family} b\n", "a :vis{family} b\n"] {
         let m = map_directives(src);
         assert_eq!(rendered(&m).trim_end(), "a ⧉ vis family b", "{src:?}");
@@ -250,10 +247,9 @@ fn a_ratio_or_a_clock_time_is_never_a_directive() {
 #[test]
 fn a_leaf_directive_is_a_placeholder_row_with_its_attrs_published() {
     // `::name{…}` is a standalone block with no body — an embed, a table of
-    // contents. It used to emit no rows at all: invisible, no caret home,
-    // vertical motion crossing a void. Now it draws the image recipe's
-    // placeholder and publishes what the host app needs to paint the real
-    // thing.
+    // contents. It draws the image recipe's placeholder, so it is visible and
+    // holds a caret home, and publishes what the host app needs to paint the
+    // real thing.
     let src = "before\n\n::embed{src=\"demo.html\" height=\"400\"}\n\nafter\n";
     let m = map_directives(src);
 
@@ -343,8 +339,8 @@ fn containers(src: &str) -> Vec<(String, bool, Option<DirectiveForm>)> {
 
 #[test]
 fn a_directive_and_an_html_element_are_told_apart_by_spelling_not_by_form() {
-    // twig 2.8 folded `div`/`span`/`directive`/`element` into one `container`
-    // kind. `directive_form` reads as though it separates them and does not:
+    // twig has one `container` kind for a `div`, a `span`, a directive and an
+    // element. `directive_form` reads as though it separates them and does not:
     // a block-level `<div>` reports `Some(DirectiveForm::Container)` exactly
     // as a `:::note` does. Trusting it would draw directive chrome — a tinted
     // panel, a `.class` audience label — on every pasted Slack/Docs div.
@@ -356,8 +352,7 @@ fn a_directive_and_an_html_element_are_told_apart_by_spelling_not_by_form() {
         ("<video src=\"v.mp4\" controls></video>\n", "video", false),
         ("<audio src=\"a.mp3\" controls></audio>\n", "audio", false),
         ("<figure>\n\nhi\n\n</figure>\n", "figure", false),
-        // The `:` in an attribute must not read as a directive opener: the
-        // `<` of the tag comes first, and first one wins.
+        // The `:` in an attribute does not make the tag a directive.
         (
             "<video src=\"http://x.test/v.mp4\" controls></video>\n",
             "video",
@@ -391,8 +386,8 @@ fn a_directive_and_an_html_element_are_told_apart_by_spelling_not_by_form() {
 fn a_directive_nested_in_a_quote_or_list_is_still_a_directive() {
     // A container's span opens with its *block prefix*, not its own markup —
     // `> ::embed{…}` starts at the `>`. Reading only the first byte to tell a
-    // directive from an element (both `container` since 2.8) therefore misses
-    // every nested one, and the placeholder silently renders as nothing.
+    // directive from an element (both are `container`) would therefore miss
+    // every nested one, and the placeholder would silently render as nothing.
     for (src, ctx) in [
         ("> ::embed{src=\"x\"}\n", "quoted"),
         ("- ::embed{src=\"x\"}\n", "listed"),

@@ -36,7 +36,7 @@ impl Doc {
 
     /// The nodes whose spans reach `off`, root first: twig's walk from the
     /// root down to `off` and to the byte before it, which reads no more of
-    /// the tree than those paths, where a marshal of every node read the
+    /// the tree than those paths, where a marshal of every node would read the
     /// whole document for each question a toolbar asks after a keystroke.
     /// The byte before is for a span that ends at `off`: the caret at the end
     /// of a heading's or a quote's last line. A footnote's definition lies
@@ -432,11 +432,12 @@ impl Doc {
         // Closed at the end, unlike the half-open test its neighbours use. A
         // definition's span stops at its last content byte — the newline ending
         // the line is outside it — so `span.end` is the caret stop at the end of
-        // the note's own row, not the first byte of anything after. Excluding it
-        // meant the one caret an author is guaranteed to have, the one left
-        // sitting at the end of the note they just typed, was in no definition at
-        // all: writing a note and then asking to go back to its reference
-        // answered nothing. Two definitions in a row still can't both match —
+        // the note's own row, not the first byte of anything after. Excluding
+        // it would mean the one caret an author is guaranteed to have, the one
+        // left sitting at the end of the note they just typed, was in no
+        // definition at all: writing a note and then asking to go back to its
+        // reference would answer nothing. Two definitions in a row still can't
+        // both match —
         // there is a blank line between them — and `max_by_key` decides anyway.
         let note = wysiwyg::footnote_definitions(&mut self.editor)
             .into_iter()
@@ -503,9 +504,7 @@ impl Doc {
     /// twig rewrites the info string, so the fence's own width — measured
     /// against a body neither side touches — is kept, and a language holding a
     /// space, a line end or the fence character is refused rather than written
-    /// out to reparse as something else. Flower used to splice over the info span
-    /// itself and `trim()` the input, which handled the one bad case it had
-    /// thought of.
+    /// out to reparse as something else.
     pub fn set_code_language(&mut self, lang: &str) {
         // The read-only gate — this door reaches twig without the splice.
         if self.read_only {

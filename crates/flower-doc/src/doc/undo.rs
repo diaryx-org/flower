@@ -4,7 +4,7 @@ use super::*;
 
 impl Doc {
     // ── undo / redo ───────────────────────────────────────────────────────────
-    // twig owns the history of *bytes* (it owns the buffer) and now carries the
+    // twig owns the history of *bytes* (it owns the buffer) and carries the
     // caret through it too: `record_caret` stashes each state's caret in twig's
     // opaque per-step blob, and undo/redo hand it back with the source they
     // restore. So flower keeps no history of its own — no parallel stacks to march
@@ -157,9 +157,9 @@ impl Doc {
     /// undone/redone had it, clearing any active run.
     ///
     /// The caret comes from twig's blob for the restored state (what
-    /// `record_caret` stored). `change` is only the fallback for a state with no
-    /// blob — a caret at the end of the restored text, which is where this always
-    /// landed before the blobs were kept. It is the edit site, not where the user
+    /// `record_caret` stored). `change` is only the fallback for a state with
+    /// no blob — a caret at the end of the restored text. It is the edit site,
+    /// not where the user
     /// was standing, so it's a floor and not the behaviour: undoing should hand
     /// back the document *and* the place you were working, which for an edit made
     /// anywhere but under the caret are two different places.

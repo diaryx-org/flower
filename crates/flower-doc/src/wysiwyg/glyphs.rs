@@ -106,9 +106,8 @@ fn wrap_segment(glyphs: &[Glyph], width: usize) -> Vec<Vec<Glyph>> {
 }
 
 /// Break a single word into pieces of at most `width` columns, cutting only
-/// between grapheme clusters — the replacement for slicing it into fixed runs
-/// of glyphs, which measures a wide character as one column and can cut an
-/// emoji in half.
+/// between grapheme clusters: fixed runs of glyphs would measure a wide
+/// character as one column and could cut an emoji in half.
 ///
 /// A cluster wider than the whole column still gets a piece to itself: there is
 /// nowhere legal to cut it, and overflowing by a cell is better than splitting a
@@ -272,8 +271,8 @@ pub(super) fn push_escaped_text(
             // `source` is no longer, and there is no honest offset left to give
             // the remaining characters. Stop: the row comes out short, which is
             // a wrong picture of a document that is already inconsistent. The
-            // alternative was `si` stepping past the end and the slice below
-            // panicking — which is what it did, in a paint loop.
+            // alternative is `si` stepping past the end and the slice below
+            // panicking, in a paint loop.
             if si >= sb.len() {
                 break 'text;
             }
@@ -281,10 +280,11 @@ pub(super) fn push_escaped_text(
             // whatever the parse dropped on the way. An escape backslash is the
             // common case, but not the only one: a span can cover source that
             // was folded into a neighbouring node (smart punctuation next to a
-            // bracket gives `text: "]"` over a source span of `"…]"`). Advancing
-            // by the *text* character's length assumed escapes were the only
-            // divergence, so one dropped multi-byte character desynchronized
-            // every glyph after it — placing `]` inside the `…` before it.
+            // bracket gives `text: "]"` over a source span of `"…]"`).
+            // Advancing by the *text* character's length would take escapes for
+            // the only divergence, and one dropped multi-byte character would
+            // desynchronize every glyph after it — placing `]` inside the `…`
+            // before it.
             while si < sb.len() && !src[si..].starts_with(ch) {
                 si += src[si..].chars().next().map_or(1, char::len_utf8);
             }
@@ -518,14 +518,13 @@ pub(super) fn media_label(dest: &str) -> String {
 /// container's tinted panel, and what an attribute-bearing inline directive
 /// shows in its chip.
 ///
-/// Reads BOTH conventions diaryx content actually uses: twig's own dot-prefixed
-/// classes (`{.public .family}`, arriving as one combined `class` attr) and bare
-/// pandoc-style words with no leading dot (`{public family}` — what
-/// `diaryx_core::visibility`'s publish-time filter and apps/web's directive
-/// serializer both write, and which twig parses as one valueless attribute
-/// each). Reading only `.class` would leave every *existing* diaryx `:::vis{…}`
-/// block unlabeled. A `key=value` attr is configuration rather than a name, so
-/// it contributes nothing. `None` when nothing readable is left.
+/// Reads BOTH conventions a directive's names are written in: twig's own
+/// dot-prefixed classes (`{.public .family}`, arriving as one combined `class`
+/// attr) and bare pandoc-style words with no leading dot (`{public family}`,
+/// which twig parses as one valueless attribute each). Reading only `.class`
+/// would leave a bare-worded diaryx `:::vis{…}` block unlabeled. A `key=value`
+/// attr is configuration rather than a name, so it contributes nothing. `None`
+/// when nothing readable is left.
 pub(super) fn directive_attr_label(attrs: &[(String, Option<String>)]) -> Option<String> {
     let mut parts: Vec<String> = Vec::new();
     for (k, v) in attrs {

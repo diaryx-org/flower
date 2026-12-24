@@ -3,7 +3,7 @@
 //! Blitz dispatches `keydown` to the focused node, and its default actions
 //! clear focus on a click on anything but a form control — so an `onkeydown`
 //! on the editor goes deaf at random, and a handler cannot take focus back
-//! (leaf-dioxus's `keys.rs` tells how that was found). An editor that owns
+//! (flower-doc-editor's `keys.rs` says more). An editor that owns
 //! its window needs no DOM focus to know where its keys go: the host reads
 //! them in `use_window_event`, which sees every winit event before Blitz
 //! does, and hands them over in `keyboard-types`' terms, made here.

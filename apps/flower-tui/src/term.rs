@@ -1,4 +1,4 @@
-//! What flower adds to blitz-tui's terminal: the theme leaf-tui's way, the
+//! What flower adds to blitz-tui's terminal: the theme, the
 //! editor's keys, the pictures flower-raster reads, and clicks shifted onto
 //! the editor's text.
 
@@ -13,7 +13,7 @@ thread_local! {
 }
 
 /// Whether the terminal is dark: `FLOWER_THEME=light|dark` if set, else the
-/// answer [`ask_theme`] got, else dark — leaf-tui's order.
+/// answer [`ask_theme`] got, else dark.
 pub fn dark() -> bool {
     match std::env::var("FLOWER_THEME").as_deref() {
         Ok("light") => false,
@@ -30,7 +30,7 @@ pub fn ask_theme() {
     }
 }
 
-/// blitz-tui's terminal, reading pictures as leaf-tui does.
+/// blitz-tui's terminal, reading pictures with [`crate::pictures`].
 pub fn enter() -> Result<blitz_tui::Terminal> {
     let mut term = blitz_tui::Terminal::enter()?;
     term.set_decoder(Box::new(crate::pictures::decode));
@@ -58,8 +58,8 @@ pub fn key(k: &KeyEvent) -> Option<(Key, Code, Modifiers)> {
         mods.remove(Modifiers::CONTROL);
         mods.insert(PRIMARY);
     }
-    // ⌃K is the editor's own ⌃ chord on Apple (delete to the line's end),
-    // as in leaf-tui; ⌘K has nothing to lose to it.
+    // ⌃K is the editor's own ⌃ chord on Apple (delete to the line's end);
+    // ⌘K has nothing to lose to it.
     if k.code == KeyCode::Char('k') && k.modifiers == KeyModifiers::CONTROL {
         mods = Modifiers::CONTROL;
     }

@@ -6,13 +6,13 @@
 //! each frame and forwards key events to [`handle_key`] and mouse events to
 //! [`handle_mouse`], which perform the navigation or edit the event implies and
 //! return an [`Outcome`] naming what the *host* must do (quit, save) about the
-//! ones the widget deliberately leaves alone. That is the same division as
-//! `leaf-ratatui`'s, and for the same reason: a third-party TUI embedding
-//! flower as a pane should get flower's key table by forwarding an event, not
-//! by re-implementing the app's event loop — and its clicks by forwarding the
-//! event and the `Rect` it drew into, not by restating the layout. `header` is
-//! whatever the app wants to name the document (e.g. a file name) —
-//! flower-data has no filesystem concept of its own.
+//! ones the widget deliberately leaves alone. The reason for that division: a
+//! third-party TUI embedding flower as a pane should get flower's key table
+//! by forwarding an event, not by re-implementing the app's event loop — and
+//! its clicks by forwarding the event and the `Rect` it drew into, not by
+//! restating the layout. `header` is whatever the app wants to name the
+//! document (e.g. a file name) — flower-data has no filesystem concept of its
+//! own.
 //!
 //! The body is the **page** projection ([`Model::page`](flower_data::Model::page))
 //! — a settings-menu layout that is two panes when there is width and depth to
@@ -326,14 +326,15 @@ fn draw_page_pane(f: &mut Frame, shown: &Shown<'_>, area: Rect) {
 ///
 /// - a **group** with members becomes a caption over them — its name, bold,
 ///   with a blank line above unless it opens the list — rather than a rule
-///   across the pane, which gave every group the same weight whatever it held;
+///   across the pane, which would give every group the same weight whatever it
+///   held;
 /// - a **scalar sequence** whose members fit on the row becomes one row of
 ///   chips, because a list of tags is one fact about the document, not `n`
 ///   rows of positions, and the file spends one line on it too;
 /// - everything else — a scalar, a drill, an empty container — is one row.
 ///
 /// Every member of a chips row is still its own item: the cursor walks the
-/// chips as it walked the rows, and an edit resolves against the chip it is
+/// chips as it walks rows, and an edit resolves against the chip it is
 /// on. Nothing here is a fact about the document, only about how it is drawn.
 enum Entry<'p> {
     /// A group's name over the members inlined under it. `gap` is the blank
@@ -1124,8 +1125,8 @@ timeout = 30.5
     #[test]
     fn the_page_is_drawn_whatever_view_the_model_is_in() {
         let mut model = model();
-        // Deliberately the *other* view: flower-data still has a tree, and this
-        // is what says the widget no longer has a renderer to fall into.
+        // Deliberately the *other* view: flower-data has a tree, and this is
+        // what says the widget has no renderer for it to fall into.
         model.set_view(ViewMode::Tree);
         let out = render(&model, 76, 14);
         // A page — a breadcrumb, and values in their own column rather than `key = value`

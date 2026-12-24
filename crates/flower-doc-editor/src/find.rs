@@ -1,17 +1,17 @@
-//! Find and replace — ⌘F, ⌘G, ⇧⌘G, ⌥⌘F — the Swift editor's find bar.
+//! Find and replace — ⌘F, ⌘G, ⇧⌘G, ⌥⌘F — in a find bar of the editor's own.
 //!
-//! Swift uses the system's `NSTextFinder` over the document's text; this is
-//! the same behaviour drawn by the editor: an incremental search as the query
+//! It behaves as a Mac's find bar does: an incremental search as the query
 //! is typed, case-insensitive, wrapping at either end, a match count, and the
 //! match shown as the selection. It searches the **source**, so a match is a
 //! pair of source offsets that select and replace through core like any other
 //! range, in either view.
 //!
 //! The query and replacement are fields of the editor's own, not Blitz's
-//! `<input>`: Blitz's inputs depend on DOM focus, which the editor gave up on
-//! for its keys (see `keys.rs`), and their keystrokes would reach the editor's
-//! window-level key handler too. So the fields are a string and a caret,
-//! edited by the same keys the document gets while one of them has focus.
+//! `<input>`: Blitz's inputs depend on DOM focus, which the editor does not
+//! use for its keys (see `keys.rs`), and their keystrokes would reach the
+//! editor's window-level key handler too. So the fields are a string and a
+//! caret, edited by the same keys the document gets while one of them has
+//! focus.
 //!
 //! Case folding is ASCII-only, which keeps every byte offset where it was;
 //! a non-ASCII letter matches only its own case.

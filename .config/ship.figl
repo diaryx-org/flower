@@ -36,10 +36,9 @@ tag_starts
 # A job is `id` (what `ship ci <id>` takes), `name` (what `ship ci` prints) and
 # `run` (run by `bash -eo pipefail -c` at the repository root). A job's `run`
 # never installs anything itself, so `ship ci` here asks for no `sudo`: what a
-# job needs installed is its workflow file's `dependencies`. `runner` is left
-# from GitHub's workflow, which read it (`components`, the rustup components;
-# `apt`, Ubuntu packages; `builds = false`, no cargo cache); nothing reads it
-# now.
+# job needs installed is its workflow file's `dependencies`. Nothing reads
+# `runner` (`components`, the rustup components; `apt`, Ubuntu packages;
+# `builds = false`, no cargo cache).
 # Cheapest and most likely to fail first, so the run that is going to fail
 # fails in seconds rather than after everything compiles.
 #

@@ -57,7 +57,7 @@ let package = Package(
             dependencies: ["flower_ffiFFI"],
             path: "packages/flower-swift/uniffi-generated/Sources/FlowerFFI"
         ),
-        // The page editor and the presentation vocabulary both surfaces share.
+        // The page editor and its presentation vocabulary.
         // **No FFI dependency**, by design: it is written against the protocols
         // in PageProtocols.swift, which this package's generated records satisfy
         // as they are and another host's records satisfy with an extension.
@@ -72,9 +72,9 @@ let package = Package(
             dependencies: ["FlowerFFI", "FlowerPagesUI"],
             path: "packages/flower-swift/Sources/FlowerUI"
         ),
-        // Renderer unit tests. They build `RowView`/`DocView` fixtures in pure
-        // Swift, but the module still references the FFI symbols, so the test
-        // binary must link the staticlib — `scripts/test-swift.sh` force-loads it.
+        // Unit tests. The model's run the real flower-data over the FFI, so the
+        // test binary must link the staticlib — `scripts/test-swift.sh`
+        // force-loads it.
         // `FlowerPagesUI` is named directly, not leaned on transitively:
         // ForeignHostTests.swift renders the page editor over records of its own
         // with no binding in sight, which is the test that the split is real.

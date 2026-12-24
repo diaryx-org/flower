@@ -24,11 +24,11 @@ impl Doc {
     ///   - [`LineFlow::Preserve`] → a single soft break, which renders as a
     ///                            visible line
     ///
-    /// Where `split_block` is used it replaces markup flower used to spell by hand,
-    /// and it is better at it: it drops the whitespace the caret was sitting in
-    /// front of instead of stranding it at the head of the second half, and it
-    /// knows continuations flower's marker scan never covered — a checklist item
-    /// continues as an *unchecked* checklist item rather than a plain bullet.
+    /// `split_block` does better than markup spelled by hand: it drops the
+    /// whitespace the caret was sitting in front of instead of stranding it at
+    /// the head of the second half, and it knows each block's continuation — a
+    /// checklist item continues as an *unchecked* checklist item rather than a
+    /// plain bullet.
     ///
     /// The exceptions above are exceptions because `split_block` is either wrong
     /// there or refuses: parting a fence yields two fences with the code split
@@ -48,9 +48,9 @@ impl Doc {
         {
             return;
         }
-        // On a blank page there is no block to push down, and a blank line
-        // with nothing under it is not something Fold flow draws. Enter wrote
-        // one anyway: an edit, and an undo step, that showed nothing.
+        // On a blank page there is no block to push down, and a blank line with
+        // nothing under it is not something Fold flow draws. Enter there would
+        // write an edit, and an undo step, that showed nothing.
         if self.line_flow == LineFlow::Fold && self.source[self.caret_floor()..].trim().is_empty() {
             return;
         }
@@ -122,8 +122,9 @@ impl Doc {
         }
         // Beside a rule, at the home past it, the caret's source line is the
         // blank one under the rule, which the branch below would take for an
-        // empty paragraph. Mid-document its lone newline left the caret on the
-        // next block's first line, and what was typed there joined that block.
+        // empty paragraph. Mid-document its lone newline would leave the caret
+        // on the next block's first line, and what was typed there would join
+        // that block.
         if let Some(end) = self.rule_above_caret() {
             self.stand_under_block(end);
             return;
@@ -146,12 +147,12 @@ impl Doc {
         }
         // At the start of a paragraph with a block above it, twig's split
         // writes a lone newline ahead of the paragraph, which Fold draws as one
-        // more gap: the first Enter showed nothing. A heading's branch below
-        // parted it after its `#`, leaving an empty heading over a paragraph
-        // that had been the heading's text. Both open an empty paragraph above
+        // more gap: the first Enter would show nothing. A heading's branch
+        // below would part it after its `#`, leaving an empty heading over a
+        // paragraph of the heading's text. Both open an empty paragraph above
         // instead, the caret staying with the text. In Preserve flow too: its
-        // lone newline went inside a div, where nothing drew it, and between
-        // a mark's delimiters, where it cut the mark.
+        // lone newline would go inside a div, where nothing draws it, or
+        // between a mark's delimiters, where it cuts the mark.
         if let Some((at, text)) = self.paragraph_opening_at_caret() {
             let caret = self.caret;
             if self.splice(at, at, text, EditKind::Other) {
@@ -214,10 +215,10 @@ impl Doc {
     /// At a paragraph's end Preserve flow opens a paragraph too: a `<br>`
     /// with nothing after it in its block draws no line in a browser.
     ///
-    /// The paragraph break Markdown writes at a block's edge went inside the
-    /// element, `<p>I cry\n\n</p>`, which the view drew as an empty paragraph
-    /// and a browser does not draw at all; Preserve flow's lone `\n` drew
-    /// nothing anywhere.
+    /// The paragraph break Markdown writes at a block's edge would go inside
+    /// the element, `<p>I cry\n\n</p>`, which the view draws as an empty
+    /// paragraph and a browser does not draw at all; Preserve flow's lone `\n`
+    /// would draw nothing anywhere.
     fn html_newline(&mut self) {
         let caret = self.caret.min(self.source.len());
         let block = self.editor.nodes().ok().and_then(|nodes| {
@@ -276,7 +277,7 @@ impl Doc {
     /// `<p><b>ld</b></p>`, each paragraph keeping the tag it was written
     /// with. A heading's second half is a paragraph, as in every format.
     ///
-    /// twig's split wrote a Markdown paragraph break, `\n\n`, inside the
+    /// twig's split would write a Markdown paragraph break, `\n\n`, inside the
     /// element, which HTML reads as one space.
     fn split_html_block(&mut self, block: &FlatNode) {
         let caret = self.caret.min(self.source.len());
@@ -356,8 +357,9 @@ impl Doc {
     /// table when no text of the paragraph stands before it: at its first
     /// byte, or past only the opening delimiters of marks that begin with it
     /// (`**`, a colour's `<span …>`), which is where a tap before the first
-    /// letter lands. A heading's `#` marker is such a delimiter. Parted there, twig's split cut the mark in two. The break
-    /// goes in front of those delimiters, and in front of any `<div>` or
+    /// letter lands. A heading's `#` marker is such a delimiter. Parted there,
+    /// twig's split would cut the mark in two. The break goes in front of those
+    /// delimiters, and in front of any `<div>` or
     /// fenced div the paragraph opens — the view draws no row for a blank line
     /// above a container's first block, so a centred paragraph's empty line
     /// has to open outside its div.
@@ -462,8 +464,8 @@ impl Doc {
     /// the caret in the second half.
     ///
     /// twig reopens whatever the first half was inside of — the bullet with its
-    /// indent, the quote's `>`, a checklist item's `[ ]` — which is the whole
-    /// reason this replaced the markup flower used to spell from the line's bytes.
+    /// indent, the quote's `>`, a checklist item's `[ ]` — which is why none of
+    /// it is spelled here from the line's bytes.
     /// It renumbers nothing, though: a new item mid-list is written with its
     /// neighbour's number, so [`renumber_here`](Self::renumber_here) still runs
     /// behind it, folded into the same undo step.
@@ -476,8 +478,8 @@ impl Doc {
             return;
         }
         // The pre-edit caret, as `splice_exact` hands it over: twig files it
-        // with the step, and without it Undo put the caret back wherever the
-        // edit before this one had left it.
+        // with the step, and without it Undo would put the caret back wherever
+        // the edit before this one left it.
         self.record_caret();
         match self.editor.split_block(self.caret) {
             Ok(change) => {
@@ -724,8 +726,8 @@ impl Doc {
     ///
     /// [`Document::line_prefix`] is the whole hidden run from the line start:
     /// `>   1. ` is a quote's marker, an indent, and an item's marker together,
-    /// and it is `None` on a *continuation* line, which opens nothing. That last
-    /// case is the one flower could never get right by reading bytes. `- a\n  - b`
+    /// and it is `None` on a *continuation* line, which opens nothing. That
+    /// last case is one no reading of the bytes can get right. `- a\n  - b`
     /// is two items in Markdown and one in Djot, where a marker cannot interrupt
     /// a paragraph and `  - b` is literal text — identical bytes, and only the
     /// parser knows which document it is looking at.

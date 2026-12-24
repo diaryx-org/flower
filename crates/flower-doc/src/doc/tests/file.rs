@@ -434,8 +434,8 @@ fn a_read_only_document_refuses_every_door() {
 
 /// The doors that go to twig's own verbs rather than through the splice.
 /// Typed text in the rendered view under the default markup mode is the
-/// everyday one — it is what a keystroke in leaf-web or the Apple views
-/// becomes — and it walked straight past the gate.
+/// everyday one — it is what a keystroke in the web or the Apple views becomes
+/// — and it has to meet the gate there too.
 #[test]
 fn a_read_only_document_refuses_the_doors_around_the_splice() {
     let mut d = wysiwyg_doc(
@@ -541,7 +541,7 @@ fn highlights_are_kept_sorted_and_answer_point_queries() {
 }
 
 /// `Highlight::covering` and the cursor over it are what both painters ask
-/// per glyph, so they have to answer the same as the scan they replaced —
+/// per glyph, so they have to answer the same as a plain scan —
 /// including in the gaps, which is where most glyphs are.
 #[test]
 fn covering_answers_from_a_sorted_list_without_scanning_all_of_it() {
@@ -740,9 +740,9 @@ fn a_new_file_is_made_with_the_permissions_any_new_file_gets() {
 
 #[test]
 fn a_test_takes_its_fixtures_with_it() {
-    // Every run used to add its fixtures to the shared temp directory and
-    // never take them away, under names the next run reused. A thread stands
-    // in for a test here: libtest runs each on its own.
+    // Fixtures left in the shared temp directory would pile up run after run,
+    // under names the next run reuses. A thread stands in for a test here:
+    // libtest runs each on its own.
     let paths = std::thread::spawn(|| {
         let mut saved = doc_with("takes_fixtures", "body\n");
         let target = temp_path("takes_fixtures");

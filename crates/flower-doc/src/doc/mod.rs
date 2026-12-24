@@ -330,8 +330,8 @@ struct MarkEdgeFix {
 }
 
 /// The caret and selection at one moment — the part of a history step twig's
-/// `Change` cannot carry, because the caret is flower's state and twig only knows
-/// about bytes. flower serializes it into the opaque per-state blob twig now
+/// `Change` cannot carry, because the caret is flower's state and twig only
+/// knows about bytes. flower serializes it into the opaque per-state blob twig
 /// stores in its own undo history (see `record_caret`), so undo and redo hand
 /// back the caret that matches the source they restore.
 #[derive(Clone, Copy)]
@@ -589,8 +589,8 @@ impl Highlight {
 /// range that ends at or before an offset can never cover that offset *or any
 /// later one*, so the cursor retires those permanently and each glyph costs the
 /// ranges that actually reach it. The answer is identical to
-/// [`Highlight::covering`]'s, offset for offset — this is the same scan with
-/// the part that was being redone dropped, not a cheaper approximation.
+/// [`Highlight::covering`]'s, offset for offset — this is the same scan without
+/// the part it would redo, not a cheaper approximation.
 ///
 /// Offsets are expected to arrive non-decreasing. One that goes backwards is
 /// still answered correctly: the cursor re-seats to the front, since a painter
@@ -794,8 +794,7 @@ pub struct Doc {
     pub vmap: VisualMap,
     /// The syntax map for the source view; empty in the WYSIWYG view, which
     /// styles resolved glyphs instead. Built by [`Doc::build_source`] — a
-    /// frontend that never calls it paints raw source unstyled, which is what
-    /// every frontend did before this map existed.
+    /// frontend that never calls it paints raw source unstyled.
     pub smap: SourceMap,
     /// The revision `smap` was built from, or `None` before the first build.
     /// The map is a pure function of the text alone — no width, no caret, no
@@ -814,9 +813,9 @@ pub struct Doc {
     /// through, capped where twig caps it ([`UNDO_CAP`]); one fewer at each
     /// [`coalesce_last_undo`](Self::coalesce_last_undo), under twig's own
     /// two-step rule; and moved back and forth by [`undo`](Self::undo) and
-    /// [`redo`](Self::redo). A counter that only ever went up — which this was
-    /// — answered `true` after a coalesced run had been undone whole. Should
-    /// it ever drift anyway, the first undo twig refuses sets it to zero.
+    /// [`redo`](Self::redo). A counter that only ever went up would answer
+    /// `true` after a coalesced run had been undone whole. Should it ever drift
+    /// anyway, the first undo twig refuses sets it to zero.
     undo_steps: usize,
     redo_steps: usize,
     /// Every change to the text since a host last took them, as ops against
@@ -838,9 +837,10 @@ pub struct Doc {
     /// moved, rebuilding it produces the identical map — see
     /// [`Doc::build_visual`].
     ///
-    /// The reveal line ([`Doc::reveal_line`]) is the caret's, and is `None` in
-    /// every mode but [`MarkupMode::Full`] — so outside that mode the key is
-    /// text and width alone, and a caret motion still rebuilds nothing.
+    /// The reveal line ([`Doc::reveal_line`]) is the caret's. Outside
+    /// [`MarkupMode::Full`] it is `None` unless the caret's line meets a block
+    /// holding math — so elsewhere in those modes the key is text and width
+    /// alone, and a caret motion rebuilds nothing.
     vmap_key: Option<(u64, Option<usize>, Option<Reveal>)>,
     /// The screen's map, set aside while [`Doc::set_unrevealed`] lays the
     /// document out as paper, and put back when it stops — `Some` exactly
@@ -896,14 +896,12 @@ pub struct Doc {
 /// plain tinted container, agnostic of `name`.
 ///
 /// `highlight` and `highlight_colors` are the pair that makes Markdown read
-/// `==text==` as a `mark` node, and `==🔴 text==` as one carrying a
-/// `data-color`. flower already had somewhere to put both: the
-/// [`Mark`](crate::Role::Mark) role and the ⌘⇧M highlight button predate them,
-/// and until twig 3.3 a Markdown document could only ever *receive* a highlight
-/// from a Djot one it was converted from — the button wrote `==…==` and the
-/// reparse read it straight back as text.
-/// They are on together because a colour is inert without the highlight itself,
-/// and a document that writes `==🔴 x==` means the colour by it.
+/// `==text==` as a `mark` node, and `==🔴 text==` as one carrying a `data-color`
+/// — what the [`Mark`](crate::Role::Mark) role draws and the ⌘⇧M highlight
+/// button writes. Without them the reparse would read the button's `==…==`
+/// straight back as text. They are on together because a colour is inert
+/// without the highlight itself, and a document that writes `==🔴 x==` means the
+/// colour by it.
 ///
 /// `math` makes Markdown read `$…$` as an `inline_math` node and `$$…$$` as
 /// a `display_math` one — what djot reads natively and what flower has
@@ -950,11 +948,10 @@ pub fn parse_tree(source: &str, format: Format) -> Result<twig::Document> {
 /// Does `format` spell a table as a **pipe table** — the one grid twig's table
 /// editor knows how to emit?
 ///
-/// This is the single capability flower still has to answer for itself, and the
-/// only hand-maintained format list left in this file. Every other gesture is
-/// [`Format::supports`], which is twig's own answer read across the C ABI — but
-/// twig deliberately leaves the table ops out of that query, because they read
-/// no `Syntax` table at all. They rewrite a grid that is already in the source
+/// This is the one capability flower answers for itself. Every other starts
+/// from [`Format::supports`], which is twig's own answer — but twig
+/// deliberately leaves the table ops out of that query, because they read no
+/// `Syntax` table at all. They rewrite a grid that is already in the source
 /// and refuse on *position*, never on format. Handed a caret inside an HTML
 /// `<table>`, `table_insert_row` therefore re-emits the whole element as
 /// `| a | b |` and reports success — a real splice, a clean reparse, an honest
@@ -974,11 +971,12 @@ fn spells_pipe_tables(format: Format) -> bool {
 /// its chrome instead of discovering each refusal on a click.
 ///
 /// Every field but [`table`](Self::table) is `Format::supports_with` on the
-/// gesture the matching [`Doc`] method calls, so this record cannot drift from
-/// what the ops do; `table` is [`spells_pipe_tables`], the one answer twig
-/// doesn't export.
+/// gesture the matching [`Doc`] method calls — [`directives`](Self::directives)
+/// narrowed further, to the formats whose spelling the walker reads back — so
+/// this record cannot drift from what the ops do; `table` is
+/// [`spells_pipe_tables`], the one answer twig doesn't export.
 ///
-/// `supports_with` rather than `supports` because two of these are facts about
+/// `supports_with` rather than `supports` because some of these are facts about
 /// the *parse options* as much as about the format. `Format::supports` answers
 /// for twig's defaults, and flower never parses with those — it parses with
 /// [`parse_extensions`], and a document's toolbar has to describe the document
@@ -987,16 +985,14 @@ fn spells_pipe_tables(format: Format) -> bool {
 /// is why twig asks before it writes.
 ///
 /// **The formats are ragged, and that is the point.** A single per-document
-/// boolean was enough while the two authorable formats were Markdown and djot
-/// and everything else spelled nothing. HTML is neither: it writes seven of the
-/// eight inline marks as a tag pair, plus `<code>`, `<hr>`, an in-cell
-/// `<br>`, and — since twig 3.4 — a heading or paragraph rebuilt as its tag
-/// pair, and since 3.5 a quote, a list, a code block, a link and an image
-/// printed as fresh nodes; it spells no task box (a form control there) and
-/// no footnote, and its `<table>` is one twig reads but will not write. So
-/// ⌘B, ⌘1 and the quote button work in an HTML document and the task and
-/// table buttons do not, and no one flag can say that. Markdown and djot
-/// differ from each other too:
+/// boolean would be enough only if every format spelled everything or nothing.
+/// HTML does neither: it writes all eight inline marks as a tag pair, plus
+/// `<hr>`, an in-cell `<br>`, a heading or paragraph rebuilt as its tag pair,
+/// and a quote, a list, a code block, a link and an image printed as fresh
+/// nodes; it spells no task box (a form control there) and no footnote, and its
+/// `<table>` is one twig reads but will not write. So ⌘B, ⌘1 and the quote
+/// button work in an HTML document and the task and table buttons do not, and
+/// no one flag can say that. Markdown and djot differ from each other too:
 /// `^superscript^` is djot-only, and an in-cell `<br>` is Markdown-only.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Capabilities {

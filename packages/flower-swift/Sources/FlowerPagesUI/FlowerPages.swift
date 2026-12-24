@@ -1,11 +1,11 @@
-//  FlowerPageView.swift
+//  FlowerPages.swift
 //
 //  The page face of the editor: one container at a time, pushed and popped —
 //  flower-data's `page` projection, rendered the way a settings app renders a
 //  preference pane.
 //
-//  It is the only face. Showing the whole document at once used to be a second
-//  surface; now it is the same one under a generous inline budget (the model's
+//  It is the only face. Showing the whole document at once is not a second
+//  surface but the same one under a generous inline budget (the model's
 //  `setInlineBudget`), which inlines whole subtrees onto their parent's page —
 //  a small document renders on one page, and a deep one pays for depth with a
 //  navigation step instead of a column of indentation. How much inlines is a
@@ -657,7 +657,7 @@ private struct PagePane<Model: PageDriving>: View {
         let folded = !page.demoted && !split.promoted.isEmpty && !split.demoted.isEmpty
         ScrollView {
             // Lazy, because a generous inline budget can put a whole document
-            // on this one page — the case the second surface used to carry.
+            // on this one page.
             LazyVStack(alignment: .leading, spacing: 14) {
                 if role != .cursor {
                     Text(paneTitle.uppercased())
@@ -1491,7 +1491,7 @@ extension View {
 /// is legal, so the list is the whole of the control. An **open** one is the
 /// common answers over a wider legal space, so the list is a shortcut and
 /// "Other…" is the rest of it — offering only the terms there would hide values
-/// that are perfectly valid, which is a worse failure than the text box was.
+/// that are perfectly valid, which is a worse failure than a text box.
 ///
 /// It holds the open case's typing itself rather than deferring to the row,
 /// which is why it sits ahead of the row's `isEditing` branch: the two states
@@ -1612,13 +1612,6 @@ private struct PageRowMenu<Model: PageDriving>: View {
     let item: Item
     @ObservedObject var model: Model
 
-    /// Whether a *value* can be typed here.
-    ///
-    /// Not for a maintained field, and not for a closed vocabulary either: the
-    /// row's list is already the whole of what that field may hold, so a free-text
-    /// escape beside it would offer to write the one thing the schema refuses.
-    /// An open vocabulary keeps it — there, an unlisted value is legal, and the
-    /// row's own "Other…" is this same intent.
     /// Whether the row can move that way, judged on whichever pane lists it —
     /// the page being edited, or the one it was opened from.
     private func movable(by offset: Int) -> Bool {
@@ -1632,6 +1625,13 @@ private struct PageRowMenu<Model: PageDriving>: View {
         return true
     }
 
+    /// Whether a *value* can be typed here.
+    ///
+    /// Not for a maintained field, and not for a closed vocabulary either: the
+    /// row's list is already the whole of what that field may hold, so a free-text
+    /// escape beside it would offer to write the one thing the schema refuses.
+    /// An open vocabulary keeps it — there, an unlisted value is legal, and the
+    /// row's own "Other…" is this same intent.
     private var canTypeValue: Bool {
         item.role == "scalar" && !item.isReadonly && !item.isClosedEnum
     }

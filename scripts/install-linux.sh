@@ -84,7 +84,7 @@ install -s -m755 "$binary" "$home/Flower.new"
 mv -f "$home/Flower.new" "$home/Flower"
 install -m644 apps/flower/resources/Sample.md apps/flower/resources/Media/* "$home/resources/"
 ln -sfn "$home/Flower" "$prefix/bin/flower"
-# The link's name before the terminal editor joined the app.
+# An older install's name for the link.
 rm -f "$prefix/bin/flower-app"
 install -m644 apps/flower/resources/leaf.icon/Assets/leaf.svg \
     "$prefix/share/icons/hicolor/scalable/apps/$id.svg"

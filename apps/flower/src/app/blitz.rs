@@ -298,11 +298,11 @@ impl App {
 /// was made. A document window is made hidden and shown once it is placed,
 /// and AppKit reports occlusion only as a change: a window shown already
 /// covered — opened while another app is in front, or restored to another
-/// Space — goes from unseen to unseen, and nothing is reported. So it painted
-/// nothing, not its page and not at the frame its document restored, and
-/// stayed blank until it was uncovered: in Mission Control, in the window
-/// switcher, in a capture. (wgpu refused those frames too; the patched
-/// wgpu-hal at flower's root, `patches/wgpu-hal`, draws them.)
+/// Space — goes from unseen to unseen, and nothing is reported. Left to that,
+/// it would paint nothing, not its page and not at the frame its document
+/// restored, and stay blank until it was uncovered: in Mission Control, in
+/// the window switcher, in a capture. (wgpu refuses those frames too; the
+/// wgpu-hal of the Blitz fork, its `patches/wgpu-hal`, draws them.)
 ///
 /// So a window Blitz thinks unseen still paints a frame that shows
 /// something new — a new size or scale, or its page changed — and is left

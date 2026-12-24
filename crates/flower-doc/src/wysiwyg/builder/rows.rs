@@ -25,7 +25,7 @@ impl Builder<'_> {
         self.emit_lines(glyphs, block_start, pf, pc);
         // A mark closing on another's closing delimiter at the end of the text
         // (`***both***`) ends past the last row, which has no home for it. Left
-        // pending, it was handed to the next block's first row.
+        // pending, it would go to the next block's first row.
         self.pending_mark_ends.borrow_mut().clear();
     }
 
@@ -242,17 +242,16 @@ impl Builder<'_> {
     /// Pressing Enter at the end of `> a` writes `> a\n>\n> \n` — twig's
     /// spelling, and the right one. Those last two lines hold no block (a
     /// `block_quote`'s `content_span` still stops at its last child) so the
-    /// children walk never reaches them, and they used to fall all the way to
-    /// the document-level [`Builder::emit_trailing_blank_lines`], which knows no
-    /// prefix: the gutter simply stopped, and a writer adding a line to a quote
-    /// watched it draw as plain prose.
+    /// children walk never reaches them, and the document-level
+    /// [`Builder::emit_trailing_blank_lines`] knows no prefix: left to it, the
+    /// gutter would simply stop, and a writer adding a line to a quote would
+    /// watch it draw as plain prose.
     ///
-    /// This is only answerable since twig 3.2.0, where a Markdown `block_quote`'s
-    /// span covers its own trailing marker lines (it reported `0..3` for that
-    /// source and now reports `0..8`). Before that the lines belonged to no node
-    /// at any level, and the only way to draw them was to sniff `>` off the raw
-    /// source and re-derive the nesting depth by counting markers — format
-    /// inference this crate exists to keep out of the render path.
+    /// A Markdown `block_quote`'s span covers its own trailing marker lines
+    /// (`0..8` for that source), which is what says they are the quote's.
+    /// Sniffing `>` off the raw source and re-deriving the nesting depth by
+    /// counting markers would be format inference, which this crate exists to
+    /// keep out of the render path.
     ///
     /// Each row is a real caret home rather than a decoration gap: the writer
     /// spelled every one of these lines with a marker of its own, so each is a
@@ -264,7 +263,8 @@ impl Builder<'_> {
         // From where the walk stands, not where the last row ends: a fenced
         // code block's last row is its last line of code, and its closing
         // fence (`> ```) is markup the block already stepped `last_off` past.
-        // Counted from the row, the fence's line drew as an empty quoted line.
+        // Counted from the row, the fence's line would draw as an empty quoted
+        // line.
         //
         // Never from before the quote, where the walk still stands when all the
         // quote holds is a definition that draws nothing: the lines above it
@@ -331,9 +331,9 @@ impl Builder<'_> {
     /// Only a line that *is* blank counts. A line of markup between the two —
     /// a Djot block attribute (`{#v21}`) over the block it names, which the
     /// block's span starts below — is the next block's, not a gap: counted, it
-    /// drew a second boundary row under every attributed block, and a
-    /// scripture chapter whose every verse carries an anchor sat a full line
-    /// apart where its paragraphs should be half of one.
+    /// would draw a second boundary row under every attributed block, and a
+    /// scripture chapter whose every verse carries an anchor would sit a full
+    /// line apart where its paragraphs should be half of one.
     pub(super) fn blank_rows_between(&self, prev_end: usize, next_start: usize) -> Vec<usize> {
         // Spans aren't always in tidy source order (e.g. a block after
         // frontmatter can start *before* the previous block's rendered content
@@ -385,19 +385,20 @@ impl Builder<'_> {
     ) {
         // With no rows at all the count starts past any hidden frontmatter, not
         // at 0: its newlines are not trailing blank lines, and counting them
-        // opened phantom rows *inside* the metadata for a frontmatter-only file.
+        // would open phantom rows *inside* the metadata for a frontmatter-only
+        // file.
         //
         // Or past the last hidden block, if that is later: a closing comment
         // draws no row, and its lines are not blank lines the author opened.
         //
         // Or past the last byte of content, if *that* is later: a fenced code
         // block's last row ends at its last line of code, and the closing
-        // fence under it is markup with no row of its own — so counted from
-        // the row, the fence's own line and terminator read as two blank lines
-        // and opened a phantom empty paragraph whose offset was *inside* the
-        // fence. Typing on it broke the fence. (A setext heading's underline
-        // was the same shape.) Trailing whitespace is not content, so a line
-        // of spaces still counts as the blank line it looks like.
+        // fence under it is markup with no row of its own — so counted from the
+        // row, the fence's own line and terminator would read as two blank
+        // lines and open a phantom empty paragraph whose offset is *inside* the
+        // fence, and typing on it would break the fence. (A setext heading's
+        // underline is the same shape.) Trailing whitespace is not content, so
+        // a line of spaces still counts as the blank line it looks like.
         let last_end = self
             .last_line_end()
             .unwrap_or(hidden_end)

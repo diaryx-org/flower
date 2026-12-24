@@ -11,8 +11,8 @@ use super::*;
 /// With a real block after it the frontmatter's end is never needed: the floor
 /// is that block's start, and the rows begin there. With nothing after it, both
 /// the caret floor and the trailing-blank-line count would otherwise fall back
-/// to offset 0 — inside the hidden frontmatter — which put the caret *before*
-/// the metadata and made typing land ahead of the opening `---`.
+/// to offset 0 — inside the hidden frontmatter — which would put the caret
+/// *before* the metadata and make typing land ahead of the opening `---`.
 pub(super) fn hidden_prefix_end(source: &str, meta_end: Option<usize>) -> usize {
     let Some(end) = meta_end else { return 0 };
     let end = end.min(source.len());
@@ -56,20 +56,19 @@ pub(super) fn metadata_end_of(nodes: &[FlatNode], doc: usize) -> Option<usize> {
 /// way [`Builder::blocks`] drops it. And a **footnote definition** (`[^1]: …`)
 /// is not a child of `doc` at all: twig parses it as a root of its own, a
 /// *sibling* of the document node with `parent == None`. A walk that starts at
-/// `doc` therefore never reaches one, which is why a definition — and every
-/// byte of its body — used to render as nothing at all. Merging the roots back
-/// in by `span.start` puts each definition on screen exactly where it was
-/// written, which is what keeps rows, stops, and offsets monotonic.
+/// `doc` therefore never reaches one, and a definition — and every byte of its
+/// body — would render as nothing at all. Merging the roots back in by
+/// `span.start` puts each definition on screen exactly where it was written,
+/// which is what keeps rows, stops, and offsets monotonic.
 ///
 /// A **link reference definition** (`[foo]: /url`) is a root of the same kind,
 /// and is merged for the opposite reason: it draws *nothing*, and the walk has
-/// to know where it stands to step over it. A definition closing a README —
-/// the `[links]: …` block under the prose — left no block over its lines, so
-/// the separator logic read them as blank lines and drew an empty paragraph
-/// per definition. Merged in, it is a hidden block like a comment, and
-/// [`Builder::block_or_hidden`] moves the walk past it. One with no span
-/// (`0..0`, what twig before 3.3.3 reported for every one) has nowhere to be
-/// merged, and is left out as before.
+/// to know where it stands to step over it. A definition closing a README — the
+/// `[links]: …` block under the prose — would otherwise leave no block over its
+/// lines, and the separator logic would read them as blank lines and draw an
+/// empty paragraph per definition. Merged in, it is a hidden block like a
+/// comment, and [`Builder::block_or_hidden`] moves the walk past it. One with
+/// no span (`0..0`) has nowhere to be merged, and is left out.
 ///
 /// Only those roots are merged. twig also leaves stray orphan `str` nodes
 /// parented to nothing (the `*` of an emphasis run, for one); those are already
@@ -116,11 +115,9 @@ pub(super) fn is_placed_definition(kind: &Kind, span: &Range<usize>) -> bool {
 /// ordinary document. A **footnote definition** is not one: twig parses `[^1]: …`
 /// as a root beside `doc` with no parent, and indexes it at no offset either —
 /// `node_at` inside its bytes answers `doc`, and a `query("footnote")` selector
-/// finds nothing. Flower used to discover them by marshalling the whole arena with
-/// `nodes()` — the very cost the incremental path exists to avoid — behind a
-/// byte-scan gate that gave documents with no `[^…]:` line a substring search
-/// instead. twig 3.0's `definitions()` asks the library the question directly,
-/// so both the marshal and the gate are gone.
+/// finds nothing. Marshalling the whole arena with `nodes()` to find them is
+/// the very cost the incremental path exists to avoid; twig's `definitions()`
+/// asks the library the question directly.
 ///
 /// The link reference definitions `definitions()` also reports are merged on
 /// the same terms as [`top_level`] merges them — see [`is_placed_definition`].
@@ -179,8 +176,8 @@ pub(super) fn definitions(editor: &mut Editor) -> Vec<QueryMatch> {
 /// pass). A rule's row ends at that home.
 ///
 /// Read off the span less the newline djot's span takes in, since Markdown's
-/// stops before it. Measured from djot's span end, the home after a rule landed
-/// past the blank line under it, on the next block's first character.
+/// stops before it. Measured from djot's span end, the home after a rule would
+/// land past the blank line under it, on the next block's first character.
 pub(crate) fn block_line(source: &str, span_end: usize) -> (usize, usize) {
     let span_end = span_end.min(source.len());
     let text_end = source[..span_end]
@@ -219,15 +216,9 @@ pub(crate) fn footnote_label(source: &str, start: usize) -> Option<&str> {
 /// after the colon that belongs to the marker, not the note, and a definition's
 /// span runs to the newline ending it.
 ///
-/// The span is taken at its word, which it has only been safe to do since twig
-/// 3.1: a djot definition's span used to run *past* its own last line, through
-/// the blank line separating it from the next block and into that block's first
-/// byte, so `[^2a]: a note.` came back as `"a note.\n\n["` and the offsets named
-/// the following note's rows as well as this one's — a reader asking about one
-/// footnote was shown two. flower measured the body itself to get around that, and
-/// paid for it: the scan stopped at the first blank line, so a note with a second
-/// indented paragraph lost it. Both halves go away with the fix, since a blank
-/// line *inside* a definition was always interior to the span and still is.
+/// The span is taken at its word rather than measured here: a scan that stopped
+/// at the first blank line would lose a note's second indented paragraph, since
+/// a blank line *inside* a definition is interior to the span.
 ///
 /// A range rather than a slice because "go to note" needs the *position* as much
 /// as the text, and it needs the position of the body specifically: a

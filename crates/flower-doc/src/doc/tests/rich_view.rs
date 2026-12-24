@@ -71,15 +71,15 @@ fn incremental_build_matches_a_fresh_build_across_edits() {
     }
 }
 
-/// A frontend is handed [`Doc::vmap`] and may present it differently:
-/// leaf-ratatui splices blank filler rows under an oversized heading so the
-/// raster it paints there has somewhere to stand, and leaves them in the map
-/// because the caret and the mouse both read it between frames. The splice
-/// path addresses that map by *row index*, against the block layout the last
-/// build recorded — so handed a map with rows in it that no block owns, it
-/// laid the re-rendered block over one of the fillers and carried the rows
-/// the block really occupied into the suffix. One stranded copy of the
-/// edited line, and everything below it a row further down, per keystroke.
+/// A frontend is handed [`Doc::vmap`] and may present it differently: one may
+/// splice blank filler rows under an oversized heading so the raster it paints
+/// there has somewhere to stand, and leave them in the map because the caret
+/// and the mouse both read it between frames. The splice path addresses that
+/// map by *row index*, against the block layout the last build recorded — so
+/// handed a map with rows in it that no block owns, it would lay the
+/// re-rendered block over one of the fillers and carry the rows the block
+/// really occupies into the suffix: one stranded copy of the edited line, and
+/// everything below it a row further down, per keystroke.
 ///
 /// A map that isn't the one the layout describes is a map this path can't
 /// patch, whoever changed it and for whatever reason. It rebuilds instead.
@@ -282,14 +282,14 @@ fn caret_motion_across_lines_rebuilds_only_under_full() {
 
 #[test]
 fn wysiwyg_down_crosses_a_paragraph_boundary() {
-    // Regression: the blank separator row used to share the previous
-    // paragraph's end offset, so Down got pinned at the boundary (while Up
-    // still crossed). Both directions must step through it symmetrically.
+    // The blank separator row must not share the previous paragraph's end
+    // offset, or Down is pinned at the boundary. Both directions step through
+    // it symmetrically.
     //
-    // It's now stepped *over* rather than onto: the blank line between two
+    // It's stepped *over* rather than onto: the blank line between two
     // paragraphs is the boundary being drawn, not a line of the document, so
-    // one press of Down crosses it. The goal column survives the crossing —
-    // col 3 at the end of "abc" is col 3 at the end of "def".
+    // one press of Down crosses it. The goal column survives the crossing — col
+    // 3 at the end of "abc" is col 3 at the end of "def".
     let mut d = wysiwyg_doc("wys_down", "abc\n\ndef\n");
     d.caret = 3; // end of "abc" (row 0)
     d.move_down(false);
@@ -302,9 +302,9 @@ fn wysiwyg_down_crosses_a_paragraph_boundary() {
 
 #[test]
 fn wysiwyg_up_and_down_are_inverse_across_paragraphs() {
-    // The second Up and the second Down here run off the ends of the
-    // document, which is no longer a place a press is swallowed: they carry
-    // the caret to the start and the end of the text. The claim in the
+    // The second Up and the second Down here run off the ends of the document,
+    // where a press is not swallowed: they carry the caret to the start and the
+    // end of the text. The claim in the
     // middle — that a Down retraces the Up that crossed the paragraph gap —
     // is the one this test is for, and it is asserted where it is made.
     let mut d = wysiwyg_doc("wys_updown", "abc\n\ndef\n");
@@ -322,9 +322,9 @@ fn wysiwyg_up_and_down_are_inverse_across_paragraphs() {
 
 #[test]
 fn wysiwyg_new_paragraph_shows_before_typing() {
-    // Regression: two Enters at the end of a paragraph produced trailing
-    // newlines with no AST node, so the caret appeared stuck on the old line
-    // until a character was typed. It must ride down onto the new line now.
+    // Two Enters at the end of a paragraph leave trailing newlines with no AST
+    // node. The caret must ride down onto the new line at once, not when a
+    // character is typed there.
     let mut d = doc_with("wys_newpara", "abc\n");
     d.view = View::Wysiwyg;
     d.caret = 3;
@@ -345,11 +345,10 @@ fn wysiwyg_new_paragraph_shows_before_typing() {
 
 #[test]
 fn wysiwyg_enter_between_paragraphs_lands_on_an_empty_line() {
-    // The reported bug: Enter at the end of a paragraph that has another
-    // paragraph below put the caret at the *start of the next paragraph* —
-    // the empty paragraph it opened had no row, so the caret snapped onto
-    // "World". It must now sit on its own empty line, with a blank spacer
-    // above it (the paragraph gap).
+    // Enter at the end of a paragraph that has another paragraph below opens an
+    // empty paragraph, which needs a row of its own: without one the caret
+    // would snap to the *start of the next paragraph*, "World". It must sit on
+    // its own empty line, with a blank spacer above it (the paragraph gap).
     let mut d = wysiwyg_doc("wys_gap_mid", "Hello\n\nWorld\n");
     d.caret = 5; // end of "Hello"
     d.newline();
@@ -418,9 +417,9 @@ fn wysiwyg_typing_after_enter_does_not_shift_the_caret_row() {
 
 #[test]
 fn wysiwyg_return_on_the_last_code_line_keeps_the_caret_in_the_block() {
-    // Return at the end of the block's last line writes an empty line the
-    // map used to drop, so the caret landed on `after` and the next
-    // keystroke went into the paragraph below instead of into the code.
+    // Return at the end of the block's last line writes an empty line the map
+    // has to keep, or the caret would land on `after` and the next keystroke go
+    // into the paragraph below instead of into the code.
     let mut d = wysiwyg_doc("code_return", "prose\n\n```\nalpha\nbeta\n```\n\nafter\n");
     d.caret = d.source.find("beta").unwrap() + "beta".len();
     d.build_visual(80);
@@ -473,10 +472,10 @@ fn wysiwyg_hides_frontmatter_from_the_caret_and_copy() {
 
 #[test]
 fn typing_in_a_frontmatter_only_document_lands_after_the_frontmatter() {
-    // A fresh note is frontmatter and nothing else. With no rendered block
-    // to floor the caret it opened at offset 0 — before the opening `---` —
-    // so the first keystroke wrote itself in front of the metadata and the
-    // file came out as `This---\ntitle: …`.
+    // A fresh note is frontmatter and nothing else. With no rendered block to
+    // floor the caret it must still not open at offset 0 — before the opening
+    // `---` — or the first keystroke would write itself in front of the
+    // metadata and the file come out as `This---\ntitle: …`.
     let fm = "---\ntitle: 2026-08-29\nid: f8s32cd\n---\n";
     let mut d = wysiwyg_doc("wys_fm_only", fm);
     assert_eq!(d.caret, fm.len(), "caret must open past the frontmatter");
@@ -523,9 +522,9 @@ fn select_range_takes_the_range_as_given_but_still_floors_it() {
     assert!(d.source.is_char_boundary(d.caret));
 }
 
-/// The bug `select_range` exists for: a match butting up against a hidden
-/// delimiter. `place_caret` snaps to the nearest *visible* stop, which is
-/// the one before the `**`.
+/// What `select_range` is for: a match butting up against a hidden delimiter.
+/// `place_caret` snaps to the nearest *visible* stop, which is the one before
+/// the `**`.
 #[test]
 fn select_range_does_not_snap_off_a_hidden_delimiter() {
     let mut d = wysiwyg_doc("wys_select_range_bold", "a **needle** in it\n");
@@ -556,7 +555,7 @@ fn wysiwyg_backspace_at_content_start_leaves_frontmatter_intact() {
 fn wysiwyg_edits_inside_a_vis_directive_block_without_disturbing_its_fences() {
     // diaryx's `:::vis{.audience}` visibility block — any `:::name{.class}`
     // fenced div, really, since core parses these on for every document
-    // now (`parse_extensions`). The container is a `directive` node, an
+    // (`parse_extensions`). The container is a `directive` node, an
     // `is_block_container` kind like `block_quote`, so the caret works
     // inside its child paragraph exactly as it would inside a quote: typing
     // edits the paragraph, and the `:::vis{...}` / `:::` fences round-trip
@@ -597,8 +596,8 @@ fn source_view_still_reaches_frontmatter() {
 /// different blocks. Deleting the blank line under `</div>` glues `after` into
 /// an HTML block, which twig leaves at the top level as a bare `str` that draws
 /// nothing — over exactly the bytes the paragraph `after` had a moment before.
-/// Matched by bytes alone, the `str` took the paragraph's cached row, and a
-/// separator above it, and drew both until the next rebuild from scratch.
+/// Matched by bytes alone, the `str` would take the paragraph's cached row, and
+/// a separator above it, and draw both until the next rebuild from scratch.
 #[test]
 fn a_block_reuses_no_rows_cached_for_another_kind_over_the_same_bytes() {
     let src = "<div data-line-height=\"1.5\">\n\nknees\n\n</div>\n\nafter\n";

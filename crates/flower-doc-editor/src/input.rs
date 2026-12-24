@@ -1,9 +1,7 @@
-//! A key to a [`Doc`] edit, with the Swift editor's bindings.
+//! A key to a [`Doc`] edit.
 //!
-//! The keyboard `apps/leaf-editor` ships (its `LeafTextView` and the menus in
-//! `EditorCommands.swift`), mapped onto the same `Doc` calls Swift makes
-//! through leaf-ffi. Every edit is core's, so a binding here is a line, not a
-//! feature: what a frontend owns is only which chord means what.
+//! Every edit is core's, so a binding here is a line, not a feature: what a
+//! frontend owns is only which chord means what.
 //!
 //! It stays a *function of the key*, not of Dioxus: the component hands it
 //! the key, the physical key and the modifiers, so it is testable without a
@@ -12,8 +10,8 @@
 //! to the key, not the character.
 //!
 //! This is a native widget, so it knows its platform: ⌘ is Meta on Apple and
-//! Control elsewhere, and ⌃ is a modifier of its own only on Apple, where the
-//! Swift editor's ⌃0–⌃6 and ⌃K live.
+//! Control elsewhere, and ⌃ is a modifier of its own only on Apple, where
+//! ⌃0–⌃6 and ⌃K live.
 
 use dioxus::html::{Code, Key, Modifiers, NamedKey};
 use flower_doc::{Alignment, BlockKind, Doc, InlineKind};
@@ -38,7 +36,7 @@ pub enum Action {
     Page { down: bool, extend: bool },
     /// Up or down one *visual* line. Core's `move_up` moves by its own rows,
     /// which unwrapped are whole blocks; only the layout knows where a
-    /// wrapped line is, so the editor moves by geometry, as Swift does.
+    /// wrapped line is, so the editor moves by geometry.
     Vertical { down: bool, extend: bool },
     /// To the start or end of the visual line — Home/End and ⌘←/→ — which
     /// again only the layout knows.
@@ -73,9 +71,9 @@ pub enum ZoomCommand {
     Reset,
 }
 
-/// The Table menu's items. The Swift editor gives none of them a shortcut,
-/// so the menu sends each as itself rather than as a chord — but the edit is
-/// still made here, beside the keys, where it can be tested.
+/// The Table menu's items. None of them has a shortcut, so the menu sends
+/// each as itself rather than as a chord — but the edit is still made here,
+/// beside the keys, where it can be tested.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TableCommand {
     /// A table of [`TABLE_ROWS`] body rows and `cols` columns at the caret.
@@ -99,8 +97,7 @@ pub enum TableCommand {
     },
 }
 
-/// Body rows under the header of an inserted table — Swift's
-/// `TableRows.defaultRows`.
+/// Body rows under the header of an inserted table.
 pub const TABLE_ROWS: usize = 2;
 
 /// Apply a Table menu item. Every item but Insert acts on the caret's table,
@@ -144,10 +141,9 @@ fn mac_keys() -> bool {
     }
 }
 
-/// The command key's modifier. ⌘ arrives as `META` — `keyboard-types` 0.8
-/// retired `SUPER`, which Blitz reported it as through 0.3.0-beta.3.
-/// Matching the other one, every ⌘ chord fell through to the plain keys: ⌘I
-/// typed an `i`, ⌘↓ moved one row.
+/// The command key's modifier. ⌘ arrives as `META`, not `SUPER`: matching
+/// `SUPER`, every ⌘ chord would fall through to the plain keys, ⌘I typing an
+/// `i` and ⌘↓ moving one row.
 pub(crate) fn cmd() -> Modifiers {
     if mac_keys() {
         Modifiers::META
@@ -185,11 +181,11 @@ pub fn apply_key(doc: &mut Doc, key: &Key, code: Code, mods: Modifiers) -> Actio
     match key {
         // A printable key. `Key::Character` is already the composed result of
         // the layout and the modifiers — but an IME's composition never
-        // arrives this way; see README.md.
+        // arrives this way; see `ime.rs`.
         Key::Character(text) => done(doc.insert(text)),
         // Inside a table Return moves down a cell and ⇧Return breaks the line
         // in it; elsewhere both are a newline. Core answers whether it was a
-        // table's, as it does for Swift.
+        // table's.
         Key::Named(NamedKey::Enter) if shift => {
             if !doc.cell_line_break() {
                 doc.newline();
@@ -305,7 +301,7 @@ fn command(doc: &mut Doc, key: &Key, code: Code, shift: bool, alt: bool) -> Acti
     match key {
         Key::Named(NamedKey::ArrowUp) => return done(doc.move_doc_start(shift)),
         Key::Named(NamedKey::ArrowDown) => return done(doc.move_doc_end(shift)),
-        // Ends of the visual line, by geometry, as Swift does.
+        // Ends of the visual line, by geometry.
         Key::Named(NamedKey::ArrowLeft) => {
             return Action::LineEdge {
                 end: false,
@@ -590,8 +586,8 @@ mod tests {
         );
     }
 
-    /// What winit hands over for ⌘ on a Mac, which is what broke: a chord
-    /// must never be typed as its letter.
+    /// What winit hands over for ⌘ on a Mac: a chord must never be typed as
+    /// its letter.
     #[cfg(target_os = "macos")]
     #[test]
     fn cmd_is_super_and_a_cmd_chord_types_nothing() {

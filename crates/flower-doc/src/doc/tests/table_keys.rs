@@ -151,10 +151,10 @@ fn return_and_tab_outside_a_table_decline() {
 
 #[test]
 fn a_click_under_a_trailing_table_lands_past_it_and_enter_opens_a_line() {
-    // A document that ends in a table used to end *inside* it: nothing
-    // past the last cell was a caret stop, so a click in the blank space
-    // under the grid snapped back into the table and there was no way to
-    // write a line after it. The bottom border's end is that stop now.
+    // A document that ends in a table must not end *inside* it: with nothing
+    // past the last cell a caret stop, a click in the blank space under the
+    // grid would snap back into the table and there would be no way to write a
+    // line after it. The bottom border's end is that stop.
     let mut d = wysiwyg_doc("tbl_trail", TABLE);
     let rows = d.vmap.num_rows();
     d.click(rows + 3, 0, false);
@@ -275,7 +275,7 @@ fn shift_return_in_a_markdown_cell_leaves_a_semantic_hard_break_not_raw_html() {
 fn backspace_over_an_in_cell_break_deletes_the_whole_br_not_a_byte() {
     // The `<br>` draws as one newline glyph, so Backspace over it must take
     // all four bytes — a one-byte delete would strand a visible `<br` in the
-    // cell (the reported bug).
+    // cell.
     let mut d = wysiwyg_doc("tbl_break_bs", TABLE);
     d.caret = TABLE.find("Pear").unwrap() + 4;
     assert!(d.cell_line_break());
@@ -295,8 +295,8 @@ fn backspace_over_an_in_cell_break_deletes_the_whole_br_not_a_byte() {
 
 #[test]
 fn backspace_at_a_cell_start_is_a_wall() {
-    // The task's repro: two presses used to take the padding and then the
-    // `|`, merging `d` into `c`'s cell and leaving the row a column short.
+    // Taking the byte behind the caret would eat the padding and then the `|`,
+    // merging `d` into `c`'s cell and leaving the row a column short.
     let src = "| a | b |\n| - | - |\n| c | d |\n";
     let mut d = wysiwyg_doc("tbl_wall_bs", src);
     d.place_caret(src.find("d |").unwrap(), false);

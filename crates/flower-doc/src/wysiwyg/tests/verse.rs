@@ -44,7 +44,7 @@ fn lead(r: &VRow) -> usize {
 #[test]
 fn a_hard_break_in_prose_ends_the_row() {
     // `\` and two trailing spaces are line breaks, in Markdown and djot,
-    // wrapped or not. They drew as a space, folding a poem into prose.
+    // wrapped or not. Drawn as a space they would fold a poem into prose.
     for wrap in [Some(80), None] {
         let m = map("one\\\ntwo  \nthree\n", Format::Markdown, wrap);
         assert_eq!(texts(&m), ["one", "two", "three"], "wrap {wrap:?}");

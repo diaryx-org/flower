@@ -41,8 +41,8 @@ fn markdown_reads_math_and_a_dollar_before_whitespace_stays_prose() {
 
 #[test]
 fn a_plain_surface_draws_inline_math_as_code_with_the_delimiters_hidden() {
-    // The verbatim treatment, in both languages — what `inline_math` always
-    // rendered as — with the caret's home at the content's end.
+    // The verbatim treatment, in both languages, with the caret's home at the
+    // content's end.
     for (src, fmt) in [
         ("a $x+y$ b\n", Format::Markdown),
         ("a $`x+y` b\n", Format::Djot),
@@ -57,9 +57,8 @@ fn a_plain_surface_draws_inline_math_as_code_with_the_delimiters_hidden() {
 
 #[test]
 fn display_math_in_a_line_of_prose_puts_its_text_at_the_text_s_own_offset() {
-    // `display_math` had no arm and fell to the default one, which pushed
-    // the text at the *node's* start: three bytes short in djot, past `$$`
-    // and the backtick.
+    // `display_math` text maps from the content's start, past `$$` and the
+    // backtick, not from the *node's*, which is three bytes short in djot.
     let m = map_flower("Before $$`x`$$ after\n", Format::Djot);
     let x = m.rows[0].glyphs.iter().find(|g| g.ch == 'x').unwrap();
     assert_eq!(x.src, "Before $$`".len());

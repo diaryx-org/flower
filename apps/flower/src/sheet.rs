@@ -325,8 +325,8 @@ mod tests {
     fn moving_the_caret_in_and_out_of_blocks_while_scrolled_keeps_rendering() {
         // Rows virtualised to a short window, scrolled, and the caret taken
         // into each formula and table and back out: a row turning into the
-        // block that stands for it, and back. The Dioxus diff once panicked
-        // on that, and never rendered the page again.
+        // block that stands for it, and back. A panic in the Dioxus diff
+        // there would leave the page never rendered again.
         let mut src = String::new();
         for i in 0..6 {
             src.push_str(&format!(

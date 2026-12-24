@@ -34,8 +34,8 @@ pub use schema::{Choice, Constraint, FieldRule, FieldRuleExt, Schema};
 pub use tree::{Row, VKind};
 
 // The generic, prov-agnostic pieces (path matching, field type, controlled
-// vocabulary, presentation hints) live in fig-schema now; re-exported here so
-// existing callers importing them from flower_data keep working.
+// vocabulary, presentation hints) live in fig-schema; re-exported here so
+// callers import them from flower_data.
 //
 // **This list is the reachability boundary.** An embedder that depends on
 // flower and not on fig-schema — which is the arrangement flower's facade

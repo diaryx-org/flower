@@ -5,9 +5,9 @@ use super::*;
 
 impl Builder<'_> {
     /// Render an explicit, ordered list of top-level blocks — [`Builder::blocks`]
-    /// for a walk that isn't "the children of one node". The document's top level
-    /// no longer is: a footnote definition is a root beside `doc`, not under it,
-    /// and [`top_level`] merges it into this list by source position.
+    /// for a walk that isn't "the children of one node". The document's top
+    /// level is one: a footnote definition is a root beside `doc`, not under
+    /// it, and [`top_level`] merges it into this list by source position.
     ///
     /// The separator between blocks is spelled by the same
     /// [`Builder::emit_separators_before`] the incremental top-level walk in
@@ -69,8 +69,8 @@ impl Builder<'_> {
     ) {
         let mut offs = self.blank_rows_between(self.last_off, next_start);
         // Under a `</div>` the first blank line is the one Markdown needs to
-        // end the div, not a line the author opened. Preserve flow drew it as
-        // one, and Backspace there took it and glued the block below onto the
+        // end the div, not a line the author opened. Drawn as one in Preserve
+        // flow, Backspace there would take it and glue the block below onto the
         // closing tag, as raw HTML.
         if self.preserve_soft && offs.first().is_some_and(|&o| self.closes_div_above(o)) {
             offs.remove(0);
@@ -90,7 +90,7 @@ impl Builder<'_> {
             }
             // A tight gap with no blank line (e.g. a heading directly above its
             // text): keep the one conventional separator row so blocks still
-            // breathe, as they always have.
+            // breathe.
             offs.push(self.blank_line_offset(self.last_off, next_start));
         }
         let last = offs.len() - 1;
@@ -137,10 +137,10 @@ impl Builder<'_> {
                 hang: None,
                 // With blank lines between them, the two drawn rows don't
                 // meet: each borders an empty paragraph the caret can rest
-                // in, and is labelled so. Spaced by the block beyond, the
-                // gap over an empty line above a heading was a heading's
-                // wide one, and shrank under the line when its first
-                // character made it the paragraph it had been all along.
+                // in, and is labelled so. Spaced by the block beyond, the gap
+                // over an empty line above a heading would be a heading's wide
+                // one, and would shrink under the line when its first character
+                // made it a paragraph.
                 boundary: drawn.then_some(Boundary {
                     above: if k > 0 && last > 1 {
                         BlockClass::Paragraph
@@ -169,10 +169,10 @@ impl Builder<'_> {
     ///
     /// One blank line is only that gap, and draws nothing, which keeps the
     /// usual line under frontmatter out of sight. Two are the empty paragraph
-    /// Enter opens at the first block's start (`\n\nHello`), which drew
-    /// nothing either: the caret stayed with the text and the text stayed put.
-    /// Preserve flow draws every line, as it does between blocks, but the one
-    /// under frontmatter, which is the frontmatter's and not the author's.
+    /// Enter opens at the first block's start (`\n\nHello`), which has to draw,
+    /// or the caret stays with the text and the text stays put. Preserve flow
+    /// draws every line, as it does between blocks, but the one under
+    /// frontmatter, which is the frontmatter's and not the author's.
     pub(in crate::wysiwyg) fn emit_leading_blank_lines(
         &mut self,
         from: usize,
@@ -242,9 +242,9 @@ impl Builder<'_> {
     /// One blank line is the one Markdown needs before `</div>`, and two are
     /// that and the gap, so neither draws (in Preserve flow, which has no
     /// gap, the second does). A third is the empty paragraph
-    /// Enter opens at the end of the div's last block — the end of a line
-    /// with a line height or an alignment on it — which drew nothing: the
-    /// key looked dead, and each press left another line nobody could see.
+    /// Enter opens at the end of the div's last block — the end of a line with
+    /// a line height or an alignment on it — which has to draw, or the key
+    /// looks dead and each press leaves another line nobody can see.
     fn emit_div_trailing_lines(&mut self, id: usize, pc: &[Glyph]) {
         let Some(&last) = self.children(id).last() else {
             return;
@@ -328,7 +328,7 @@ impl Builder<'_> {
     /// impose.
     ///
     /// A container named `div` with `Element` origin is transparent already —
-    /// its children draw as themselves — and it now also *contributes* its
+    /// its children draw as themselves — and it also *contributes* its
     /// vocabulary keys to every block it holds. That is the reading side of
     /// twig's own rule for where a Markdown block's attributes live: there is
     /// no attribute syntax to put on the paragraph, so `set_block_attrs` writes
@@ -351,13 +351,13 @@ impl Builder<'_> {
             // below anchors past its `:::`. The tag sits on a line of its own
             // after the last child and the blank line under it, and the rich
             // view draws nothing for it — so left where the last child ended,
-            // the separator logic read the tag's line as a blank line between
-            // the div and the block below, and drew a navigable empty row there
-            // that the author never opened and Backspace could not close; and
-            // at the end of the document the trailing count read it as an empty
-            // paragraph the author had left. It is hidden markup the walk steps
-            // over, which is what `stepped_over` records, so both counts start
-            // past it.
+            // the separator logic would read the tag's line as a blank line
+            // between the div and the block below, and draw a navigable empty
+            // row there that the author never opened and Backspace could not
+            // close; and at the end of the document the trailing count would
+            // read it as an empty paragraph the author had left. It is hidden
+            // markup the walk steps over, which is what `stepped_over` records,
+            // so both counts start past it.
             let end = self.nodes[id].span.end;
             self.last_off = self.last_off.max(end);
             self.stepped_over = self.stepped_over.max(end);
@@ -406,10 +406,11 @@ impl Builder<'_> {
                 // extent: its only caret stop, and the offset every row after it
                 // is measured from. The block's start is the wrong answer for
                 // both, because it sits *in front of* the `# ` the rich view
-                // hides: the caret drew (and typed) before the hashes, and the
-                // rows below inherited an offset short by the marker's length,
-                // which put the caret on one of them the moment the heading grew
-                // text. Its content's start is where the caret belongs.
+                // hides: the caret would draw (and type) before the hashes, and
+                // the rows below would inherit an offset short by the marker's
+                // length, putting the caret on one of them the moment the
+                // heading grew text. Its content's start is where the caret
+                // belongs.
                 let home = heading_content_start(self.source, &node.span);
                 let first = self.rows.len();
                 self.emit_wrapped(glyphs, home, pf, pc);
@@ -431,11 +432,12 @@ impl Builder<'_> {
                 // A childless quote — a bare `> ` on an otherwise blank line,
                 // which is what the toolbar's Quote button leaves there — has no
                 // inner block to carry the gutter or a caret home, so `blocks`
-                // emitted *nothing at all*: the quote didn't merely draw
-                // unstyled, it disappeared, and a document that was only `> `
-                // rendered zero rows with the caret nowhere to stand. Emit the
-                // gutter row itself, ending just past the marker, exactly as an
-                // empty `list_item` emits its bare bullet.
+                // emits *nothing at all* for it: the quote would not merely
+                // draw unstyled, it would disappear, and a document that is
+                // only `> ` would render zero rows with the caret nowhere to
+                // stand. Emit the gutter row itself, ending just past the
+                // marker, exactly as an empty `list_item` emits its bare
+                // bullet.
                 if self.children(id).is_empty() {
                     self.push_row_at(f, end.min(self.source.len()));
                 } else {
@@ -446,26 +448,21 @@ impl Builder<'_> {
             // A generic `:::name{.class}` fenced-div container (twig's
             // `directive`, container form). Core is agnostic of `name` — it's
             // the host app's vocabulary (diaryx's `vis` for audience
-            // visibility, say) and isn't available here regardless: twig only
-            // threads an `element`'s tag name through `FlatNode::name`, not a
-            // directive's own identifier. Every row gets marked `directive` (a
-            // frontend draws a tinted panel around each maximal run, the
+            // visibility, say). Every row gets marked `directive` (a frontend
+            // draws a tinted panel around each maximal run, the
             // `code`/`code_block` recipe) and the first row carries a label —
             // the way a code fence's language rides only its first row.
             //
-            // The label reads BOTH attribute conventions diaryx content
-            // actually uses: twig's own dot-prefixed classes (`{.public
-            // .family}`, one combined `class` attr) and bare pandoc-style
-            // words with no leading dot (`{public family}` — the syntax
-            // `diaryx_core::visibility`'s hand-rolled publish-time filter and
-            // apps/web's directive serializer both write; twig parses each
-            // bare word as its own attribute with an empty value, per
-            // twig-markdown's `attributes.rs`). Reading only `.class`
-            // would leave every *existing* diaryx `:::vis{...}` block
-            // unlabeled.
+            // The label reads BOTH conventions a directive's names are written
+            // in: twig's own dot-prefixed classes (`{.public .family}`, one
+            // combined `class` attr) and bare pandoc-style words with no
+            // leading dot (`{public family}`; twig parses each bare word as its
+            // own attribute with an empty value, per twig-markdown's
+            // `attributes.rs`). Reading only `.class` would leave a bare-worded
+            // diaryx `:::vis{...}` block unlabeled.
             // Only the *container* form is the panel below. A `text` directive
             // is inline and never reaches the block walker (see `is_inline`); a
-            // `flower` one is a standalone block with no body, drawn as a
+            // `leaf` one is a standalone block with no body, drawn as a
             // placeholder the way an image is.
             "container"
                 if container_is_directive(node)
@@ -480,7 +477,7 @@ impl Builder<'_> {
             // both draw the same placeholder, for the same reason djot's
             // fence below does: a frontend that paginates on the mark must
             // not be able to tell which format the file is in. Narrow to the
-            // one name: an arbitrary empty custom element is not a flower
+            // one name: an arbitrary empty custom element is not a leaf
             // directive.
             "container"
                 if node.name.as_deref() == Some(crate::doc::PAGE_BREAK)
@@ -490,7 +487,7 @@ impl Builder<'_> {
             {
                 self.block_directive(id, pf);
             }
-            // djot has no *flower* directive form. `insert_directive` spells the
+            // djot has no *leaf* directive form. `insert_directive` spells the
             // same document as an empty `::: page-break` fence — a container
             // with nothing in it — and the name comes back as the fence's one
             // class rather than as the node's name, because djot's div is
@@ -524,9 +521,10 @@ impl Builder<'_> {
                 // Anchor the block's end past its closing `:::` fence, exactly as
                 // the code-block arm anchors past its ```` ``` ````. A container's
                 // last content row ends at its last *child*, before the fence and
-                // the blank line under it, so the separator logic counted the
-                // fence line as a blank row of its own and drew a second boundary
-                // — one gap's worth of margin twice, under every fenced div.
+                // the blank line under it, so the separator logic would count
+                // the fence line as a blank row of its own and draw a second
+                // boundary — one gap's worth of margin twice, under every
+                // fenced div.
                 self.last_off = node.span.end;
             }
             "bullet_list" | "ordered_list" | "task_list" => {
@@ -554,10 +552,11 @@ impl Builder<'_> {
                         // joining it. The `[ ] ` that spells it is markup twig
                         // has already consumed — the item's paragraph *content*
                         // starts past it — so without a drawn box a task item
-                        // was indistinguishable from a plain bullet, ticked or
-                        // not. `☐`/`☑` is the marker for the same reason `•` is:
-                        // it stands where the source's own marker stands. Which
-                        // way it faces is `checked`, straight off the node.
+                        // would be indistinguishable from a plain bullet,
+                        // ticked or not. `☐`/`☑` is the marker for the same
+                        // reason `•` is: it stands where the source's own
+                        // marker stands. Which way it faces is `checked`,
+                        // straight off the node.
                         let checked = self.nodes[child].checked;
                         let marker = match (checked, ordered) {
                             (Some(true), _) => "☑ ".to_string(),
@@ -621,8 +620,8 @@ impl Builder<'_> {
             }
             // A footnote *definition* (`[^1]: the note`). It reaches this walker
             // only because [`top_level`] merges it back in — twig hangs it off no
-            // parent at all, so a walk from `doc` never sees one and every byte
-            // of its body used to render as nothing.
+            // parent at all, so a walk from `doc` never sees one, nor any of
+            // its body.
             //
             // Drawn as a hanging-indent item, the way a list item is: the marker
             // reads `[1] `, matching the `[1]` its references render as, so the
@@ -692,12 +691,13 @@ impl Builder<'_> {
                 let text = node.text.clone().unwrap_or_default();
                 // Cut the block's *terminator*, not every trailing newline. A
                 // block whose last line is empty spells that as a second `\n`,
-                // and `trim_end_matches` ate it along with the terminator: the
-                // Return that made the line got no row, so the caret placed on
-                // it fell through to the paragraph below and typing landed
-                // outside the block. twig's `content_span` is `text` less
-                // exactly this one newline, so cutting one and no more is also
-                // what keeps `code_line_offsets` lined up.
+                // and `trim_end_matches` would eat it along with the
+                // terminator: the Return that made the line would get no row,
+                // so the caret placed on it would fall through to the paragraph
+                // below and typing would land outside the block. twig's
+                // `content_span` is `text` less exactly this one newline, so
+                // cutting one and no more is also what keeps
+                // `code_line_offsets` lined up.
                 let lines: Vec<&str> = text
                     .strip_suffix('\n')
                     .unwrap_or(text.as_str())
@@ -707,7 +707,7 @@ impl Builder<'_> {
                 // code a character at a time like any other text. Where the
                 // lines can't be lined up with the source there's no honest
                 // offset to give, so the block maps coarsely to its start (and
-                // stays a source-view job, as all of it once was).
+                // stays a source-view job).
                 let offs = node
                     .content_span
                     .as_ref()
@@ -779,25 +779,25 @@ impl Builder<'_> {
                         ch: '─',
                         style: Style::default().role(Role::Rule),
                         src: node.span.start,
-                        // A rule is a block the caret can sit on, as it always
-                        // has; it maps coarsely to the block's start.
+                        // A rule is a block the caret can sit on; it maps
+                        // coarsely to the block's start.
                         stop: true,
                     });
                 }
                 // The dashes share one caret home in front of the atomic block,
                 // while the row's end is the second home, past the newline that
                 // ends the rule's line. Without that trailing stop a final rule
-                // made the document end unreachable: Right could not cross it
-                // and a click in the empty space below it snapped back before
-                // the rule.
+                // would make the document end unreachable: Right could not
+                // cross it and a click in the empty space below it would snap
+                // back before the rule.
                 let (text_end, after_line) = block_line(self.source, node.span.end);
                 self.push_row_at(glyphs, after_line);
                 // The walk stands at the rule itself, though, as it stands at
                 // the end of any other block's last line: the lines under a
                 // rule are counted from the newline that ends it. Counted from
-                // the home past that newline, every gap under a rule came up a
-                // line short, and the empty paragraph Enter opens beneath one
-                // drew as nothing at all.
+                // the home past that newline, every gap under a rule would come
+                // up a line short, and the empty paragraph Enter opens beneath
+                // one would draw as nothing at all.
                 self.last_off = text_end;
             }
             // A block-level image node with no wrapping paragraph — a promoted

@@ -329,7 +329,7 @@ fn render(ed: &Editor) -> Element {
         // row in the window, a block's too.
         style { {crate::bridge::rows::ink_rules(rows.get(first..last).unwrap_or_default().iter().map(|r| &*r.0))} }
         // The mouse's default actions are cancelled: they are Blitz's own
-        // text selection, drawn over flower's, and the focus changes that made
+        // text selection, drawn over flower's, and the focus changes that make
         // `onkeydown` unreliable (see `keys.rs`). Not `onpointerdown`:
         // cancelling the pointer event stops Blitz dispatching `mousedown`.
         // The element assistive tech is given the document's text as

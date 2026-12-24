@@ -79,7 +79,7 @@ pub fn highlight() -> Vec<Node> {
     v
 }
 
-/// Format ▸ Table, as Swift's `TableRows` lays it out.
+/// Format ▸ Table.
 pub fn table() -> Vec<Node> {
     use TableCommand::*;
     let t = Command::Table;
@@ -223,8 +223,7 @@ pub fn keyed() -> Vec<Node> {
     vec![I("Link…", Command::Link)]
 }
 
-/// The menu bar: the app menu, File, Edit, Format, View, Window and Help,
-/// as the SwiftUI Mac app laid them out.
+/// The menu bar: the app menu, File, Edit, Format, View, Window and Help.
 pub fn bar() -> Vec<(&'static str, Vec<Node>)> {
     let k = |c: Code, m| Some((c, m));
     vec![
@@ -408,8 +407,7 @@ pub fn bar() -> Vec<(&'static str, Vec<Node>)> {
     ]
 }
 
-/// The toolbar's Style ▾: the paragraph's kind — LeafToolbar's
-/// `LeafStyleMenu`.
+/// The toolbar's Style ▾: the paragraph's kind.
 pub fn style() -> Vec<Node> {
     [
         vec![I("Body", chord("0", Code::Digit0, STYLE))],

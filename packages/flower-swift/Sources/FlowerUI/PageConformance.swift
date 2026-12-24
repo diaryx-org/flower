@@ -33,7 +33,6 @@ extension PagesView: @retroactive PagesDisplaying {}
 
 // ── the model ─────────────────────────────────────────────────────────────────
 
-/// `FlowerModel` already spoke this vocabulary — it was written as the one thing
-/// `FlowerPages` drove. Naming it as a protocol conformance changes nothing here
-/// and makes the view reusable there.
+/// `FlowerModel` speaks this vocabulary as it is, so this too is only a
+/// declaration.
 extension FlowerModel: PageDriving {}

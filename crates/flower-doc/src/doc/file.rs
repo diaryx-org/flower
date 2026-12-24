@@ -149,12 +149,11 @@ impl Doc {
     /// nothing on either side — so ^Z after a formatter or a `git checkout` has
     /// swapped the document out from under a reader gives them back what they
     /// were looking at, marked dirty, and ^Z again carries on into whatever they
-    /// had done before it. This used to build a fresh parse and drop the stack,
-    /// on the reasoning that twig's history belongs to the buffer and these are
-    /// different bytes; that is true of *rebasing* a step onto them and not of
+    /// had done before it. twig's history belongs to the buffer and these are
+    /// different bytes, which rules out *rebasing* a step onto them and not
     /// recording the swap itself as one, which is all this is. A splice twig
-    /// won't take falls back to the fresh parse, and only that path still costs
-    /// the history.
+    /// won't take falls back to a fresh parse, and only that path costs the
+    /// history.
     ///
     /// The caret keeps its byte offset, clamped to the new length; the selection
     /// is dropped. Anything cleverer would be a lie: flower doesn't know how the
@@ -204,10 +203,10 @@ impl Doc {
         if self.editor.apply(&Op::diff(&self.source, &source)).is_ok() {
             self.refresh();
         } else {
-            // twig wouldn't take the splice. Start over from the bytes, which is
-            // what this always did, and is the one path that still costs the
-            // history — `format` is the format this document *is*, not what the
-            // (unchanged) name now says, see `save_as`.
+            // twig wouldn't take the splice. Start over from the bytes, the one
+            // path that costs the history — `format` is the format this
+            // document *is*, not what the (unchanged) name now says, see
+            // `save_as`.
             match new_editor(source.as_bytes(), self.format) {
                 Ok(editor) => {
                     self.editor = editor;

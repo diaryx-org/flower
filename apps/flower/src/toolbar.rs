@@ -1,6 +1,5 @@
-//! A document window's toolbar: the formatting tools of the toolbar the iOS
-//! app on an iPad and Diaryx show (LeafToolbar, in `packages/leaf-swift`),
-//! in its order, then the display controls.
+//! A document window's toolbar: the formatting tools, then the display
+//! controls.
 //!
 //! Style ▾ · **B** *I* U · Format ▾ · Lists ▾ · Insert ▾ · Undo Redo … Source · PDF · Pages · Reflow · Aa ▾
 //!

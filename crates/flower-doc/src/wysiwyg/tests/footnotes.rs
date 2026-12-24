@@ -2,10 +2,10 @@ use super::*;
 
 #[test]
 fn a_footnote_reference_keeps_its_paragraph_visible() {
-    // Regression: `footnote_reference` was in neither `is_inline_kind` nor
-    // the inline walker, so a paragraph carrying one failed the "all children
-    // inline" test, was walked as a container of blocks, and rendered as
-    // empty rows with no caret stop anywhere — the whole line vanished.
+    // A `footnote_reference` is inline. Left out of `is_inline_kind` or the
+    // inline walker, a paragraph carrying one would fail the "all children
+    // inline" test, be walked as a container of blocks, and render as empty
+    // rows with no caret stop anywhere — the whole line gone.
     let src = "A claim[^1] and more.\n";
     let m = map(src);
     assert_eq!(rendered(&m).trim_end(), "A claim[1] and more.");
@@ -74,9 +74,9 @@ fn a_footnote_reference_keeps_the_link_role_it_had() {
 
 #[test]
 fn a_footnote_definition_renders_where_it_was_written() {
-    // Regression: twig parses `[^1]: …` as a root *beside* `doc` — not a
-    // child of it — so the walk from `doc` never reached one and every byte
-    // of the note's body rendered as nothing at all.
+    // twig parses `[^1]: …` as a root *beside* `doc` — not a child of it — so a
+    // walk from `doc` alone would never reach one and every byte of the note's
+    // body would render as nothing at all.
     let src = "A claim[^1].\n\n[^1]: The note body.\n\nAfter.\n";
     let m = map(src);
     let text = rendered(&m);
@@ -176,7 +176,8 @@ fn a_surface_that_raises_draws_a_reference_as_its_bare_label() {
 
 #[test]
 fn a_plain_surface_keeps_the_brackets_a_terminal_needs() {
-    // The default is today's: on one baseline, `claim1` reads as a typo.
+    // The default keeps the brackets: on one baseline, `claim1` reads as a
+    // typo.
     let m = map("A claim[^1].\n\n[^1]: note\n");
     assert!(rendered(&m).contains("claim[1]."), "{}", rendered(&m));
     assert!(rendered(&m).contains("[1] note"), "{}", rendered(&m));

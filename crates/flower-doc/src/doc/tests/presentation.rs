@@ -232,10 +232,10 @@ fn an_exact_value_round_trips_through_the_gesture_and_the_query() {
     assert_eq!(long.source, "{style=\"font-size: 14pt\"}\nhello\n");
 }
 
-/// A value the grammar does not cover is what it was before the vocabulary
-/// opened: carried untouched by the document, answered `None` by the query
-/// so the menu ticks *Default*, and rewritten only by a gesture on its own
-/// key. flower is not going to grow a CSS parser to guess at `1.3em`.
+/// A value the grammar does not cover is carried untouched by the document,
+/// answered `None` by the query so the menu ticks *Default*, and rewritten only
+/// by a gesture on its own key. flower is not going to grow a CSS parser to
+/// guess at `1.3em`.
 #[test]
 fn a_value_outside_the_grammar_is_carried_and_the_menu_ticks_the_default() {
     let src = "{data-size=\"huge\" data-color=\"rgb(1,2,3)\" data-line-height=\"1.3em\"}\nhello\n";
@@ -400,9 +400,9 @@ fn a_presentation_query_reads_the_nearest_node_that_names_it() {
 
 /// A djot fenced div is anonymous the way an attributed span is, and is a
 /// block all the same — the *form* is the whole of what tells them apart.
-/// Read as a span it poisoned both halves: the run gesture copied the div's
-/// entire attribute set onto the span it minted, duplicating the `id`, and
-/// the run and block queries answered off a node the walker draws nothing
+/// Read as a span it would poison both halves: the run gesture would copy the
+/// div's entire attribute set onto the span it mints, duplicating the `id`, and
+/// the run and block queries would answer off a node the walker draws nothing
 /// for.
 #[test]
 fn a_djot_fenced_div_is_not_an_attributed_span() {
@@ -495,7 +495,7 @@ fn clearing_a_property_an_enclosing_div_names_says_so_and_writes_nothing() {
 
 /// An edited key is rewritten **where it stands**, and an edited
 /// declaration the same way inside `style`. Removing the key and pushing it
-/// back shuffled a document's attributes on every press. A paragraph from
+/// back would shuffle a document's attributes on every press. A paragraph from
 /// elsewhere, with its own `style`, keeps the attribute order and the
 /// declarations it came with, and flower's properties go in beside them.
 #[test]
@@ -992,8 +992,8 @@ fn a_presentation_gesture_respects_read_only_and_a_blank_line() {
 /// A block attribute gesture keeps the caret on the **text** it was on, not
 /// on the byte offset it had. Markdown has nowhere to put a paragraph's
 /// attributes but a `<div>` around it, and twig splices the div and the
-/// block it wraps as one region — so a caret that kept its offset landed in
-/// the markup, and every press after the first answered "no block at the
+/// block it wraps as one region — so a caret that kept its offset would land in
+/// the markup, and every press after the first would answer "no block at the
 /// caret" with the toolbar's queries reading nothing.
 #[test]
 fn a_markdown_block_gesture_keeps_the_caret_on_its_text() {
@@ -1144,9 +1144,9 @@ fn wysiwyg_djot(body: &str) -> Doc {
 
 /// Backspace at the start of a block whose presentation is spelled as
 /// hidden markup before it strips that presentation, the way Backspace at
-/// a heading's start strips its `#`. The ordinary delete fused djot's
-/// `{.center}` line onto the text and took the blank line a Markdown div
-/// needs between its tag and its paragraph.
+/// a heading's start strips its `#`. The ordinary delete would fuse djot's
+/// `{.center}` line onto the text and take the blank line a Markdown div needs
+/// between its tag and its paragraph.
 #[test]
 fn backspace_at_the_start_of_a_centred_paragraph_strips_its_attributes() {
     let mut md = wysiwyg_doc(
@@ -1211,9 +1211,9 @@ fn backspace_at_the_first_of_a_div_s_blocks_steps_back_and_a_later_one_joins() {
 
 /// Backspace at the start of the paragraph after a Markdown div joins it
 /// into the div's last paragraph — the join any two paragraphs make, with
-/// the hidden `</div>` carried past the joined text. The ordinary delete
-/// took the newline under the tag, which drew nothing different, and the
-/// next press took the `>` and left the div unclosed.
+/// the hidden `</div>` carried past the joined text. The ordinary delete would
+/// take the newline under the tag, which draws nothing different, and the next
+/// press would take the `>` and leave the div unclosed.
 #[test]
 fn backspace_after_a_div_joins_the_paragraph_into_it() {
     let src = "above\n\n<div class=\"center\">\n\nhello\n\n</div>\n\nbelow\n";
@@ -1264,7 +1264,7 @@ fn backspace_after_a_div_joins_the_paragraph_into_it() {
 }
 
 /// Backspace on a blank line collapses to the stop before it — but not
-/// across hidden markup, which that collapse deleted whole: a `</div>`,
+/// across hidden markup, which that collapse would delete whole: a `</div>`,
 /// or a comment between two blocks. There the blank line goes alone, and
 /// the caret lands where the collapse would have put it.
 #[test]
@@ -1302,9 +1302,9 @@ fn backspace_on_a_blank_line_after_hidden_markup_keeps_the_markup() {
 
 /// Backspace at the end of an attributed span steps inside its hidden
 /// closing tag the way it steps inside a `**`, and takes the span with
-/// its last letter. Before, the byte-step took the `>` of `</span>`,
-/// which left the paragraph unparseable: it vanished from the rich view,
-/// and the Backspace after that joined the next block into the wreck.
+/// its last letter. A byte-step would take the `>` of `</span>` and leave the
+/// paragraph unparseable: it would vanish from the rich view, and the Backspace
+/// after that would join the next block into the wreck.
 #[test]
 fn backspace_walks_into_a_sized_span_and_takes_the_emptied_span_with_its_space() {
     let src = "above\n\nThis <span data-size=\"x-large\">is</span> a test\n\nTest 2\n";
@@ -1399,10 +1399,9 @@ fn delete_walks_into_a_sized_span_and_takes_the_span_with_its_last_letter() {
 /// paragraph — Markdown spells that as a `<div>` around it — and
 /// Backspace the letter: the div goes with it, leaving a plain blank line
 /// the caret is at home on, in the incremental map and the from-scratch
-/// one alike. Before, the letter went alone; the emptied div drew a
-/// caret home only the stale map had, and the next Backspace collapsed
-/// the line and left `<div class="center">\n\n</div>` standing invisibly
-/// in the file.
+/// alike. Were the letter to go alone, the emptied div would draw a caret home
+/// only the stale map had, and the next Backspace would collapse the line and
+/// leave `<div class="center">\n\n</div>` standing invisibly in the file.
 #[test]
 fn backspace_that_empties_a_centred_paragraph_takes_its_div_with_the_letter() {
     let mut d = wysiwyg_doc("wys_div_empty", "Try the toolbar.\n\nT\n");
@@ -1511,8 +1510,8 @@ fn delete_that_empties_a_centred_paragraph_takes_its_div_with_the_letter() {
     assert_eq!(d.caret, 18);
 }
 
-/// Backspace at a block's start is twig's join, spelled per format — so
-/// the cases the one-newline delete got wrong come out right: a
+/// Backspace at a block's start is twig's join, spelled per format — so the
+/// cases a one-newline delete gets wrong come out right: a
 /// paragraph joins onto a heading's line, HTML's `</p><p>` goes as one,
 /// and a quote's prefix is written on the joined line.
 #[test]
@@ -1546,8 +1545,8 @@ fn backspace_at_a_block_start_joins_it_the_format_s_way() {
 /// A selection from the end of a run's text to the next block's start is
 /// the run's closing delimiters and a blank line in the source, and one
 /// `"\n"` on screen: deleting it — iOS's `replace(_:withText:)` one stop
-/// back — joins the blocks and keeps the run closed. It took the `***`
-/// with the newlines and left the opening ones on screen.
+/// back — joins the blocks and keeps the run closed. Taking the `***` with the
+/// newlines would leave the opening ones on screen.
 #[test]
 fn deleting_a_selection_keeps_the_delimiters_of_a_run_it_cuts() {
     let src = "good.\n\n***HENRY B EYRING***\n\nWhy is life\n";

@@ -2,14 +2,13 @@
 //! interface, chosen by the region's kind.
 //!
 //! A session answers keys, typing, a paste and clicks with splices on the
-//! region's content — the bytes a frontend's `RegionView` names — and draws
+//! region's content — the bytes a frontend's `RegionInfo` names — and draws
 //! its picture with its caret in it. The frontend applies the splices to the
-//! document as one undo step, so the document stays the source of truth. The
-//! bindings export [`open`] once, as `EditSession`, so a second editor
-//! written in Rust needs no new binding: it implements [`Editor`] and joins
-//! [`open`] and [`KINDS`].
+//! document as one undo step, so the document stays the source of truth. A
+//! second editor implements [`Editor`] and joins [`open`] and [`KINDS`], and
+//! what calls [`open`] does not change.
 //!
-//! Only `math` has an editor here today, [`flower_math_edit`]. A region a host
+//! Only `math` has an editor here, [`flower_math_edit`]. A region a host
 //! edits in a view of its own does not come through this crate.
 
 use std::ops::Range;

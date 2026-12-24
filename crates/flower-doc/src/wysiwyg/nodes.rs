@@ -5,13 +5,12 @@ use super::*;
 /// Is this `container` node a *directive* (`:::note{…}`, `::embed{…}`,
 /// `:vis[…]`) rather than an HTML element (`<video>`, `<picture>`, `<div>`)?
 ///
-/// twig 2.8 folded `div`/`span`/`directive`/`element` into one `container` kind,
-/// and left nothing that separated them: `kind`, `name` and `directive_form` all
-/// agree, field for field, on an HTML `<div>` and a Markdown `:::div`. Flower
-/// answered it by sniffing the span for whichever of `:` or `<` came first.
-/// twig 3.0 records the answer at parse time as [`ContainerOrigin`], so this is
-/// now the parser's own knowledge rather than a guess rebuilt from the bytes it
-/// consumed.
+/// twig has one `container` kind for a `div`, a `span`, a directive and an
+/// element, and little on the node separates them: `kind`, `name` and
+/// `directive_form` all agree, field for field, on an HTML `<div>` and a
+/// Markdown `:::div`. [`ContainerOrigin`] is the answer, recorded at parse
+/// time, so this is the parser's own knowledge rather than a guess rebuilt from
+/// the bytes it consumed.
 pub(crate) fn container_is_directive(node: &FlatNode) -> bool {
     node.origin == Some(ContainerOrigin::Directive)
 }
@@ -29,7 +28,7 @@ pub(crate) fn element_tag(node: &FlatNode) -> Option<&str> {
 /// it — the two things a [`DirectiveMark`] carries, which twig hands back
 /// differently per format and which a frontend must not be able to tell apart.
 ///
-/// Markdown's `::page-break` is a `Flower`-form directive *named* `page-break`
+/// Markdown's `::page-break` is a `Leaf`-form directive *named* `page-break`
 /// with no attributes, and this returns it verbatim. Djot has no leaf form:
 /// `insert_directive` writes the same document as an empty `::: page-break`
 /// fence, whose container is anonymous (a djot div carries no name) and whose
@@ -98,11 +97,12 @@ pub(super) fn leaf_directive_identity(
 /// **Anonymous is not enough**, and the form is what finishes the question:
 /// a djot fenced div (`{.center}` / `:::` / … / `:::`) is anonymous too, with
 /// the same `Directive` origin, and is a *block* — `Container` form against the
-/// span's `Text`. Reading one as a span made every gesture and every query lie
-/// about it: `set_text_color` over a word inside such a div copied the whole
-/// div's attribute set — its `id` along with the rest — onto the new span, and
-/// `alignment_at_caret` reported the div's `.center` as a *run's* answer while
-/// the walker drew none. So the anonymous arm asks the form [`is_inline`] asks.
+/// span's `Text`. Reading one as a span would make every gesture and every
+/// query lie about it: `set_text_color` over a word inside such a div would
+/// copy the whole div's attribute set — its `id` along with the rest — onto the
+/// new span, and `alignment_at_caret` would report the div's `.center` as a
+/// *run's* answer while the walker draws none. So the anonymous arm asks the
+/// form [`is_inline`] asks.
 pub(crate) fn is_run_span(node: &FlatNode) -> bool {
     if node.kind != Kind::Container {
         return false;
@@ -131,12 +131,12 @@ pub(super) fn run_style(node: &FlatNode, base: Style, faces: &RefCell<FaceTable>
 
 pub(crate) fn is_inline(node: &FlatNode) -> bool {
     // A directive is inline only in its `text` form (`:name[label]{…}`); the
-    // `flower` and `container` forms are blocks. All three report the same `kind`,
-    // so the form is the only thing telling them apart — and getting it wrong
-    // costs a whole paragraph: a text directive misread as a block makes its
-    // paragraph fail the "all children inline" test in `block`, and the line is
-    // then walked as a container of blocks, rendering as empty rows with no
-    // caret home at all.
+    // `leaf` and `container` forms are blocks. All three report the same
+    // `kind`, so the form is the only thing telling them apart — and getting it
+    // wrong costs a whole paragraph: a text directive misread as a block makes
+    // its paragraph fail the "all children inline" test in `block`, and the
+    // line is then walked as a container of blocks, rendering as empty rows
+    // with no caret home at all.
     //
     // An HTML element shares the `container` kind, and twig sets the same form
     // on the two tags the lightweight formats have a generic spelling for: a
@@ -147,8 +147,8 @@ pub(crate) fn is_inline(node: &FlatNode) -> bool {
     //
     // It has to. `wrap_range_attrs` spells an attributed run as exactly that
     // span in Markdown and HTML, and a paragraph holding one whose kids were
-    // not all inline failed the test below and was walked as a container of
-    // blocks: the text either side of the span rendered as nothing at all.
+    // not all inline would fail the test below and be walked as a container of
+    // blocks: the text either side of the span would render as nothing at all.
     if node.kind == Kind::Container {
         return node.directive_form == Some(DirectiveForm::Text);
     }

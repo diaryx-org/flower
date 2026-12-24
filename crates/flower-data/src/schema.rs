@@ -58,7 +58,7 @@ impl Validate for Constraint {
 /// the schema carries, and a reference field's candidates, which it cannot —
 /// a link points at *other documents*, and flower-data is one document with no
 /// filesystem, so the host answers ([`Backend::candidates`](crate::Backend::candidates)).
-/// That is the injection point `design/schema.md` filed as the open question.
+/// `design/schema.md` says why the backend is the one asked.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Choice {
     /// What committing this writes into the document — a `Value`, not a string,
@@ -129,9 +129,9 @@ pub fn choices_of(terms: &[Term]) -> Vec<Choice> {
         .collect()
 }
 
-/// Convenience accessors for a flower [`FieldRule`], mirroring what used to be
-/// inherent methods before [`fig_schema::FieldRule`] became generic. A local
-/// trait, since inherent impls can't be added to a foreign generic type.
+/// Convenience accessors for a flower [`FieldRule`]. A local trait, since
+/// [`fig_schema::FieldRule`] is a foreign type and inherent impls can't be added
+/// to one.
 pub trait FieldRuleExt {
     /// The controlled vocabulary this rule enforces, if any.
     fn enum_constraint(&self) -> Option<(&[Term], bool)>;

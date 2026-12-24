@@ -61,10 +61,10 @@ const LEADING: f32 = 1.5;
 
 /// Each visual line's box reaches into the column's right padding. The
 /// editor breaks the lines itself and hangs a trailing space past the
-/// column, as parley does; Blitz, though, broke a quote's line between its
-/// bar (an inline box) and its text when the space did not fit, `white-space:
-/// pre` notwithstanding — a line of the column's exact width, which cells
-/// make common, came out as two rows. The room keeps it one. Not a table
+/// column, as parley does; Blitz, though, breaks a line that opens with an
+/// inline box after the box when the space does not fit, `white-space: pre`
+/// notwithstanding — a line of the column's exact width, which cells make
+/// common, would come out as two rows. The room keeps it one. Not a table
 /// cell's line, which the editor aligns in its cell: the room would move
 /// right-aligned text off its padding.
 const TERM_CSS: &str = "
@@ -81,7 +81,7 @@ struct Options {
 }
 
 impl Default for Options {
-    /// leaf-tui's: an 80-character column, editable.
+    /// An 80-character column, editable.
     fn default() -> Self {
         Self {
             read_only: false,
@@ -452,7 +452,7 @@ fn viewport(w: u32, h: u32) -> Viewport {
 /// The terminal editor, run with `args`: the command line after `flower`,
 /// less the flag that chose the terminal.
 pub fn main(mut args: Vec<std::ffi::OsString>) -> Result<()> {
-    // leaf-tui's flags: `-r` reads only, `-w N` sets the column to N
+    // The flags: `-r` reads only, `-w N` sets the column to N
     // characters (0 fills the terminal).
     let mut opts = Options::default();
     let mut i = 0;

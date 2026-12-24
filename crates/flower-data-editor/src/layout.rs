@@ -5,14 +5,15 @@
 //! method can be told where the caret is. No Dioxus type is named here, so
 //! all of it is tested without a window.
 //!
-//! This is the seam the Swift host's `pageLayout` was, and its rules, in the
-//! same words. The projection ships a flat list of items with insets and
+//! This is the seam the Swift host's `pageLayout` is, by much the same
+//! rules. The projection ships a flat list of items with insets and
 //! group headers; a settings screen draws structure:
 //!
 //! - a **rank-0 group** is a section of its own, its name the caption above
 //!   it and its members rebased a rank left;
-//! - a **scalar sequence** is one row of chips wherever it sits, because a
-//!   list of tags is one fact about the document, not `n` rows of positions;
+//! - a **scalar sequence** short enough to share the row with its name is one
+//!   row of chips wherever it sits, because a list of tags is one fact about
+//!   the document, not `n` rows of positions;
 //! - everything else stays a row at its inset, a nested group a caption
 //!   inside its section;
 //! - runs of rank-0 rows between titled sections collect into untitled

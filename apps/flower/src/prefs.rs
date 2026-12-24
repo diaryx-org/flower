@@ -8,8 +8,8 @@
 //!
 //! The rows are by what they change. A choice nothing draws with is not
 //! among them, though it is stored (`settings.rs`): the body face and the
-//! column's width were the editor's own rendering's, and what reads as the
-//! document is set by its template now.
+//! column's width are the editor's own rendering's, and what reads as the
+//! document is set by its template.
 
 use std::collections::BTreeMap;
 use std::rc::Rc;

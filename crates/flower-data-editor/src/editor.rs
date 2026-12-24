@@ -206,8 +206,7 @@ impl<B: Backend + 'static> PartialEq for Editor<B> {
 /// offers each to the page's controls first.
 ///
 /// The model is put in the page projection, its inline budget sized to the
-/// window, and opened at the first page that says something — what the
-/// terminal app does before its first frame.
+/// window, and opened at the first page that says something.
 pub fn use_editor<B: Backend + 'static>(
     model: impl FnOnce() -> Model<B>,
     look: impl FnOnce() -> Look,

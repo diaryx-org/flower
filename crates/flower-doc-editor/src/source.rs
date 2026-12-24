@@ -2,12 +2,12 @@
 //!
 //! Core has the model — `View::Source`, in which `click`, every motion and
 //! `caret_pos` work in source lines and display columns — and the styling,
-//! `SourceMap`: styled byte ranges over the source, read off the same parse the
-//! caret rides, so a heading's `# ` is a delimiter and a fence's body keeps its
-//! syntax colours. What a frontend owns is turning those into rows, as
-//! leaf-gpui's `gather_logical` does; this is that, as the bridge's
-//! `RowView`s, so the rest of the editor — layout, rendering, hit-testing,
-//! the caret — does not know which view it is drawing.
+//! `SourceMap`: styled byte ranges over the source, read off the same parse
+//! the caret rides, so a heading's `# ` is a delimiter and a fence's body
+//! keeps its syntax colours. What a frontend owns is turning those into rows;
+//! this is that, as the bridge's `RowView`s, so the rest of the editor —
+//! layout, rendering, hit-testing, the caret — does not know which view it is
+//! drawing.
 //!
 //! There is no `VisualMap` here for the bridge's `Frame` to diff, so rows are
 //! reused by *content*: a line that draws the same as some line last frame

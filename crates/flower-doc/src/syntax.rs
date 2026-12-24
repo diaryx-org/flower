@@ -6,7 +6,7 @@
 //! highlights in flower highlights on the published page and the other way
 //! round. What comes out is not a colour and not a scope: it is the eight-way
 //! [`Token`] classing, which is all a palette can usefully tell apart, decided
-//! here once so that four frontends do not each read TextMate scope names.
+//! here once so that no frontend has to read TextMate scope names.
 //!
 //! # How a scope becomes a token
 //!

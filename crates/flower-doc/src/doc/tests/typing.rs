@@ -383,8 +383,8 @@ fn a_substitution_is_written_the_way_typing_writes() {
 
 #[test]
 fn can_undo_is_false_once_a_coalesced_run_is_undone() {
-    // The task's repro: five characters typed are one twig step, and the
-    // counter used to say five.
+    // Five characters typed are one twig step, and the counter has to say one,
+    // not five.
     let mut d = wysiwyg_doc("undo_truth", "\n");
     d.caret = 0;
     for c in ["h", "e", "l", "l", "o"] {

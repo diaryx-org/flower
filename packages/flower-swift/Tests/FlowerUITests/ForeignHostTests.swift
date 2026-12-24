@@ -270,7 +270,7 @@ final class ForeignHostTests: XCTestCase {
     }
 
     /// Demotion and compression survive the boundary, so a second host gets the
-    /// two page behaviours flower added for it rather than the record shapes only.
+    /// two page behaviours rather than the record shapes only.
     func testTheShapesFlowerAddedCrossTheSeamToo() {
         let items = sample().pages.page.items
         XCTAssertEqual(items.filter(\.demoted).map(\.id), ["content_hash"])
@@ -292,9 +292,8 @@ final class ForeignHostTests: XCTestCase {
 
     // ── the schema half ───────────────────────────────────────────────────────
 
-    /// A host with no schema says nothing and still conforms — which is what
-    /// keeps the addition from being a breaking change to every existing
-    /// embedder. `MetaItem` declares none of the three; the defaults answer.
+    /// A host with no schema says nothing and still conforms. `MetaItem`
+    /// declares none of the three; the defaults answer.
     func testAHostWithoutASchemaInheritsTheUnconstrainedRendering() {
         let item = sample().pages.page.items[1]
         XCTAssertEqual(item.enumOptions, [])
@@ -345,8 +344,8 @@ final class ForeignHostTests: XCTestCase {
 
     // ── what the schema calls it ──────────────────────────────────────────────
 
-    /// The same bargain the vocabulary half struck: a host that never heard of
-    /// presentation keeps conforming, and gets the inference it always got.
+    /// The same bargain the vocabulary half strikes: a host that never heard of
+    /// presentation still conforms, and gets the inference.
     func testAHostThatNamesNothingStillConforms() {
         let item = sample().pages.page.items[0]
         XCTAssertNil(item.displayTitle)
@@ -430,7 +429,7 @@ final class ForeignHostTests: XCTestCase {
 
     // ── what a key reads as ───────────────────────────────────────────────────
 
-    /// camelCase splits the way snake_case always did, an acronym stays one
+    /// camelCase splits the way snake_case does, an acronym stays one
     /// word, and a key that is not a field name comes back as written.
     func testPrettifySplitsCamelCaseAndLeavesChosenNamesAlone() {
         XCTAssertEqual(prettify("max_connections"), "Max Connections")
@@ -693,9 +692,9 @@ final class ForeignHostTests: XCTestCase {
 
     // ── adding what a schema declares ─────────────────────────────────────────
 
-    /// A host that offers nothing keeps exactly the affordances it had: no page
-    /// add row, no declared fields, and a keyed add that forwards to the old
-    /// path rather than swallowing the tap.
+    /// A host that offers nothing gets the plain affordances alone: no page
+    /// add row, no declared fields, and a keyed add that forwards to
+    /// `pageAddChild(id:)` rather than swallowing the tap.
     func testAHostThatOffersNothingKeepsItsOldAddPath() {
         let model = sample()
         XCTAssertFalse(model.canAddChild(pageId: ""))

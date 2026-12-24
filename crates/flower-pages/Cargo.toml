@@ -1,7 +1,6 @@
 # flower-pages — the document as Typst sets it, edited there: the Reflow and
 # Pages views over the flower-doc-editor editor, for any Dioxus-native host. The
-# Flower app (`apps/flower`) is one host; Diaryx, on the Mac and on iOS,
-# is to be another.
+# Flower app (`apps/flower`) is one host; Diaryx's app is another.
 #
 # Everything here runs in the host's process and reaches nothing of the
 # system's but its fonts and the files a document's pictures are read from:

@@ -92,7 +92,7 @@ fn an_empty_list_item_still_gets_a_bulleted_row_with_a_caret_home() {
     // Pressing Enter at the end of a list item opens a new, empty item —
     // a childless `list_item`. Without a row of its own the new bullet
     // wouldn't appear until something was typed into it (the caret would be
-    // stranded on an offset no row draws). It now renders as one prefixed
+    // stranded on an offset no row draws). It renders as one prefixed
     // row whose end is a caret stop, so the bullet shows and the caret lands
     // just past the marker.
     let m = map("- item\n- \n");
@@ -239,10 +239,10 @@ fn ordinals_count_past_z_and_into_big_numerals() {
 
 #[test]
 fn a_notes_row_range_stops_at_the_note_even_when_it_ends_in_a_link() {
-    // The peek bug: a note whose body ends in a link has its last byte
-    // inside the hidden destination, so mapping `end - 1` through
-    // `pos_of_offset` snapped *forward* — past its own row, past the drawn
-    // gap, and onto the next note's row. The popover then drew both notes.
+    // A note whose body ends in a link has its last byte inside the hidden
+    // destination, so mapping `end - 1` through `pos_of_offset` snaps *forward*
+    // — past its own row, past the drawn gap, and onto the next note's row. A
+    // peek sliced that way would draw both notes.
     let src =
         "A[^1] B[^2].\n\n[^1]: bare text\n\n[^2]: [title](https://example.com/x)\n\n[^3]: last\n";
     let m = map(src);
@@ -255,16 +255,16 @@ fn a_notes_row_range_stops_at_the_note_even_when_it_ends_in_a_link() {
         "a one-block note is one row, not a span onto the next"
     );
 
-    // The old arithmetic, kept here as the thing that must stay wrong: it
-    // is what this method exists instead of.
+    // `pos_of_offset` on the last byte, kept here as the thing that must stay
+    // wrong: it is what this method exists instead of.
     assert_ne!(
         m.pos_of_offset(end - 1).0,
         last,
         "the forward snap still leaves the note's row — that is the whole point",
     );
 
-    // A note ending in *visible* text was never broken, and still isn't:
-    // both readings agree there, which is why the original test missed it.
+    // A note ending in *visible* text does not show the difference: both
+    // readings agree there.
     let plain = src.find("bare text").unwrap();
     let plain_end = src.find("\n\n[^2]").unwrap();
     let (pf, pl) = m.row_range_for(plain..plain_end);
@@ -289,12 +289,11 @@ fn a_row_range_covers_every_row_of_a_block_that_spans_several() {
 
 #[test]
 fn an_empty_block_quote_still_gets_a_gutter_row_with_a_caret_home() {
-    // The peer of the empty list item, and the case that made an empty line
-    // in a quote draw as plain body text: a childless `block_quote` — a bare
-    // `> `, which is what the toolbar's Quote button leaves on a blank line —
-    // has no inner block to carry the gutter, so the whole quote used to
-    // render as *nothing*. It didn't merely lose its bar; the row went away
-    // and the caret had no home on it.
+    // The peer of the empty list item: a childless `block_quote` — a bare `> `,
+    // which is what the toolbar's Quote button leaves on a blank line — has no
+    // inner block to carry the gutter, so without a row of its own the whole
+    // quote would render as *nothing*. It wouldn't merely lose its bar; the row
+    // would go away and the caret would have no home on it.
     let m = map("a\n\n> \n\nb\n");
     assert_eq!(
         m.rows[2].glyphs.iter().map(|g| g.ch).collect::<String>(),
@@ -321,8 +320,8 @@ fn an_empty_block_quote_still_gets_a_gutter_row_with_a_caret_home() {
         "caret sits after '│ '"
     );
 
-    // And a document that is *only* an empty quote still renders a row — it
-    // used to render none at all, leaving the caret nowhere to stand.
+    // And a document that is *only* an empty quote still renders a row, or the
+    // caret would have nowhere to stand.
     let m = map("> \n");
     assert_eq!(m.num_rows(), 1);
     assert_eq!(
@@ -335,12 +334,10 @@ fn an_empty_block_quote_still_gets_a_gutter_row_with_a_caret_home() {
 fn a_quotes_own_trailing_marker_lines_stay_inside_the_quote() {
     // Enter at the end of `> a` writes `> a\n>\n> \n`. Those last two lines
     // hold no block — a quote's `content_span` stops at its last child — so
-    // the children walk never reaches them, and they used to fall through to
-    // the document-level trailing pass, which knows no prefix: the gutter
-    // stopped and the writer's new line drew as plain prose. Fixable only
-    // since twig 3.2.0, where the quote's *span* covers its own marker lines
-    // (`0..3` before, `0..8` now) and there is finally a node saying they
-    // are the quote's.
+    // the children walk never reaches them, and the document-level trailing
+    // pass knows no prefix: left to it, the gutter would stop and the writer's
+    // new line would draw as plain prose. The quote's *span* covers its own
+    // marker lines (`0..8`), which is what says they are the quote's.
     let m = map("> a\n>\n> \n");
     assert_eq!(m.num_rows(), 3, "one row per line the quote spells");
     for (i, row) in m.rows.iter().enumerate() {
@@ -428,8 +425,8 @@ fn an_empty_headings_caret_home_is_past_its_hidden_marker() {
     // it renders is empty (the marker is hidden), so its end *is* its only
     // caret stop — and it has to be the offset past the `# `, where typing
     // continues the heading. Anchored at the block's start instead, the caret
-    // drew in front of the hashes and the first character typed there landed
-    // before them (`x# `), which isn't a heading at all.
+    // would draw in front of the hashes and the first character typed there
+    // would land before them (`x# `), which isn't a heading at all.
     let m = map("# \n");
     assert_eq!(m.num_rows(), 1);
     assert!(m.rows[0].glyphs.is_empty(), "the `# ` marker is hidden");
@@ -441,7 +438,7 @@ fn an_empty_headings_caret_home_is_past_its_hidden_marker() {
 fn a_headings_rows_carry_its_level_even_with_nothing_typed_in_it() {
     // The row-level fact a proportional frontend sizes a whole line by. An
     // empty heading has no glyph to read a `Role::Heading` off, so a renderer
-    // scanning glyphs drew `# ` (and its caret) at body height until the
+    // scanning glyphs would draw `# ` (and its caret) at body height until the
     // first character landed.
     let m = map("# \n");
     assert_eq!(
@@ -470,18 +467,18 @@ fn a_headings_rows_carry_its_level_even_with_nothing_typed_in_it() {
 #[test]
 fn an_empty_heading_leaves_the_rows_under_it_at_their_own_offsets() {
     // The row's end is also what the *next* row's separator is measured from,
-    // so an empty heading that under-reported it shifted every offset below —
-    // and the blank line under the heading then claimed the same offset as the
-    // heading's own end. `pos_of_offset` resolves such a tie downstream (a
-    // soft wrap belongs to the row below), so the caret at the end of the
-    // heading was drawn two rows lower, on the blank line.
+    // so an empty heading that under-reported it would shift every offset below
+    // — and the blank line under the heading would then claim the same offset
+    // as the heading's own end. `pos_of_offset` resolves such a tie downstream
+    // (a soft wrap belongs to the row below), so the caret at the end of the
+    // heading would be drawn two rows lower, on the blank line.
     // `text\n\n# \n\n`: the heading's content opens at 8, and the two rows
     // under it end at 9 and 10 — the blank line and the document's end.
     let m = map("text\n\n# \n\n");
     let end = m.rows.last().expect("a trailing blank row").end_src;
     assert_eq!(end, 10, "the trailing rows must end at their real offsets");
     // The heading's caret home is its own row's, not one shared with a row
-    // below — the tie that drew the caret two rows down.
+    // below — the tie that would draw the caret two rows down.
     assert_eq!(m.pos_of_offset(8), (2, 0), "the empty heading's own row");
     assert!(
         m.rows[3..].iter().all(|r| r.end_src > 8),

@@ -21,8 +21,8 @@ use fig::{Format, Value};
 
 use crate::tree::{self, Seg};
 
-/// One path-addressed edit. The vocabulary grows as `Model` gains operations
-/// (insert, reorder, comments, …); today it covers what the editor issues.
+/// One path-addressed edit. The vocabulary covers what the editor issues, and
+/// grows as `Model` gains operations.
 ///
 /// # Contract
 ///
@@ -172,17 +172,15 @@ pub trait Backend {
     /// is exactly the component that knows *where the document came from*, so it is
     /// the right place to know what governs it — a prov backend returns the schema
     /// resolved from the workspace config; a standalone config file has none.
-    /// Defaulted to `None` so existing backends are unaffected.
+    /// Defaulted to `None` for a backend that knows none.
     fn schema(&self) -> Option<crate::schema::Schema> {
         None
     }
 
     /// The own-line comment block immediately above the node at `path`, lines
     /// joined by `\n` with markers and indentation stripped. `None` when there is
-    /// no block — and, by default, always: a backend that never reads comments
-    /// renders every page exactly as it did before this method existed, so the
-    /// comment surface is opt-in for an implementor and never a blank column
-    /// for a document that has none.
+    /// no block — and, by default, always: the comment surface is opt-in for
+    /// an implementor, and never a blank column for a document that has none.
     ///
     /// `Some("")` is a present-but-empty comment (a bare marker), which a
     /// renderer may treat as absent but an editor must not: it is a line the
@@ -763,12 +761,10 @@ mod tests {
     /// one shape — an inline table, an array, and every YAML/JSON container
     /// replace correctly.
     ///
-    /// Until fig 3.2 this was a far worse deviation: the op reported `Ok` and
-    /// rewrote the *header's key*, silently renaming the section to
-    /// `["REPLACED"]` and stranding the table's body under it. fig 3.2 refuses
-    /// instead and leaves the document alone, which is why the count below did
-    /// not change while its meaning did — an unsupported op is a deviation from
-    /// the contract, but it is no longer a corruption.
+    /// A refusal is the safe form of it. An op that reported `Ok` here and
+    /// rewrote the *header's key* would silently rename the section to
+    /// `["REPLACED"]` and strand the table's body under it, and the count below
+    /// would be the same; that the document is left alone is the next test's.
     ///
     /// The deviation stays pinned here rather than dropped from
     /// [`conformance::check`], so it cannot grow quietly and so this test turns
@@ -792,11 +788,9 @@ mod tests {
     /// happens to anyone reaching for `Model::set_value_at` on a TOML table is
     /// legible, and so a *change* in how fig handles the shape is caught too.
     ///
-    /// The second assertion is the one that matters. Before fig 3.2 this op
-    /// reported success and quietly rewrote the section header; the document
-    /// being byte-identical after a refusal is the whole of the improvement, and
-    /// an error return that had still mutated the file would be worse than the
-    /// original defect rather than better.
+    /// The second assertion is the one that matters: an error return that had
+    /// still mutated the file, by rewriting the section header, would be worse
+    /// than an op that reported success and did the same.
     #[test]
     fn replacing_a_toml_table_header_is_refused_and_changes_nothing() {
         let mut backend = open_fixture();

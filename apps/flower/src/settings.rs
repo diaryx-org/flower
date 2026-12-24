@@ -4,10 +4,9 @@
 //! [`Type`] they resolve to, with the ⌘+ / ⌘− / ⌘0 text zoom over them.
 //!
 //! They live in the app's user defaults (`org.diaryx.flower`) under the keys
-//! the SwiftUI Mac app this one replaced used, and the iOS app uses
-//! (`DisplayChoice.swift`), with the same values — so a reader's choices
-//! carry over. The zoom is not stored, as a browser's does not outlive its
-//! window.
+//! the archived SwiftUI app stores them by, with the same values, so a
+//! reader's choices carry over from it. The zoom is not stored, as a
+//! browser's does not outlive its window.
 //!
 //! Everything here is pure but [`Settings::load`], [`Settings::store`] and
 //! [`forget`], which go through `platform::defaults`; `prefs.rs` draws the
@@ -79,31 +78,29 @@ macro_rules! choice {
 }
 
 choice!(
-    /// The body size — Swift's `TextSize`.
+    /// The body size.
     TextSize { Small = "small", "Small"; Medium = "medium", "Medium"; Large = "large", "Large"; }
 );
 choice!(
-    /// The line box over the size — Swift's `LineSpacing`.
+    /// The line box over the size.
     LineSpacing {
         Compact = "compact", "Compact"; Normal = "normal", "Normal";
         Relaxed = "relaxed", "Relaxed"; Double = "double", "Double";
     }
 );
 choice!(
-    /// How wide the column runs, in characters of the body face — Swift's
-    /// `ColumnWidth`.
+    /// How wide the column runs, in characters of the body face.
     ColumnWidth { Narrow = "narrow", "Narrow"; Medium = "medium", "Medium"; Wide = "wide", "Wide"; Full = "full", "Full width"; }
 );
 choice!(
-    /// The sheet a PDF is laid on — Swift's `Paper`.
+    /// The sheet a PDF is laid on.
     Paper { UsLetter = "usLetter", "US Letter"; A4 = "a4", "A4"; }
 );
 /// The template the pages, the reflowed view and a PDF are set in: one of
 /// twig-export's, or one installed (`templates.rs`).
 pub use flower_pages::Template;
-// Light or dark: the system's, or one of them for this app. The Swift app
-// followed the system; this is how to see one appearance without changing
-// the whole Mac's.
+// Light or dark: the system's, or one of them for this app, which shows one
+// appearance without changing the whole Mac's.
 choice!(impl Appearance { System = "system", "System"; Light = "light", "Light"; Dark = "dark", "Dark"; });
 
 // `choice!` writes the enum and has no way to mark a variant `#[default]`.
@@ -122,7 +119,7 @@ impl Default for ColumnWidth {
 }
 
 impl TextSize {
-    /// In CSS pixels, which the Swift editor's points are on a Mac.
+    /// In CSS pixels.
     pub fn px(self) -> f32 {
         match self {
             TextSize::Small => 14.0,
@@ -183,7 +180,7 @@ pub struct Settings {
 }
 
 impl Default for Settings {
-    /// What a first launch has, which is the Swift app's defaults.
+    /// What a first launch has.
     fn default() -> Self {
         Self {
             body: BODY_FACES[0].0.into(),
@@ -271,7 +268,7 @@ impl Settings {
     }
 }
 
-/// The user-defaults keys, as `DisplayChoice.swift` names them.
+/// The user-defaults keys. Renaming one loses the choices stored under it.
 pub mod keys {
     pub const COLUMN: &str = "display.columnWidth";
     pub const SIZE: &str = "display.textSize";
@@ -280,9 +277,7 @@ pub mod keys {
     pub const MONO: &str = "display.codeFont";
     pub const SPACING: &str = "display.lineSpacing";
     pub const PAPER: &str = "display.paper";
-    /// This app's alone: the Swift app followed the system.
     pub const APPEARANCE: &str = "display.appearance";
-    /// This app's alone: the Swift app set no template.
     pub const TEMPLATE: &str = "display.template";
 
     pub const ALL: [&str; 9] = [
@@ -290,8 +285,8 @@ pub mod keys {
     ];
 }
 
-/// The body faces the Swift app stored by a font's name rather than its
-/// family's: (stored, the face's name here).
+/// The body faces stored by a font's name rather than its family's, as the
+/// SwiftUI app stores them: (stored, the face's name here).
 const BODY_NAMES: &[(&str, &str)] = &[
     ("IowanOldStyle-Roman", "Iowan Old Style"),
     (".AppleSystemUIFont", "System"),
@@ -306,8 +301,8 @@ fn face_of(stored: &str) -> String {
         .to_string()
 }
 
-/// A body face as the defaults store it: the Swift app's name for one of
-/// its two defaults, else the family.
+/// A body face as the defaults store it: the font's name for one of
+/// [`BODY_NAMES`], else the family.
 fn stored_face(name: &str) -> String {
     BODY_NAMES
         .iter()
@@ -421,7 +416,7 @@ mod tests {
         assert_eq!(s.paper, Paper::A4);
         // A value this version does not know keeps the default.
         assert_eq!(s.spacing, LineSpacing::Normal);
-        // And they are stored back as the Swift app spells them.
+        // And they are stored back as the SwiftUI app spells them.
         let back: HashMap<_, _> = s.to_stored().into_iter().collect();
         assert_eq!(back["display.bodyFont"], ".AppleSystemUIFont");
     }

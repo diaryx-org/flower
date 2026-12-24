@@ -184,10 +184,10 @@ fn a_kill_is_undone_in_one_step() {
 
 #[test]
 fn select_block_grabs_the_whole_paragraph_from_any_wrapped_row() {
-    // Regression: triple-click used move_home/move_end over visual rows, so
-    // it only worked on a paragraph's first row (a wrap-boundary offset maps
-    // to the earlier row). select_block_at reads the AST, so every offset in
-    // the paragraph selects the whole thing.
+    // A triple-click made of move_home/move_end over visual rows would only
+    // work on a paragraph's first row (a wrap-boundary offset maps to the
+    // earlier row). select_block_at reads the AST, so every offset in the
+    // paragraph selects the whole thing.
     let body = "one two three four five six seven eight\n";
     let mut d = doc_with("sel_block", body);
     d.view = View::Wysiwyg;
@@ -360,8 +360,8 @@ fn sticky_bold_lights_the_toolbar_before_any_typing() {
 
 #[test]
 fn sticky_bold_toggled_off_types_normally_again() {
-    // ⌘b, type, ⌘b, type: the first run is bold, the second is not — all
-    // in the flow of typing, the exact sequence the user described.
+    // ⌘b, type, ⌘b, type: the first run is bold, the second is not — all in the
+    // flow of typing.
     let mut d = doc_with("sticky_off", "\n");
     d.caret = 0;
     d.toggle(InlineKind::Strong);

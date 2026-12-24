@@ -1,23 +1,20 @@
-//! Proportional text: `spikes/dioxus-widget/README.md`'s "What it would
-//! take", item 4.
+//! Proportional text: each block wrapped at a *pixel* width, and a click's x
+//! mapped back to a column.
 //!
-//! The spike drew monospace because its caret was one node at `left: Nch`.
-//! The caret here is inline (see `row.rs`), which places it after
-//! the right glyph in any font, so what proportional text still needs is what
-//! the Swift editor does with CTTypesetter: wrap each block at a *pixel*
-//! width, and map a click's x back to a column.
+//! The caret is inline (see `row.rs`), which places it after the right glyph
+//! in any font.
 //!
-//! Core gives one unwrapped row per block (`Doc::build_visual_unwrapped`, as
-//! for leaf-swift), and this module lays each one out with **parley** — the
-//! engine Blitz itself shapes with, over the same system font collection, with
-//! the same family lists the stylesheet names — so its line breaks and glyph
-//! positions are the ones Blitz draws. The editor renders each of its lines
-//! as a `white-space: pre` div, so Blitz never wraps anything itself: these
-//! breaks are the truth, and only a sub-glyph x could drift between the two.
+//! Core gives one unwrapped row per block (`Doc::build_visual_unwrapped`),
+//! and this module lays each one out with **parley** — the engine Blitz
+//! itself shapes with, over the same system font collection, with the same
+//! family lists the stylesheet names — so its line breaks and glyph positions
+//! are the ones Blitz draws. The editor renders each of its lines as a
+//! `white-space: pre` div, so Blitz never wraps anything itself: these breaks
+//! are the truth, and only a sub-glyph x could drift between the two.
 //!
 //! A row's leading list marker, indent or quote gutter is laid out apart from
 //! its body, so a wrapped item hangs under its text and a quote's gutter
-//! repeats on every line — the shape Swift's `BlockChrome` draws.
+//! repeats on every line.
 
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -112,7 +109,7 @@ pub struct Grid {
 }
 
 impl Default for Type {
-    /// The Swift editor's defaults: Iowan Old Style at 16 on 1.5.
+    /// Iowan Old Style at 16 on 1.5.
     fn default() -> Self {
         Self {
             body: r#""Iowan Old Style", Georgia, serif"#.into(),
@@ -131,10 +128,10 @@ impl Type {
         self.size * self.leading
     }
 
-    /// How wide one level of a quote's gutter is: Swift's `quoteIndent`, 22
-    /// points beside its 16-point body, and scaled with the size as Swift's
-    /// is with Dynamic Type. Every level is this wide at any font size, so a
-    /// heading in a quote stands its bar where the body rows around it do.
+    /// How wide one level of a quote's gutter is: 22 pixels beside a 16-pixel
+    /// body, and scaled with the size. Every level is this wide at any font
+    /// size, so a heading in a quote stands its bar where the body rows
+    /// around it do.
     pub fn quote_indent(&self) -> f32 {
         self.size * 1.375
     }
@@ -151,10 +148,10 @@ pub enum Kind {
     /// Body text: proportional, wrapped, headings at their sizes.
     Prose,
     /// Spelled in character cells by core — code, a table's picture — so
-    /// monospace and never wrapped, as Swift scrolls code sideways.
+    /// monospace and never wrapped.
     Cells,
     /// A source-view line: monospace, wrapped, and every run at body size —
-    /// a heading's `#` line is bold, not 2em, as in the Swift editor.
+    /// a heading's `#` line is bold, not 2em.
     Source,
 }
 
@@ -172,7 +169,7 @@ pub struct Fonts {
 thread_local! {
     /// The font context every editor on this thread starts from, with the
     /// files registered in it: making one finds every font the system has,
-    /// which took about 180 ms of each page opened on an iPhone 12 Pro.
+    /// which takes about 180 ms on an iPhone 12 Pro.
     /// parley means it to be made once, and a clone shares what was found.
     static KEPT: std::cell::RefCell<Option<(FontContext, HashSet<u64>)>> =
         const { std::cell::RefCell::new(None) };
@@ -244,8 +241,8 @@ impl Fonts {
     }
 
     /// The mean advance of a lowercase body character, the alphabet and a
-    /// space: what turns a measure in characters into pixels — the Swift
-    /// editor's `averageCharWidth`, measured off the real font the same way.
+    /// space: what turns a measure in characters into pixels, measured off
+    /// the real font.
     pub fn char_width(&mut self) -> f32 {
         const SAMPLE: &str = "abcdefghijklmnopqrstuvwxyz ";
         let w = self
@@ -305,7 +302,7 @@ impl Fonts {
 
         let pre = self.build(prefix, kind, None, false, Alignment::Start);
         // Not `pre.layout.width()` alone: parley gives even empty text a
-        // few pixels of width, which hung every wrapped paragraph's lines
+        // few pixels of width, which would hang every wrapped paragraph's lines
         // that far in.
         let prefix_w = if prefix.is_empty() {
             0.0
@@ -651,8 +648,6 @@ impl RowLayout {
         self.prefix_cols + cols(&self.body.text[..at])
     }
 
-    /// The line a body byte belongs to: the last one starting at or before
-    /// it, so a byte at a soft break is the next line's start.
     /// The face and size the body's column `col` is set in: what a host
     /// draws the same text in over it (Look Up's highlight). `None` in the
     /// prefix, and on an inline box.
@@ -666,6 +661,8 @@ impl RowLayout {
             .map(|r| (r.font().clone(), r.font_size()))
     }
 
+    /// The line a body byte belongs to: the last one starting at or before
+    /// it, so a byte at a soft break is the next line's start.
     pub fn line_of(&self, byte: usize) -> usize {
         self.lines
             .iter()
@@ -688,8 +685,8 @@ impl RowLayout {
 /// Display columns, the unit core's `click` and `caret_col` speak — counted
 /// as core counts them (`flower_doc::text_width`), per grapheme cluster: a
 /// family emoji is five codepoints and one 2-column character. Summing each
-/// codepoint's width made it 6, so a caret core placed after it mapped to a
-/// byte *inside* it, the run split there, and the halves shaped apart.
+/// codepoint's width would make it 6: a caret core places after it would map
+/// to a byte *inside* it, the run split there, and the halves shaped apart.
 pub fn cols(s: &str) -> usize {
     UnicodeWidthStr::width(s)
 }

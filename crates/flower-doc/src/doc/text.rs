@@ -387,7 +387,7 @@ pub(super) fn line_end_from(s: &str, start: usize) -> usize {
 /// block `<div>`, so the chain's caller passes [`Doc::run_span_ids`] and the
 /// answer is the node's own. Every delete and caret step that walks over a
 /// `**` walks over a span's tags by this test; without it Backspace after
-/// `</span>` took the `>` and left the paragraph unparseable.
+/// `</span>` would take the `>` and leave the paragraph unparseable.
 pub(super) fn hides_delims(m: &QueryMatch, run_spans: &[NodeId]) -> bool {
     inline_kind(&m.kind).is_some() || run_spans.contains(&NodeId(m.node_id))
 }

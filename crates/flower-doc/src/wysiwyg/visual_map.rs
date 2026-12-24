@@ -45,10 +45,10 @@ pub struct VisualMap {
     /// With delimiters hidden, `**bold** tail` draws one spot after the `d`
     /// and the source has two offsets for it: the content end (inside the
     /// mark, where typing extends the bold) and the byte past the `**` (where
-    /// typing leaves it). Only the second is a glyph's offset, so only it was
-    /// a stop, and a caret asked to rest at the first was snapped a whole
-    /// character back onto the `d` — a drag over `bold` came back one letter
-    /// short. The delete and backspace paths already settle the caret on the
+    /// typing leaves it). Only the second is a glyph's offset, so were only it
+    /// a stop, a caret asked to rest at the first would be snapped a whole
+    /// character back onto the `d` — a drag over `bold` would come back one
+    /// letter short. The delete and backspace paths settle the caret on the
     /// content end as its natural home there
     /// ([`crate::Doc::settle_inside_close_delims`]); this makes it one the
     /// caret can be placed at and step onto too.
@@ -80,7 +80,7 @@ pub struct VisualMap {
     /// row reuse), the same way [`code_blocks`](VisualMap::code_blocks) is
     /// derived from [`VRow::code`].
     pub media: Vec<MediaInfo>,
-    /// Every **flower** directive in the document, in order — one per placeholder
+    /// Every **leaf** directive in the document, in order — one per placeholder
     /// row a frontend may replace with whatever the host app's vocabulary makes
     /// of it. Derived from the per-row [`VRow::leaf_directive`] mark once the
     /// rows are final, exactly as [`media`](VisualMap::media) is.
@@ -121,16 +121,15 @@ pub struct VisualMap {
 /// The visible text ([`VisualMap::visible_text`]) as a table over the stops:
 /// for stop `i`, the character the text spells it with — `None` for the
 /// `'\n'` of a stop that draws no glyph — and the UTF-16 length of the text
-/// before it. A UTF-16 index and a stop then find each other by binary
-/// search, where they used to find each other by walking every character of
-/// the document from the top: a frontend converts an `NSRange` end per
-/// selection change and per misspelled word, and each conversion was a whole
-/// document's work.
+/// before it. A UTF-16 index and a stop then find each other by binary search
+/// rather than by walking every character of the document from the top: a
+/// frontend converts an `NSRange` end per selection change and per misspelled
+/// word, and each conversion would be a whole document's work.
 ///
 /// Built once per map and never maintained. The stops are private and fixed
 /// for the map's life; the rows only lend the character each stop draws, and
-/// a frontend that reshapes the rows after the build (the terminal inserts
-/// blank filler rows) neither changes those characters nor asks this.
+/// a frontend that reshapes the rows after the build (inserting blank filler
+/// rows, say) neither changes those characters nor asks this.
 #[derive(Clone, Default)]
 pub(super) struct Spelling {
     /// Parallel to [`VisualMap::stops`].
@@ -181,28 +180,28 @@ impl VisualMap {
     /// row above and the offset past it being the row below's first character.
     /// It resolves *downstream*, to the row that character is on — the row
     /// above's last column is a phantom, a place the caret can be drawn but
-    /// never sent, and resolving upstream into it is what pinned Down at the
-    /// first wrap of a paragraph: it aimed at the row below's column 0, landed
-    /// on the offset it already had, and read that back as the row above's end.
+    /// never sent, and resolving upstream into it would pin Down at the first
+    /// wrap of a paragraph: it would aim at the row below's column 0, land on
+    /// the offset it already had, and read that back as the row above's end.
     ///
     /// The walk is over the rows, not their text: a row before `off` is
     /// dismissed by looking at where it opens and where it reaches — its first
     /// stop and its last — rather than at every glyph between, so the cost of
     /// a lookup mid-document is a few hundred rows' worth of two glyphs each,
     /// and the one row that holds the answer is the only one read through.
-    /// It used to read every row through, and worse: the row's end candidate
-    /// was built eagerly, and building it measured the row's width, which
-    /// segments the row's whole text into grapheme clusters — so every row
-    /// before `off` paid a full cluster walk to learn it held nothing, and a
-    /// document of long paragraphs paid milliseconds per caret placement.
+    /// Reading every row through would cost more than its glyphs: a row's end
+    /// candidate measures the row's width, which segments the row's whole text
+    /// into grapheme clusters, so every row before `off` would pay a full
+    /// cluster walk to learn it held nothing, and a document of long paragraphs
+    /// would pay milliseconds per caret placement.
     ///
     /// Not a binary search, though the rows' opening stops ascend. A table's
     /// wrapped cells put several rows before the one an offset opens on that
     /// can still hold it, and `end_src` does not ascend across those rows at
     /// all, so a search would need a prefix table over the rows — and
     /// [`rows`](Self::rows) is public, reshaped by a frontend after the build
-    /// (the terminal inserts filler rows under a heading), which is exactly
-    /// what a table over it could not survive. The walk needs no table.
+    /// (to insert filler rows under a heading, say), which is exactly what a
+    /// table over it could not survive. The walk needs no table.
     pub fn pos_of_offset(&self, off: usize) -> (usize, usize) {
         // (src, row, the glyph — or `None` for the caret past the row's end)
         let mut best: Option<(usize, usize, Option<usize>)> = None;
@@ -269,12 +268,11 @@ impl VisualMap {
     /// at the next visible glyph, wherever that turns out to be. This one asks
     /// "which rows does this block cover", and there the snap is a trap: a
     /// footnote whose body *ends* in a link (`[^2]: [title](url)`) has a last
-    /// byte inside the hidden destination, so `pos_of_offset(end - 1)` walked
-    /// clean off the note's row and landed on the next note's — and a peek
-    /// slicing `first..=last` out of the frame drew two notes where the reader
-    /// asked for one. Every block ending in a link, an image, or any trailing
-    /// hidden markup had the same fault; only a block ending in visible text
-    /// (which is what the tests happened to use) did not.
+    /// byte inside the hidden destination, so `pos_of_offset(end - 1)` would
+    /// walk clean off the note's row and land on the next note's — and a peek
+    /// slicing `first..=last` out of the frame would draw two notes where the
+    /// reader asked for one. So with every block ending in a link, an image, or
+    /// any trailing hidden markup; only a block ending in visible text is safe.
     ///
     /// `row.end_src` is no help either: it is where the *rendered* text of a row
     /// ends, not how far into the source the block reaches, and redefining it
@@ -645,28 +643,27 @@ impl VisualMap {
     /// **Exactly one character per stop** is the contract, and it is the
     /// system text input's, not a nicety: `UITextInput`'s tokenizer reads a
     /// window of this text around a tap, indexes into it by the integer
-    /// `offset(from:to:)` reports (`distance_offset` in `leaf-ffi`, a count of
-    /// [`stop_after`](Self::stop_after) hops), finds a word boundary at some
-    /// character index, and hands the delta back through
-    /// `position(from:offset:)`, which hops stops again. If the text ever
-    /// spends a character on something that is not a stop, or a stop on
-    /// nothing, every index past that point is off by one and the word the
-    /// reader double-tapped comes back shifted — into the header row of a
-    /// table, or one letter short. So a stop that draws a glyph is spelled
-    /// as that glyph, and a stop that draws none is spelled `'\n'`:
+    /// `offset(from:to:)` reports (a count of [`stop_after`](Self::stop_after)
+    /// hops), finds a word boundary at some character index, and hands the
+    /// delta back through `position(from:offset:)`, which hops stops again. If
+    /// the text ever spends a character on something that is not a stop, or a
+    /// stop on nothing, every index past that point is off by one and the word
+    /// the reader double-tapped comes back shifted — into the header row of a
+    /// table, or one letter short. So a stop that draws a glyph is spelled as
+    /// that glyph, and a stop that draws none is spelled `'\n'`:
     ///
     /// - a row's own end stop ([`VRow::end_src`]) — the caret home past a
     ///   paragraph's, heading's, list item's, or code line's last glyph. This
     ///   is also what keeps two blocks' words apart: without it the last word
-    ///   of one paragraph and the first of the next read as one run of
-    ///   letters (`"…edb\n\nhello\n"` came back as `"edbhello"`), and the
-    ///   tokenizer selected across the boundary. A list item's end is a
-    ///   row end like any other, though no blank gap row follows it.
+    ///   of one paragraph and the first of the next would read as one run of
+    ///   letters (`"…edb\n\nhello\n"` as `"edbhello"`), and the tokenizer would
+    ///   select across the boundary. A list item's end is a row end like any
+    ///   other, though no blank gap row follows it.
     /// - a table cell's end, which [`push_table_row`] draws as the gutter
     ///   space before the next `│` so the caret has somewhere to stand past
     ///   the cell's last character. To a reader of *this* text a cell ends a
     ///   line: spelled as a space, a touch surface that lands a tap at a
-    ///   word's end past the space that follows it stepped into the next
+    ///   word's end past the space that follows it would step into the next
     ///   cell — or the next row, from the last column.
     ///
     /// A hidden mark's content end ([`mark_ends`](Self::mark_ends)) is a place
@@ -674,7 +671,7 @@ impl VisualMap {
     /// character here either; `from` is snapped to the glyph stop drawn at
     /// the same spot first, exactly as [`snap_to_glyph_stop`] does for those
     /// walks. `to` is left as given, so a stop landing exactly on it is still
-    /// excluded — the same half-open range `distance_offset`'s loop counts.
+    /// excluded — the same half-open range a count of `stop_after` hops covers.
     ///
     /// [`push_table_row`]: Builder::push_table_row
     /// [`snap_to_glyph_stop`]: Self::snap_to_glyph_stop
@@ -739,7 +736,7 @@ impl VisualMap {
         let from = self.snap_to_glyph_stop(from);
         let lo = self.stops.partition_point(|&s| s < from);
         // The document's last stop is the end of the text, not a character in
-        // it: `distance_offset` has no hop past it to pair one with.
+        // it: a count of stops has no hop past it to pair one with.
         let last = self.stops.len().saturating_sub(1);
         let hi = self.stops.partition_point(|&s| s < to).min(last).max(lo);
         (lo, hi)

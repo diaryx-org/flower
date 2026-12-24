@@ -1,13 +1,12 @@
 //! Following what the caret stands on: a link (⌘-click, *Open Link*) or a
-//! footnote (⌘-click, *Go to Note* / *Back to Reference*), as the Swift
-//! editor's `LeafTextView` does — and what a right-click menu offers, which
-//! the host shows ([`crate::Host::context_menu`]).
+//! footnote (⌘-click, *Go to Note* / *Back to Reference*) — and what a
+//! right-click menu offers, which the host shows
+//! ([`crate::Host::context_menu`]).
 //!
 //! The questions are core's (`link_destination_at`, `locate`, `footnote_at`,
-//! `footnote_definition_at`); what is here is Swift's `LinkTarget.swift`,
-//! `FootnoteTarget.swift` and `LinkDestination.swift` — which way a footnote
-//! goes, and whether a destination is a place in this document, a URL, or a
-//! file beside it.
+//! `footnote_definition_at`); what is here is which way a footnote goes, and
+//! whether a destination is a place in this document, a URL, or a file beside
+//! it.
 
 use std::path::Path;
 
@@ -16,8 +15,7 @@ use flower_doc::Doc;
 use crate::editor::Editor;
 use crate::trace::trace;
 
-/// What a right-click offers, read off the caret after the click placed it:
-/// Swift's `menu(for:)` asks the same three things.
+/// What a right-click offers, read off the caret after the click placed it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Context {
     /// There is a selection, so Cut and Copy.
@@ -56,11 +54,10 @@ pub enum Target {
     Away(String),
 }
 
-/// Resolve a destination, as Swift's `selfLanding` and `LinkDestination.url`
-/// do: `#v2` is a place here; anything with a scheme is a URL; anything else
-/// is a path, relative to the document's folder, that must exist. `None` for
-/// a fragment nothing here answers to, or a file that is not there — a beep
-/// in Swift, the status line here.
+/// Resolve a destination: `#v2` is a place here; anything with a scheme is a
+/// URL; anything else is a path, relative to the document's folder, that must
+/// exist. `None` for a fragment nothing here answers to, or a file that is
+/// not there, which the status line says.
 pub fn resolve(doc: &mut Doc, destination: &str) -> Option<Target> {
     let dest = destination.trim();
     if let Some(id) = dest.strip_prefix('#') {
@@ -115,8 +112,8 @@ fn percent_decode(s: &str) -> String {
 
 impl Editor {
     /// ⌘-click, after the click placed the caret: follow the footnote there,
-    /// or else the link — Swift's order. Nothing there leaves the caret where
-    /// the click put it. Answers whether there was one.
+    /// or else the link. Nothing there leaves the caret where the click put
+    /// it. Answers whether there was one.
     pub fn follow_at_caret(&self) -> bool {
         self.follow_footnote() || self.open_link()
     }

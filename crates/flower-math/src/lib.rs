@@ -16,8 +16,7 @@
 //!
 //! Nothing here is flower's: it is RaTeX with flower's conventions on the door
 //! (pixels rather than points, a colour as four bytes, an error that names a
-//! byte). If it grows a consumer outside flower it moves out, the way
-//! resvg-swift did.
+//! byte). If it grows a consumer outside flower it moves out.
 
 use ratex_layout::{LayoutOptions, layout, to_display_list};
 use ratex_parser::parse;

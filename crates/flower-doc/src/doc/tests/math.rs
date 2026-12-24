@@ -374,7 +374,7 @@ fn an_inline_directive_draws_as_before_where_it_is_not_owned_or_cannot_be_a_pict
     assert_eq!(drawn_rows(&d), before);
     assert!(d.vmap.regions.is_empty());
     // Owned, on a surface that paints nothing in a line (the terminal,
-    // Android): drawn as it always was.
+    // Android): drawn as an unowned one is.
     let mut t = doc_in(View::Wysiwyg, "inline_directive_terminal", src);
     caret_at(&mut t, "end");
     let terminal = drawn_rows(&t);

@@ -3,15 +3,14 @@
 # Build FlowerFFI.xcframework from crates/flower-ffi — the distributable
 # prebuilt binary for a consumer who doesn't build Rust. (For day-to-day dev a
 # consuming app rebuilds the staticlib itself via a pre-build step.) The Swift
-# package itself no longer involves
-# it: the committed binding under packages/flower-swift/uniffi-generated/ (kept
+# package itself does not involve it: the committed binding under packages/flower-swift/uniffi-generated/ (kept
 # fresh here via gen-bindings.sh) is what the root Package.swift compiles.
 #
 # Output (under target/xcframework/, git-ignored):
 #   FlowerFFI.xcframework/    the static libs for every built slice + C headers
 #
-# fig is pure Rust (since 7.0), so every Apple slice (macos-x64, ios, ios-sim)
-# builds with cargo alone once its Rust target is installed. This still builds
+# fig is pure Rust, so every Apple slice (macos-x64, ios, ios-sim)
+# builds with cargo alone once its Rust target is installed. This builds
 # only the arm64 macOS slice; adding the others is the lipo/xcframework
 # assembly below, not anything fig needs.
 #

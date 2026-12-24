@@ -3,7 +3,7 @@
 //  What `FlowerPages` needs of a document, stated as protocols instead of as
 //  concrete UniFFI records.
 //
-//  This is the Swift half of a split flower already made in Rust. There, the
+//  This is the Swift half of a split flower makes in Rust too. There, the
 //  projection from a `Model` to a renderable frame is generic over the backend,
 //  so an embedder editing something other than a blob of config bytes reuses it;
 //  only the UniFFI *handle* stays nailed to one backend, because a UniFFI object
@@ -74,9 +74,8 @@ public protocol PageItemDisplaying: Identifiable where ID == String {
     // and a maintained stamp ends up looking editable.
     //
     // Defaulted, every one of them, because plenty of documents have no schema
-    // behind them: a conformer that says nothing gets exactly the unconstrained
-    // rendering that was the only one available before, so an existing empty
-    // conformance keeps compiling *and* keeps meaning what it meant.
+    // behind them: a conformer that says nothing gets the unconstrained
+    // rendering, so an empty conformance compiles *and* means free text.
 
     /// The terms this field may take, when a schema confines it to a vocabulary.
     /// Empty — the default — means free text.
@@ -89,8 +88,7 @@ public protocol PageItemDisplaying: Identifiable where ID == String {
     /// lose nothing. An **open** one is a set of suggestions over a wider legal
     /// space — the answers most documents give, with an unlisted value still
     /// perfectly valid — so a renderer that offered only the list would be
-    /// hiding legal values, which is a worse failure than offering free text
-    /// was.
+    /// hiding legal values, which is a worse failure than offering free text.
     var isClosedEnum: Bool { get }
 
     /// Whether this value is maintained by something other than the person
@@ -104,14 +102,14 @@ public protocol PageItemDisplaying: Identifiable where ID == String {
 
     // ── what the schema calls it ──────────────────────────────────────────────
     //
-    // The three above say what a field *may hold*. These three say what it is,
-    // and they exist because the alternative was guessing: with nothing but a
+    // The three above say what a field *may hold*. These say what it is,
+    // and they exist because the alternative is guessing: with nothing but a
     // key and a kind to go on, a renderer infers a name by title-casing the key
-    // and an icon by looking for substrings in it. That inference is a decent
+    // and an icon by matching the words in it. That inference is a decent
     // floor for a document nobody has described, and it is strictly worse than
     // an answer for one somebody has — a schema that went to the trouble of
     // saying `spec` is called "Config format version" and carries a lock should
-    // not be overruled by a table that reads the letters of the key.
+    // not be overruled by a table that reads the words of the key.
     //
     // Hints, not instructions. Nothing here is required to render, and a host
     // that wants its own vocabulary of symbols maps these names itself — they
@@ -171,7 +169,7 @@ public protocol PageItemDisplaying: Identifiable where ID == String {
 
     /// The own-line comment block written above this node, lines joined by
     /// `\n`, markers stripped. `nil` when there is none — and, by default,
-    /// always, so a host whose records carry no comments renders as before.
+    /// always, so a host whose records carry no comments renders none.
     var leadingComment: String? { get }
 
     /// The same-line comment after the value, marker stripped. One line.

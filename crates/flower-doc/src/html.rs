@@ -9,30 +9,25 @@
 //! `<b style="font-weight:normal">` that means the opposite of bold, Slack a
 //! `<div>` per line.
 //!
-//! Handed that raw, twig is faithful to a fault and the Markdown comes out wrong
-//! in three distinct ways, the first two verified against twig-doc 2.1.0 and the
-//! third against 3.6.0:
+//! Handed that raw, twig is faithful to a fault and the Markdown comes out
+//! wrong in three distinct ways:
 //!
 //!   - **Djot leaks in.** A `<div>` is a fenced div, and the Markdown serializer
 //!     spells it `::: … :::` — syntax Markdown does not have, so Slack's HTML
 //!     pastes as literal colons around your text.
-//!   - **Unknown elements pass through raw.** `<meta>`, `<script>`, `<style>`,
-//!     `<table>` (twig builds no table from HTML) survive into the output as the
-//!     tags themselves, dropping markup into a prose document.
-//!   - **A styling attribute comes back as a `<div>`.** Since twig 3.6 a block
-//!     carrying any attribute is written inside a literal `<div …>` … `</div>`
-//!     pair, Markdown having no attribute syntax of its own — so Word's
-//!     `<p class=MsoNormal>` pastes as that tag around the sentence.
+//!   - **Unknown elements pass through raw.** `<meta>`, `<script>` and `<style>`
+//!     survive into the output as the tags themselves, dropping markup into a
+//!     prose document.
+//!   - **A styling attribute comes back as a `<div>`.** A block carrying any
+//!     attribute is written inside a literal `<div …>` … `</div>` pair, Markdown
+//!     having no attribute syntax of its own — so Word's `<p class=MsoNormal>`
+//!     pastes as that tag around the sentence.
 //!
 //! So the paste direction is three steps, not one: [`sanitize`] rewrites the
 //! clipboard's dialect into the subset twig reads faithfully, twig's
 //! `diagnostics` says whether converting what's left would lose anything, and
 //! twig converts. A failure at any step is `None`, which the caller answers by
 //! pasting the plain flavor instead — the whole point of carrying two.
-//!
-//! Flower used to answer the middle step itself, with three separate heuristics
-//! over the input nodes and the output text. twig 3.0 exposes the library's own
-//! measured answer, so all three are gone; see [`parse_fragment`].
 
 use crate::Format;
 use twig::{Document, Fidelity, Kind, Target, Warning};
@@ -55,24 +50,20 @@ pub(crate) fn parse_fragment(html: &str, format: Format) -> Option<String> {
     let cleaned = sanitize(html);
     let mut doc = Document::parse_str(&cleaned, Format::Html.twig()).ok()?;
 
-    // Would this conversion lose anything? twig 3.0 answers that directly, and
+    // Would this conversion lose anything? twig answers that directly, and
     // it is the whole of the faithfulness test: a paste that degrades is worse
     // than the plain flavor, because what it degrades *into* is visible markup
     // in a prose document.
     //
-    // This replaces three heuristics that each guessed at one corner of the same
-    // question — an "invented directive" scan of the input nodes, a `:::`/`<tag`
-    // pattern match on the output, and a reparse to see whether pipe rows still
-    // spelled a table. Every one of them was flower re-deriving, from the outside,
-    // something twig measures against its own serializers. They also each had a
-    // blind spot: the output patterns only ever looked at *block* starts, so an
-    // inline `<my-widget>` mid-sentence — and a `<sup>` becoming literal `^x^`
-    // in Markdown, which has no superscript — sailed through all three.
+    // twig measures the loss against its own serializers, in a line as well as
+    // at the start of a block: an inline `<my-widget>` mid-sentence counts, and
+    // so does a `<sup>`, which Markdown has no superscript to spell and would
+    // write as a literal `^x^`.
     //
     // Asked of the HTML parse before serializing, so nothing has to be
     // pattern-matched back out of the result. `<thead>`/`<tbody>` need no
-    // exemption here the way they needed one from the old node scan: twig folds
-    // them into the table vocabulary and reports a headed table as lossless.
+    // exemption here: twig folds them into the table vocabulary and reports a
+    // headed table as lossless.
     //
     // `Section` is the one degradation that is not flower's business, and one of
     // the two reasons this reads the warning rather than just its emptiness.
@@ -107,34 +98,24 @@ pub(crate) fn parse_fragment(html: &str, format: Format) -> Option<String> {
 
 /// Whether one twig fidelity warning is a reason to decline the paste.
 ///
-/// twig 3.6 measures a conversion on two axes, not one: the node — is this
-/// node written, and read back as itself — and, added in 3.6, the node's
-/// **attributes**. The paste gate cares about one question, which is neither
-/// axis by itself: *would converting put something in the document the user
-/// did not copy?* A fragment that comes through as prose minus a styling hook
-/// is a good paste; one that comes through carrying `<div class="MsoNormal">`
-/// is not.
+/// twig measures a conversion on two axes: the node — is this node written, and
+/// read back as itself — and the node's **attributes**. The paste gate cares
+/// about one question, which is neither axis by itself: *would converting put
+/// something in the document the user did not copy?* A fragment that comes
+/// through as prose minus a styling hook is a good paste; one that comes
+/// through carrying `<div class="MsoNormal">` is not.
 ///
-///   - [`Fidelity::Degraded`] / [`Fidelity::Dropped`] are the node axis and
-///     the original gate: content read back as the wrong thing, or gone.
-///     `Section` is the standing exemption, for the reason in
-///     [`parse_fragment`].
+///   - [`Fidelity::Degraded`] / [`Fidelity::Dropped`] are the node axis: content
+///     read back as the wrong thing, or gone. `Section` is the standing
+///     exemption, for the reason in [`parse_fragment`].
 ///   - [`Fidelity::AttrsDegraded`] means the attributes *are* written, where
 ///     the target will not read them back as this node's. In Markdown that
-///     spelling is a literal `<div …>` / `</div>` pair around the block (new
-///     in twig 3.6 — before it, a block's attributes were written nowhere and
-///     reported as nothing), which is exactly the visible markup the gate
-///     exists to keep out. Decline.
+///     spelling is a literal `<div …>` / `</div>` pair around the block, which
+///     is exactly the visible markup the gate exists to keep out. Decline.
 ///   - [`Fidelity::AttrsDropped`] means they are not written at all. Nothing
 ///     reaches the document; the user gets the prose without the decoration,
-///     which for a paste is the goal rather than a loss. **Accept** — and note
-///     that much of what twig reported here was not a loss at all: until
-///     3.9.2 its HTML parser kept `href`, `src` and `alt` in the node's
-///     attribute bag *besides* modelling them as the link's destination and
-///     the image's, so `<a href="…">` and `<img src alt>` were reported
-///     `AttrsDropped` against Markdown even though the Markdown written for
-///     them is `[l](https://x.dev)` and `![p](u)`, destination and all. Declining on this code is what made
-///     every link and image on the clipboard unpasteable under 3.6.0.
+///     which for a paste is the goal rather than a loss. **Accept**: declining
+///     would send a link back to the plain flavor over its `title`.
 ///
 /// The catch-all declines: `Fidelity` is `#[non_exhaustive]`, and an axis twig
 /// adds next is one flower has not weighed.
@@ -179,10 +160,10 @@ const DROP_TREE: [&str; 4] = ["script", "style", "head", "title"];
 const DROP_TAG: [&str; 3] = ["meta", "link", "base"];
 
 /// A namespaced tag — `<o:p>`, `<w:sdt>`, `<v:shape>` — which is Office's, never
-/// prose, and which twig no longer passes through harmlessly: since 2.8 an
-/// unknown element and a text directive are one `container` kind, and Markdown
-/// has only the directive spelling to write one with, so `<o:p></o:p>` comes
-/// back as the literal text `:o:p` in the middle of the pasted sentence.
+/// prose, and which twig does not pass through harmlessly: an unknown element
+/// and a text directive are one `container` kind, and Markdown has only the
+/// directive spelling to write one with, so `<o:p></o:p>` comes back as the
+/// literal text `:o:p` in the middle of the pasted sentence.
 /// Dropping the tag and keeping its content is what `DROP_TAG` already does, and
 /// what Word's empty-paragraph marker deserves on its own merits.
 fn namespaced(name: &str) -> bool {
@@ -194,13 +175,12 @@ fn namespaced(name: &str) -> bool {
 ///
 /// Every pasteboard writes them: Word ships `class=MsoNormal`, `lang=EN-US` and
 /// `xmlns:o=…`, Google Docs `dir="ltr"`, `id="docs-internal-guid-…"` and a
-/// `style` on everything, Slack a `class` per line. Left on the element they
-/// used to evaporate in the Markdown, harmlessly; since twig 3.6 a block that
-/// carries *any* attribute is written inside a literal `<div …>` … `</div>`
-/// pair, so Word's paragraph came out as `<div class="MsoNormal">` wrapped
-/// around the sentence. Dropping them here is the same fix the `<div>`→`<p>`
-/// rewrite has always applied to a div's, and it keeps the decision where the
-/// rest of the pasteboard dialect is handled.
+/// `style` on everything, Slack a `class` per line. A block that reaches twig
+/// carrying *any* attribute is written inside a literal `<div …>` … `</div>`
+/// pair, so Word's paragraph would come out as `<div class="MsoNormal">`
+/// wrapped around the sentence. Dropping them here is the same fix the
+/// `<div>`→`<p>` rewrite applies to a div's, and it keeps the decision where
+/// the rest of the pasteboard dialect is handled.
 ///
 /// A deny list and not an allow list, deliberately: an attribute that turns out
 /// to carry content and is not here — `title` on a `<p>` — survives to twig,
@@ -273,8 +253,8 @@ fn keep_attrs(attrs: &str) -> String {
 /// Rewrite clipboard HTML into the subset twig converts faithfully.
 ///
 /// Not a general sanitizer and not a security boundary — twig renders no HTML we
-/// hand back. It is exactly the set of dialect fixes the pasteboards in practice
-/// require, each one verified against twig-doc 2.1.0:
+/// hand back. It is exactly the set of dialect fixes the pasteboards in
+/// practice require:
 ///
 ///   - comments and doctypes go (Word's `<!--[if gte mso 9]>` conditionals ride
 ///     in comments, and twig keeps comments as raw blocks);
@@ -287,9 +267,9 @@ fn keep_attrs(attrs: &str) -> String {
 ///     emphasis this way — without this, pasting from Docs silently loses it;
 ///   - Docs' `<b style="font-weight:normal">` document wrapper goes, or the
 ///     whole paste comes out bold;
-///   - a [`presentational`] attribute goes wherever it is written, because
-///     since twig 3.6 a block that carries one is written into Markdown inside
-///     a literal `<div …>` pair — see that function.
+///   - a [`presentational`] attribute goes wherever it is written, because a
+///     block that carries one is written into Markdown inside a literal
+///     `<div …>` pair — see that function.
 ///
 /// Unknown elements are left for twig, and for [`parse_fragment`]'s diagnostics
 /// gate to catch if twig doesn't know them either.
@@ -708,7 +688,7 @@ mod tests {
 
     #[test]
     fn a_headed_table_converts_and_a_headless_one_declines() {
-        // twig 2.7 maps HTML tables onto the shared table vocabulary, so a
+        // twig maps HTML tables onto the shared table vocabulary, so a
         // clipboard table converts instead of passing through as raw tags.
         assert_eq!(
             md("<table><thead><tr><th>h1</th><th>h2</th></tr></thead>\
@@ -729,8 +709,8 @@ mod tests {
 
     #[test]
     fn an_unknown_element_declines_rather_than_inventing_a_directive() {
-        // twig 2.8 made an unknown element and a text directive one `container`
-        // kind, and Markdown can only spell one as a directive — so a custom
+        // An unknown element and a text directive are one `container` kind to
+        // twig, and Markdown can only spell one as a directive — so a custom
         // element comes back as `:my-widget`, markup the author never wrote and
         // twig would read back as a directive. Worse than the plain flavor.
         assert_eq!(md("<p>a<my-widget></my-widget>b</p>"), None);
@@ -767,9 +747,9 @@ mod tests {
         for lossy in [
             "<my-widget>y</my-widget>",
             "<dl><dt>t</dt><dd>d</dd></dl>",
-            // Both blind spots of the block-start pattern match this replaced: a
-            // container *inline* in a paragraph, and a `<sup>` that Markdown can
-            // only spell as the literal characters `^x^`.
+            // Not only at a block's start: a container *inline* in a paragraph,
+            // and a `<sup>` that Markdown can only spell as the literal
+            // characters `^x^`.
             "<p>see <my-widget>y</my-widget> here</p>",
             "<p>x<sup>2</sup></p>",
         ] {
@@ -790,14 +770,10 @@ mod tests {
 
     #[test]
     fn an_attribute_markdown_cannot_spell_is_a_note_and_not_a_loss() {
-        // twig 3.6's second fidelity axis. Until 3.9.2 its HTML parser kept
-        // `href`, `src` and `alt` in the node's attribute bag *as well as*
-        // modelling them as the link's destination and the image's, so
-        // converting to Markdown — which has no attribute syntax to write the
-        // bag with — reported the node as `AttrsDropped`. The Markdown it
-        // writes carries the destination all the same, which is what these
-        // assert: the warning was about the bag, and there is nothing missing
-        // from the paste.
+        // twig's second fidelity axis. Markdown has no attribute syntax, so an
+        // attribute the node does not model is not written, and is reported as
+        // `AttrsDropped`. The Markdown carries the destination all the same,
+        // which is what these assert: a paste can do without the rest.
         assert_eq!(
             md(r#"<a href="https://x.dev" title="t">l</a>"#).as_deref(),
             Some("[l](https://x.dev)")
@@ -806,8 +782,8 @@ mod tests {
             md(r#"<p><img src="u" alt="p" width="10"></p>"#).as_deref(),
             Some("![p](u)")
         );
-        // Declining on that code is what made every link and image on the
-        // clipboard fall back to the plain flavor under 3.6.0.
+        // Declining on that code would send links and images back to the plain
+        // flavor.
         assert_eq!(
             md(r#"<p>a <b>b</b> and <a href="https://x.dev">l</a></p>"#).as_deref(),
             Some("a **b** and [l](https://x.dev)")
@@ -821,10 +797,8 @@ mod tests {
         // `<div title="t">` around the paragraph, which is markup the user
         // never copied. The plain flavor is the better paste.
         assert_eq!(md(r#"<p title="t">a</p>"#), None);
-        // `start` was this test's example until twig 3.9.2, whose HTML parser
-        // stopped keeping it in the bag beside the list's own start number —
-        // so an `<ol start>` is now a faithful paste, numbered from where it
-        // was.
+        // `start` is no such attribute: an `<ol start>` is a faithful paste,
+        // numbered from where it was.
         assert_eq!(
             md(r#"<ol start="3"><li>a</li><li>b</li></ol>"#).as_deref(),
             Some("3. a\n4. b")

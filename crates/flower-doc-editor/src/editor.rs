@@ -112,9 +112,8 @@ pub fn window_width(physical: u32, scale: f64) -> f32 {
 }
 
 /// The text column's width in CSS pixels: the window less the side padding,
-/// up to `measure` — the Swift editor's rule, its measure counted in
-/// characters of the body face and so following the size and the zoom — and
-/// never narrower than ten ems.
+/// up to `measure` — which is counted in characters of the body face and so
+/// follows the size and the zoom — and never narrower than ten ems.
 pub fn column_width(window: f32, measure: Option<f32>, size: f32) -> f32 {
     let room = window - 2.0 * crate::row::PAD as f32;
     measure.map_or(room, |m| room.min(m)).max(size * 10.0)
@@ -141,8 +140,8 @@ pub struct Look {
 }
 
 impl Default for Look {
-    /// The Swift editor's: Iowan Old Style and Menlo at 16px, a leading of
-    /// 1.5, a 68-character column, and the system's appearance.
+    /// Iowan Old Style and Menlo at 16px, a leading of 1.5, a 68-character
+    /// column, and the system's appearance.
     fn default() -> Self {
         Self {
             ty: Type::default(),
@@ -287,7 +286,7 @@ pub struct Signals {
     /// is. The editor scrolls itself rather than letting `.flower` overflow:
     /// Blitz can scroll an element only from a task, and dioxus-native polls
     /// tasks while Blitz holds its document borrowed, so following the caret
-    /// that way panicked ("RefCell already borrowed"). Owning the offset makes
+    /// that way panics ("RefCell already borrowed"). Owning the offset makes
     /// following the caret a signal write.
     pub top: Signal<f64>,
     pub height: Signal<f64>,

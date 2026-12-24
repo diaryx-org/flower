@@ -1,8 +1,8 @@
 //! flower-data-editor — an **embeddable** structural config editor for Dioxus's
-//! native backend (`dioxus-native` 0.8.0-alpha.3, Blitz): an HTML/CSS
+//! native backend (`dioxus-native` 0.8.0-alpha.4, Blitz): an HTML/CSS
 //! renderer on wgpu, with no webview and no browser engine.
 //!
-//! The page view of `flower-ratatui` and of the Swift app it replaces, drawn
+//! The page view of `flower-ratatui` and of the Swift package, drawn
 //! as a settings screen out of [unit](https://github.com/diaryx-org/unit)'s
 //! components: one container at a time, two panes when there is width and
 //! depth for them, a section per group, short lists as chips, a switch for a

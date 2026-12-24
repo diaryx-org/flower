@@ -2,12 +2,12 @@ use super::*;
 
 // ── ragged formats ───────────────────────────────────────────────────────
 // No format spells every gesture. HTML writes the inline marks as a tag pair
-// and no heading, list, quote or link; Markdown spells five of the eight
-// marks — the highlight only because flower parses with `highlight`, which is
-// why the question is asked with the extensions; djot spells all eight and
-// no in-cell break. flower asks twig per
-// gesture (`Doc::supports`) and refuses at the door, rather than letting each
-// op discover the fact on its own — one of them didn't.
+// and no task box or footnote; Markdown spells six of the eight marks — the
+// highlight only because flower parses with `highlight`, which is why the
+// question is asked with the extensions; djot spells all eight and no in-cell
+// break. flower asks twig per gesture (`Doc::supports`) and refuses at the
+// door, rather than letting each op discover the fact on its own — the table
+// ops never would.
 
 /// An HTML document in the rich view, ready for a gesture.
 fn html_doc(body: &str) -> Doc {
@@ -19,11 +19,11 @@ fn html_doc(body: &str) -> Doc {
 
 #[test]
 fn a_table_gesture_leaves_an_html_table_alone() {
-    // The regression this guard exists for. twig's table editor consults no
-    // `Syntax` table — it spells a grid, not a delimiter — so it rebuilt an
-    // HTML `<table>` as a *pipe table* and reported success: the whole
-    // element replaced by `| a | b |`, silently, on one press of a toolbar
-    // button. Every grid op went the same way.
+    // twig's table editor consults no `Syntax` table — it spells a grid, not a
+    // delimiter — so without this guard it would rebuild an HTML `<table>` as a
+    // *pipe table* and report success: the whole element replaced by
+    // `| a | b |`, silently, on one press of a toolbar button. Every grid op
+    // would go the same way.
     let src = "<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>\n";
     // A table of named operations, which is what it looks like.
     #[allow(clippy::type_complexity)]
@@ -55,9 +55,9 @@ fn a_table_gesture_leaves_an_html_table_alone() {
 #[test]
 fn the_block_gestures_html_cannot_spell_are_refused_with_a_reason() {
     // A task box is a form control in HTML and a footnote has no native
-    // spelling at all — the two gestures twig 3.5 still spells nothing
-    // for, now that a quote, a list, a link and an image print through
-    // its renderer (see the test below).
+    // spelling at all — the two gestures twig spells nothing for there, where a
+    // quote, a list, a link and an image print through its renderer (see the
+    // test below).
     let src = "<h1>Title</h1>\n<p>Hello world</p>\n<ul><li>one</li></ul>\n";
     // A table of named operations, which is what it looks like.
     #[allow(clippy::type_complexity)]
@@ -87,11 +87,10 @@ fn the_block_gestures_html_cannot_spell_are_refused_with_a_reason() {
 
 #[test]
 fn html_spells_a_quote_a_list_a_link_and_an_image_through_the_renderer() {
-    // twig 3.5: where HTML has no marker alphabet it prints the fresh
-    // node — a `<blockquote>` around the paragraph, a `<ul>`/`<ol>` with
-    // the paragraph as its item, an `<a>` or `<img>` over the selection.
-    // Until then every one of these was a refusal; now each is a real
-    // edit, which is what the toolbar's capability flags say too.
+    // Where HTML has no marker alphabet twig prints the fresh node — a
+    // `<blockquote>` around the paragraph, a `<ul>`/`<ol>` with the paragraph
+    // as its item, an `<a>` or `<img>` over the selection. Each is a real edit,
+    // which is what the toolbar's capability flags say too.
     let src = "<h1>Title</h1>\n<p>Hello world</p>\n<ul><li>one</li></ul>\n";
     #[allow(clippy::type_complexity)]
     let ops: [(&str, &dyn Fn(&mut Doc), &str); 5] = [
@@ -134,9 +133,8 @@ fn html_spells_a_quote_a_list_a_link_and_an_image_through_the_renderer() {
 
 #[test]
 fn html_spells_a_heading_as_its_tag_pair() {
-    // twig 3.4 rebuilds a heading or paragraph as its tag pair, attributes
-    // along — the one block gesture whose HTML shape it can write. So ⌘2
-    // in an HTML document is a real edit, and ⌘0 takes it back.
+    // twig rebuilds a heading or paragraph as its tag pair, attributes along.
+    // So ⌘2 in an HTML document is a real edit, and ⌘0 takes it back.
     let src = "<h1>Title</h1>\n<p>Hello world</p>\n";
     let mut d = html_doc(src);
     d.caret = d.source.find("Hello").unwrap();
@@ -150,11 +148,10 @@ fn html_spells_a_heading_as_its_tag_pair() {
 
 #[test]
 fn html_spells_the_inline_marks_and_the_rule() {
-    // The other half, and why one per-document flag stopped being enough:
-    // ⌘B in an HTML document writes `<strong>` — the tag the serializer
-    // already emits and the parser reads straight back as the same mark —
-    // and the rule button writes an `<hr>`. Refusing these on the old
-    // "HTML is parse-only" reading would now be flower's own limitation.
+    // The other half, and why one per-document flag is not enough: ⌘B in an
+    // HTML document writes `<strong>` — the tag the serializer emits and the
+    // parser reads straight back as the same mark — and the rule button writes
+    // an `<hr>`. Refusing these would be flower's own limitation.
     let mut d = html_doc("<p>Hello world</p>\n");
     let at = d.source.find("world").unwrap();
     d.caret = at;
@@ -182,10 +179,10 @@ fn a_mark_the_format_cannot_spell_arms_nothing() {
     // leaves that path live, promising a mark the gesture will not write and
     // then swallowing the error inside `insert`.
     //
-    // Markdown carries this, on the superscript now rather than on the
-    // highlight: `^x^` is text there in any configuration, whereas twig
-    // 3.3.1 authors `==x==` for an editor holding the `highlight` extension,
-    // which every flower document does.
+    // Markdown carries this on the superscript rather than on the highlight:
+    // `^x^` is text there in any configuration, whereas twig authors `==x==`
+    // for an editor holding the `highlight` extension, which every flower
+    // document does.
     let mut d = doc_with("mark", "Hello world\n");
     d.view = View::Wysiwyg;
     d.build_visual(80);
@@ -199,13 +196,12 @@ fn a_mark_the_format_cannot_spell_arms_nothing() {
 
 #[test]
 fn markdown_authors_a_highlight_and_a_strikethrough() {
-    // twig 3.3.1: the two marks Markdown reads and, until it, refused to
-    // write. `==x==` is authorable because flower's own `parse_extensions`
-    // turns `highlight` on — twig will only mint bytes this editor's reparse
-    // reads back — and `~~x~~` because GFM strikethrough is parsed by
-    // default, so the refusal there was never right for any flower document.
-    // twig 3.10 adds the underline, spelled `<u>x</u>` and paired back into
-    // an `insert` under the `html_elements` flower parses with.
+    // Marks Markdown spells under the options flower parses with. `==x==` is
+    // authorable because flower's own `parse_extensions` turns `highlight` on —
+    // twig will only mint bytes this editor's reparse reads back — and `~~x~~`
+    // because GFM strikethrough is parsed by default. The underline is spelled
+    // `<u>x</u>` and paired back into an `insert` under the `html_elements`
+    // flower parses with.
     for (kind, marked) in [
         (InlineKind::Mark, "a ==word== b\n"),
         (InlineKind::Delete, "a ~~word~~ b\n"),
@@ -523,8 +519,8 @@ fn a_read_only_document_takes_no_colour() {
 
 #[test]
 fn a_sticky_highlight_wraps_the_next_typed_text_in_markdown() {
-    // The other door into `toggle`: no selection, so nothing reaches twig
-    // until `insert` realises the armed mark. It is armed now — the guard
+    // The other door into `toggle`: no selection, so nothing reaches twig until
+    // `insert` realises the armed mark. It is armed here — the guard
     // above asks `Doc::supports`, which asks with the extensions — and what
     // it writes is the same `==…==`.
     let mut d = doc_with("sticky_mark", "xy\n");
@@ -539,7 +535,7 @@ fn a_sticky_highlight_wraps_the_next_typed_text_in_markdown() {
 fn html_documents_still_take_typed_text() {
     // The guard covers *markup* gestures and must not touch plain editing:
     // twig's splicer is language-neutral, and typing into an HTML document
-    // is the thing that does work today.
+    // is a thing that does work.
     let mut d = html_doc("<p>Hello world</p>\n");
     d.caret = d.source.find("world").unwrap();
     d.insert("big ");
@@ -568,11 +564,10 @@ fn authorable_is_the_coarse_question_and_capabilities_the_useful_one() {
     let caps = html.capabilities();
     assert!(caps.bold && caps.italic && caps.code && caps.mark);
     assert!(caps.thematic_break && caps.cell_line_break);
-    // A heading is a tag pair twig rebuilds (3.4), and since 3.5 so are a
-    // quote, a list, a code block's language, a link and an image — each
-    // printed as a fresh node where HTML has no marker to rewrite. A task
-    // box is a form control and a footnote has no spelling, so those two
-    // are what keeps the record ragged.
+    // A heading is a tag pair twig rebuilds, and so are a quote, a list, a code
+    // block's language, a link and an image — each printed as a fresh node
+    // where HTML has no marker to rewrite. A task box is a form control and a
+    // footnote has no spelling, so those two are what keeps the record ragged.
     assert!(caps.heading && caps.blockquote && caps.bullet_list);
     assert!(caps.link && caps.image && caps.code_language);
     assert!(!caps.task && !caps.footnote);
@@ -604,8 +599,8 @@ fn authorable_is_the_coarse_question_and_capabilities_the_useful_one() {
         let caps = Capabilities::of(fmt);
         assert!(caps.mark && caps.strike && caps.underline, "{fmt:?}");
     }
-    // What still separates them, now that the highlight doesn't: djot has
-    // no in-cell break, and Markdown spells neither of the scripts.
+    // What separates them: djot has no in-cell break, and Markdown spells
+    // neither of the scripts.
     assert!(Capabilities::of(Format::Djot).superscript);
     assert!(!Capabilities::of(Format::Markdown).superscript);
     assert!(Capabilities::of(Format::Markdown).cell_line_break);
@@ -621,9 +616,8 @@ fn authorable_is_the_coarse_question_and_capabilities_the_useful_one() {
 fn a_refused_gesture_says_so_where_twig_would_have_said_it() {
     // The guard exists to name the *document's* format rather than twig's
     // internals, so the message has to survive being one flower writes itself.
-    // Checked against a gesture twig also refuses, since that is the pair
-    // most at risk of drifting apart — the task box, once the code
-    // language stopped being one (twig 3.5).
+    // Checked against a gesture twig also refuses, since that is the pair most
+    // at risk of drifting apart — the task box.
     let mut d = html_doc("<p>Hello</p>\n");
     d.caret = d.source.find("Hello").unwrap();
     d.toggle_task_item();
@@ -641,10 +635,10 @@ fn table_set_alignment_respells_the_delimiter() {
 
 #[test]
 fn each_empty_table_cell_has_its_own_editable_home() {
-    // Regression: an empty cell has no twig content_span, so both cells of a
-    // `|  |  |` row collapsed onto the row's start (before the first `│`).
-    // Typing there inserted *before* the table (`hello|  |  |`); nav couldn't
-    // tell the cells apart. Each empty cell must now have a distinct home
+    // An empty cell has no twig content_span, so each needs a derived home:
+    // both cells of a `|  |  |` row collapsing onto the row's start (before the
+    // first `│`) would put typing *before* the table (`hello|  |  |`) and leave
+    // nav unable to tell the cells apart. Each empty cell has a distinct home
     // inside it.
     let mut d = wysiwyg_doc("tbl_empty", "| a | b |\n| --- | --- |\n|  |  |\n");
     let (c0, c1) = {
@@ -698,8 +692,9 @@ fn table_op_off_a_table_is_a_no_op_with_a_status() {
 
 #[test]
 fn enter_in_an_ordered_list_renumbers_the_following_items() {
-    // Inserting an item mid-list left the source markers stale (`1. 2. 2. 3.`);
-    // the renumber pass keeps them sequential, matching what the view draws.
+    // Inserting an item mid-list leaves the source markers stale (`1. 2. 2.
+    // 3.`); the renumber pass keeps them sequential, matching what the view
+    // draws.
     let mut d = wysiwyg_doc("enter_renumber", "1. a\n2. b\n3. c\n");
     d.caret = d.source.find('a').unwrap() + 1; // end of item a
     d.newline();

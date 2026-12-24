@@ -4,8 +4,7 @@
 use super::*;
 
 /// A persistent, content-keyed cache of the rows each top-level block renders
-/// to — the [`VisualMap`] analogue of the GUI's ShapedLine cache, one level
-/// down. Held by a [`crate::Doc`] and threaded into [`build_cached`], it is what
+/// to. Held by a [`crate::Doc`] and threaded into [`build_cached`], it is what
 /// makes a rebuild after a keystroke cost "re-render the edited block + shift
 /// the rest" instead of re-rendering the whole document.
 ///
@@ -18,9 +17,8 @@ use super::*;
 /// the incoming `last_off` (it writes `last_off` from its own content before any
 /// nested separator reads it). So the only thing that differs between two
 /// positions of an unchanged block is a uniform offset shift. Keyed by a fast
-/// hash of the block's bytes with the bytes kept for a verify-on-hit — exactly
-/// the shape cache's weak-hash-then-compare, so a collision costs a re-render,
-/// never a wrong row.
+/// hash of the block's bytes with the bytes kept for a verify-on-hit, so a
+/// collision costs a re-render, never a wrong row.
 ///
 /// Tables are never cached (a block that emits any table row is always rebuilt):
 /// their rows are cross-referenced from the map's `tables` side-table by row
@@ -301,8 +299,8 @@ pub(super) fn definitions_of(top: &[QueryMatch], source: &str) -> Vec<u8> {
 /// That is blank for nearly every block, and then the key is the bytes alone.
 /// What is not is a Djot attribute line, which belongs to the block under it
 /// and stands outside its span. Keyed without it, a paragraph whose
-/// `{data-line-height="2"}` was deleted was served the double-spaced rows it
-/// had before.
+/// `{data-line-height="2"}` is deleted would be served the double-spaced rows
+/// built with it.
 pub(super) fn block_key<'a>(
     source: &'a str,
     above: usize,
@@ -320,8 +318,7 @@ pub(super) fn block_key<'a>(
 /// A fast, allocation-free content hash (FNV-1a) for a block's bytes. Weak by
 /// design — the bytes are compared on a hit — so its only job is to spread
 /// blocks across buckets cheaply. SipHash over every block's bytes on every
-/// keystroke would cost more than it saves, the same lesson the shape cache
-/// learned when it stopped hashing through the standard hasher.
+/// keystroke would cost more than it saves.
 pub(super) fn block_hash(bytes: &[u8]) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for &x in bytes {
@@ -393,7 +390,7 @@ pub(super) fn shift_row_in_place(row: &mut VRow, delta: isize) {
 /// span — the precondition for reusing the block by a uniform offset shift. It
 /// holds for well-formed blocks (their glyphs and row ends address bytes within
 /// the block, synthetic glyphs point at the block start). It fails when a node
-/// renders *outside* its block, which today means a malformed Markdown inline
+/// renders *outside* its block, which means a malformed Markdown inline
 /// node twig leaves with a degenerate `0..0` span: that content lands at a fixed
 /// offset that doesn't move with the block. Such a block is re-rendered every
 /// build instead of shifted, so the incremental map still matches a fresh one —

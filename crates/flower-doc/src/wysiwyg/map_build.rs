@@ -7,8 +7,7 @@ use super::*;
 /// came out — the things about a frontend that change the rows core lays
 /// down, gathered from the frontend by [`crate::Doc`] and threaded into every
 /// build. The defaults are the plain surface: nothing painted in a line, every
-/// picture a one-row placeholder, which is what every test that passes
-/// `Surface::default()` gets and what every build got before there was one.
+/// picture a one-row placeholder.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Surface {
     /// How many visual rows each block image reserves, keyed by its
@@ -30,7 +29,7 @@ pub struct Surface {
     /// inline formula may render to one atom glyph it draws over
     /// ([`MathInfo`]). A pixel-laid-out frontend says yes; a terminal cannot
     /// composite an image over one cell, and leaves this off to keep an inline
-    /// formula as the code-styled TeX it always showed. Off by default.
+    /// formula as code-styled TeX. Off by default.
     pub inline_pictures: bool,
     /// Whether the surface sets a [`Baseline::Super`] glyph raised and
     /// smaller, rather than inline at body size. When it does, a footnote's
@@ -66,7 +65,7 @@ impl Surface {
 /// reveals — its content is its TeX and not its picture, so hiding is not
 /// enough — and the line is threaded through with `markup: false`: a math node
 /// meeting it shows its source, and an emphasis meeting it hides its
-/// asterisks as it always did.
+/// asterisks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reveal {
     /// The source byte range of the line, newline excluded — empty but present
@@ -543,15 +542,15 @@ pub fn build_spliced(
         return None;
     }
     // The layout addresses `prev` by row index, so it is only usable against the
-    // map it was built from. A frontend is free to hold the map it was handed and
-    // present it differently — leaf-ratatui splices blank filler rows under an
-    // oversized heading so the raster has somewhere to stand — and if one of those
-    // comes back here the row arithmetic below lands on the wrong rows: the
-    // re-rendered block is laid over a filler and the rows it really occupied
-    // survive into the suffix, stranding a stale copy of the edited line and
-    // pushing everything after it one row down, once per keystroke. A row count
-    // that doesn't match what this layout describes is the tell, and the honest
-    // answer is the full rebuild.
+    // map it was built from. A frontend is free to hold the map it was handed
+    // and present it differently — splicing blank filler rows under an
+    // oversized heading, say, so a raster has somewhere to stand — and if one
+    // of those comes back here the row arithmetic below lands on the wrong
+    // rows: the re-rendered block is laid over a filler and the rows it really
+    // occupied survive into the suffix, stranding a stale copy of the edited
+    // line and pushing everything after it one row down, once per keystroke. A
+    // row count that doesn't match what this layout describes is the tell, and
+    // the honest answer is the full rebuild.
     let described_rows = prev_layout
         .blocks
         .iter()

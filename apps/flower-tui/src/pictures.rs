@@ -1,4 +1,4 @@
-//! Pictures, formulas and diagrams as leaf-tui reads them, for blitz-tui to
+//! Pictures, formulas and diagrams, for blitz-tui to
 //! paint with the terminal's graphics protocol: a `file://` URL through
 //! flower-raster, and a `data:image/svg+xml` URL (a formula or a diagram,
 //! which flower-doc-editor typesets to SVG) rasterised by it.

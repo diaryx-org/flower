@@ -1,8 +1,7 @@
 //! The file behind the document: Save and Save As, the question before a
 //! save writes over somebody else's change, and the watch that notices one.
 //!
-//! The rules are leaf-tui's (`apps/leaf-tui/src/main.rs`, `tick_disk` and
-//! `attempt_save`), over the same flower-doc calls:
+//! The rules:
 //!
 //! - A **clean** document catches up with its file by itself — once the file
 //!   has stopped moving, so a write is never taken half done — as one undo

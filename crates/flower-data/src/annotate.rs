@@ -29,8 +29,8 @@ use crate::tree::Seg;
 /// where the name is already fig-schema's
 /// [`Severity`](fig_schema::Severity) — a different fact, about what *changing*
 /// a field costs rather than about what is wrong with it now. Two things worth
-/// telling apart are worth two names, and `annotate::Severity` is the one that
-/// moved.
+/// telling apart are worth two names, and `annotate::Severity` is the one
+/// reached through its module.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Severity {
     /// The document is wrong: a link that resolves to nothing, a required

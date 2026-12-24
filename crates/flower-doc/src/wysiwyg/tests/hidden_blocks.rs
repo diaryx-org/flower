@@ -5,10 +5,10 @@ use super::*;
 #[test]
 fn a_div_s_closing_tag_is_not_a_blank_row() {
     // The `</div>` sits on a line of its own under the div's last child and
-    // draws nothing. Counting the separator from the child's end read that
-    // line as a blank line between the div and the block below — a
-    // navigable empty row the author never opened — and at the end of the
-    // file, as an empty trailing paragraph.
+    // draws nothing. Counting the separator from the child's end would read
+    // that line as a blank line between the div and the block below — a
+    // navigable empty row the author never opened — and at the end of the file,
+    // as an empty trailing paragraph.
     let m = map("above\n\n<div class=\"center\">\n\nhello\n\n</div>\n\nbelow\n");
     assert_eq!(row_texts(&m), ["above", "", "hello", "", "below"]);
     assert!(!m.is_stop(36), "the `</div>` line is not a caret home");
@@ -28,7 +28,7 @@ fn a_comment_between_two_blocks_is_stepped_over_not_drawn_as_a_gap() {
     // either side of it meet across the one boundary a paragraph and a code
     // block always meet across — not that boundary *plus* one blank row per
     // line of the comment, which is what counting the separator from the
-    // paragraph's end used to spell.
+    // paragraph's end would spell.
     let m = map("para one\n\n<!-- exec -->\n```\ncode\n```\n\nafter\n");
     assert_eq!(row_texts(&m), ["para one", "", "code", "", "after"]);
     assert_eq!(
@@ -85,11 +85,11 @@ fn a_comment_in_a_list_item_leaves_the_bullet_to_what_follows_it() {
 
 #[test]
 fn the_cached_build_does_not_spell_the_document_out_as_blank_rows_after_a_comment() {
-    // The bug as seen: a 200-line document with one comment in it rendered
-    // ~200 blank rows after the comment, one per source line, because the
-    // comment's per-block builder handed back a `last_off` of 0. Parity with
-    // `build` alone would not catch a *shared* wrong answer, so the count is
-    // pinned outright.
+    // A comment's per-block builder draws nothing and stays at offset 0. Taken
+    // as its `last_off`, that would render a 200-line document with one comment
+    // in it with ~200 blank rows after the comment, one per source line. Parity
+    // with `build` alone would not catch a *shared* wrong answer, so the count
+    // is pinned outright.
     let body = (0..200)
         .map(|i| format!("line {i}"))
         .collect::<Vec<_>>()
@@ -118,8 +118,8 @@ fn a_link_reference_definition_is_stepped_over_like_a_comment() {
 
 #[test]
 fn link_reference_definitions_closing_the_document_are_not_trailing_blank_lines() {
-    // The README shape: prose, then a `[links]` block nobody reads. Its
-    // lines used to be counted as blank ones, an empty paragraph per
+    // The README shape: prose, then a `[links]` block nobody reads. Its lines
+    // are not blank ones; counted so, they would draw an empty paragraph per
     // definition under the last real block.
     let m = map("see [a] and [b]\n\n<!-- links -->\n[a]: /a\n[b]: /b \"bee\"\n");
     assert_eq!(row_texts(&m), ["see a and b"]);
@@ -130,19 +130,19 @@ fn a_definition_glued_under_a_paragraph_stays_inside_it() {
     // `[a]: /a` at the front of a paragraph's lines is stripped from the
     // paragraph's text, but the paragraph's span still starts on its line.
     // Both blocks start at the same offset; the definition, sorted first,
-    // is stepped over, and the paragraph draws as it always did — one gap
-    // above it, none inside.
+    // is stepped over, and the paragraph draws with one gap above it, none
+    // inside.
     let m = map("intro\n\n[a]: /a\ntext [a]\n");
     assert_eq!(row_texts(&m), ["intro", "", "text a"]);
 }
 
 #[test]
 fn a_definition_with_no_span_is_left_out_of_the_walk() {
-    // twig before 3.3.3 reported `0..0` for every link reference
-    // definition. One of those has nowhere to be merged: sorted first by
-    // its zero start it would open the document with a phantom block, and
-    // the walk would step back to offset 0. It is simply not a block. A
-    // footnote definition is always placed; it has a body to draw.
+    // A link reference definition with no span of its own (`0..0`) has nowhere
+    // to be merged: sorted first by its zero start it would open the document
+    // with a phantom block, and the walk would step back to offset 0. It is
+    // simply not a block. A footnote definition is always placed; it has a body
+    // to draw.
     assert!(!is_placed_definition(&Kind::Reference, &(0..0)));
     assert!(is_placed_definition(&Kind::Reference, &(7..14)));
     assert!(is_placed_definition(&Kind::Footnote, &(0..0)));
@@ -220,11 +220,11 @@ fn a_nested_boundary_names_the_blocks_inside_the_container() {
 #[test]
 fn a_directive_container_draws_one_boundary_like_every_other_block() {
     // A container's rows stop at its last *child*, so without anchoring
-    // `last_off` past the closing `:::` the separator logic counted the fence
-    // line as a blank row of its own and drew the gap twice — one authored
-    // blank line, two boundaries, and a frontend spacing each of them put
-    // double margin under every fenced div. The code-block arm anchors past
-    // its ``` for exactly this reason; compare the two here.
+    // `last_off` past the closing `:::` the separator logic would count the
+    // fence line as a blank row of its own and draw the gap twice — one
+    // authored blank line, two boundaries, and a frontend spacing each of them
+    // would put double margin under every fenced div. The code-block arm
+    // anchors past its ``` for exactly this reason; compare the two here.
     let fenced = map_directives(":::note\nin\n:::\n\ntwo\n");
     assert_eq!(
         boundaries(&fenced),
@@ -250,9 +250,10 @@ fn a_block_media_names_itself_in_the_boundaries_either_side() {
     use BlockClass::*;
     // A block image is never a node of its own — `media_only` promotes the
     // *paragraph* wrapping it — so classifying the node the walk stands on
-    // called the picture `Paragraph` and left `BlockClass::Media` unreachable:
-    // a frontend could not give a photo more air than a line of prose.
-    // `label_media_boundaries` reads it back off the finished rows instead.
+    // would call the picture `Paragraph` and leave `BlockClass::Media`
+    // unreachable: a frontend could not give a photo more air than a line of
+    // prose. `label_media_boundaries` reads it back off the finished rows
+    // instead.
     let m = map("one\n\n![alt](p.png)\n\ntwo\n");
     assert_eq!(boundaries(&m), vec![(Paragraph, Media), (Media, Paragraph)]);
     // At the edges of the document too: the leading gap has no boundary of
@@ -276,10 +277,10 @@ fn a_block_media_names_itself_in_the_boundaries_either_side() {
 
 #[test]
 fn a_block_video_is_media_at_its_boundaries_not_a_directive_panel() {
-    // Worse than the image case before `label_media_boundaries`: a `<video>`
-    // arrives as twig's generic `container`, which classifies `Directive` —
-    // the one class a frontend reads as "draw a tinted panel here". A movie
-    // got the chrome of a fenced div.
+    // The image case, and worse without `label_media_boundaries`: a `<video>`
+    // arrives as twig's generic `container`, which classifies `Directive` — the
+    // one class a frontend reads as "draw a tinted panel here". A movie would
+    // get the chrome of a fenced div.
     let mut doc = crate::Doc::from_source(
         "one\n\n<video src=\"v.mp4\"></video>\n\ntwo\n".to_string(),
         Format::Markdown,

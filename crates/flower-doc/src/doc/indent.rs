@@ -7,8 +7,8 @@ impl Doc {
 
     /// One indent level.
     ///
-    /// Two spaces, not the four both frontends type for Tab today, because in a
-    /// markdown document four columns isn't a width — it's a *meaning*. Four
+    /// Two spaces, not four, because in a markdown document four columns isn't
+    /// a width — it's a *meaning*. Four
     /// spaces at the head of a line is markdown's indented-code-block marker, so
     /// one Tab on a paragraph would reparse it into code and style it as such;
     /// two cannot, and the line stays the prose it was. Two is also exactly

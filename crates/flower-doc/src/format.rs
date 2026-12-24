@@ -1,19 +1,16 @@
 //! The document languages flower opens.
 //!
-//! Up to twig 4, `twig::Format` was an enum naming every language twig
-//! parsed, and flower passed it through as its own. Since 6.0 twig's core names
-//! none: a language is a crate (`twig-markdown`, `twig-djot`, …) that
-//! registers itself on first use and hands back an opaque `twig::Format`
-//! handle. [`Format`] is flower's own enum over the languages it links, under
-//! the variant names it always had, and [`Format::twig`] is the handle twig
-//! is called with.
+//! twig's core names no language: a language is a crate (`twig-markdown`,
+//! `twig-djot`, …) that registers itself on first use and hands back an opaque
+//! `twig::Format` handle. [`Format`] is flower's own enum over the languages it
+//! links, and [`Format::twig`] is the handle twig is called with.
 
 use twig::Gesture;
 
 /// A language a flower document is written in.
 ///
-/// `#[non_exhaustive]` as `twig::Format` was before it: a language flower
-/// learns later is not a breaking change to a host that matches on this.
+/// `#[non_exhaustive]`, so a language flower learns later is not a breaking
+/// change to a host that matches on this.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Format {

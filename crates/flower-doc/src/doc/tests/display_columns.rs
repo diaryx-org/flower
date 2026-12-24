@@ -1,16 +1,15 @@
 use super::*;
 
 // ── display columns ──────────────────────────────────────────────────────
-// A `col` is a terminal cell, not a character. The two are the same number
-// for the ASCII the fixtures above are written in, which is how they came
-// apart in the first place: `你` is one character drawn in two cells, so a
-// column counted in characters names a cell the text isn't in — one earlier
-// for every wide character to its left.
+// A `col` is a terminal cell, not a character. The two are the same number for
+// the ASCII the fixtures above are written in, and come apart outside it: `你`
+// is one character drawn in two cells, so a column counted in characters names
+// a cell the text isn't in — one earlier for every wide character to its left.
 
 #[test]
 fn a_wide_character_is_two_columns_wide() {
-    // The reproduction: `你` is one char and two cells, so the caret just
-    // past it drew at column 1 — inside the character it had already left.
+    // `你` is one char and two cells, so column 1 is still inside the character:
+    // the caret just past it draws at column 2.
     for (view, tag) in VIEWS {
         let mut d = doc_in(view, &format!("wide_col_{tag}"), "你好\n");
         d.caret = "你".len();

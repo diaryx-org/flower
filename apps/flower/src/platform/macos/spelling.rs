@@ -2,9 +2,7 @@
 //! editor: misspellings underlined as the text settles, guesses in the
 //! context menu, Check Document Now, and what `NSTextView` does to text as it
 //! is typed — a misspelling corrected, a text replacement expanded, a quote
-//! curled, a `--` made a dash. The SwiftUI app's `Spelling.swift` is where
-//! each rule was worked out (LeafUI's `LeafTextView` before it); this is
-//! that, in Rust.
+//! curled, a `--` made a dash.
 //!
 //! Every range is a UTF-16 range of the text the system sees (`text.rs`):
 //! the visible text in the rendered view, its markup hidden. The checker

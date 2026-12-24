@@ -1,6 +1,6 @@
 //  FlowerPresentation.swift
 //
-//  The presentation vocabulary both surfaces share: how a key reads as a name,
+//  The page editor's presentation vocabulary: how a key reads as a name,
 //  and which symbol and colour stand for a field.
 //
 //  Two layers, in that order: what a schema *said* about a field, and — when
@@ -9,9 +9,7 @@
 //  has described; wherever a schema has described one, it wins.
 //
 //  Pure functions over strings, with no document behind them, which is why this
-//  lives in the FFI-free target alongside the views that use it. Both the tree
-//  editor and the page editor draw the same icon for the same field, and they do
-//  it by sharing this rather than by two tables that agree until one is edited.
+//  lives in the FFI-free target alongside the views that use it.
 
 import SwiftUI
 
@@ -175,8 +173,8 @@ public enum FlowerPalette {
     ///
     /// Matched on the key's words, not its letters: a needle is the whole word,
     /// or — three letters or longer — the start of one, so `user` finds
-    /// `username` and `categor` finds `category`, but `port` no longer finds
-    /// `import` and `by` no longer finds `hobby`.
+    /// `username` and `categor` finds `category`, but `port` does not find
+    /// `import` and `by` does not find `hobby`.
     static func nameIcon(label: String) -> IconSpec? {
         let words = keyWords(label).map { $0.lowercased() }
         func has(_ needles: [String]) -> Bool {

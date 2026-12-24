@@ -15,11 +15,11 @@ impl Doc {
     /// where the caret was, and undo can restore it — and again once the op has
     /// placed the caret, so redo restores where the edit left it.
     ///
-    /// This is the whole of flower's undo-caret bookkeeping now. twig carries the
+    /// This is the whole of flower's undo-caret bookkeeping. twig carries the
     /// caret through its own history, so coalescing falls out for free (folding
     /// two twig steps into one drops the intermediate blob, keeping the run's
-    /// first) and the parallel stacks that had to march in lockstep — and could
-    /// silently drift out of it — are gone.
+    /// first), with no parallel stacks to march in lockstep and silently drift
+    /// out of it.
     pub(super) fn record_caret(&mut self) {
         let _ = self.editor.set_caret_blob(&self.snapshot().to_blob());
     }
@@ -33,9 +33,9 @@ impl Doc {
         }
         // Ahead of the no-selection branch below: arming a mark for text not yet
         // typed is a promise `insert` cannot keep in a format with no delimiters
-        // to spell it with. Per *kind*, not per format — Markdown spells five
-        // of the eight marks (highlight among them, under the `highlight`
-        // extension flower parses with), djot all eight, HTML seven.
+        // to spell it with. Per *kind*, not per format — Markdown spells six of
+        // the eight marks (highlight among them, under the `highlight`
+        // extension flower parses with), djot and HTML all eight.
         if self.refuse_unsupported(&format!("{kind:?}"), Gesture::ToggleInline(kind)) {
             return;
         }

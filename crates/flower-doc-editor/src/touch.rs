@@ -12,8 +12,6 @@
 //! draws them) drags that end of the selection instead, as a phone's text
 //! view does: winit's pointer events again, since Blitz sends no mouse event
 //! for a finger that moves.
-//!
-//! Found in Diaryx's iOS port, where the editor first ran under a finger.
 
 use dioxus_native::winit::dpi::PhysicalPosition;
 

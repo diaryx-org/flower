@@ -38,8 +38,8 @@ impl Builder<'_> {
     /// block carries past its inline content (see [`trailing_ws_glyphs`]). Used
     /// for the leaf inline blocks — paragraphs and headings — whose own `span`
     /// bounds exactly one line of text, so the trailing gap is theirs. *Not* for
-    /// a table cell, whose `span` is the whole row and would swallow the
-    /// delimiters and neighbours between it and the row's end.
+    /// a table cell, whose `span` runs from pipe to pipe: the gap past its
+    /// content is the padding the grid draws itself.
     ///
     /// [`trailing_ws_glyphs`]: Self::trailing_ws_glyphs
     pub(super) fn inline_children_with_trailing(&self, id: usize, base: Style) -> Vec<Glyph> {
@@ -56,10 +56,10 @@ impl Builder<'_> {
     /// newline), so the gap between the two *is* that trailing whitespace.
     ///
     /// Emitting it as real caret-stop glyphs is what lets the caret be drawn
-    /// past the last visible character. Without it, typing a space at the end of
-    /// a paragraph moved the caret in the source but not on screen — the caret
-    /// stuck on the last glyph until the next visible character reparsed the
-    /// space into an interior `str` node that finally carried it.
+    /// past the last visible character. Without it, typing a space at the end
+    /// of a paragraph would move the caret in the source but not on screen —
+    /// the caret stuck on the last glyph until the next visible character
+    /// reparsed the space into an interior `str` node that finally carried it.
     ///
     /// Restricted to spaces: only they are safe to synthesize one-cell-per-byte,
     /// and only they are what the parser silently strips. Anything else in the
@@ -112,10 +112,10 @@ impl Builder<'_> {
                 };
                 // A *hard* break is a line break wherever it is written — a
                 // `\` or two trailing spaces in prose, a `<br>` in a cell — so
-                // it renders as `'\n'`, which ends the row. It drew as a space
-                // in prose, folding a poem's lines into one paragraph. A soft
-                // break normally folds into a space; under `LineFlow::Preserve`
-                // it renders as a `'\n'` too, so the author's line break shows
+                // it renders as `'\n'`, which ends the row; a space in prose
+                // would fold a poem's lines into one paragraph. A soft break
+                // normally folds into a space; under `LineFlow::Preserve` it
+                // renders as a `'\n'` too, so the author's line break shows
                 // where it was written. Never inside a cell (`break_glyph` is
                 // `'\n'` there): a cell is one line and folds its own soft
                 // breaks regardless.
@@ -181,11 +181,10 @@ impl Builder<'_> {
             //   there. The caret has the stop on the atom and the next glyph's
             //   past it, and nothing inside the markup.
             // - Elsewhere — a terminal — it is the code-styled TeX with the
-            //   delimiters hidden, exactly the verbatim treatment, and what
-            //   `inline_math` rendered as before there was anything else.
-            //   `display_math` had no arm at all and fell to the default one,
-            //   which pushed its text at the *node's* start, three bytes short
-            //   of where the text sits.
+            //   delimiters hidden, exactly the verbatim treatment. The text
+            //   goes at the *content's* start: pushed at the *node's*, a
+            //   `display_math` would map it three bytes short of where it
+            //   sits.
             "inline_math" | "display_math" => {
                 self.saw_math.set(true);
                 if self.math_revealed(&node.span) {
@@ -232,9 +231,9 @@ impl Builder<'_> {
             // enum, and no collision, because a `mark` is a `mark` and a span is
             // a span.
             //
-            // Otherwise this is the plain `recurse` an anonymous container has
-            // always had — no delimiters, because the `{…}` is markup and the
-            // span's text is the author's words.
+            // Otherwise this is the plain `recurse` an anonymous container gets
+            // — no delimiters, because the `{…}` is markup and the span's text
+            // is the author's words.
             "container" if is_run_span(node) && !self.children(id).is_empty() => {
                 self.recurse(id, run_style(node, base, &self.faces), out)
             }
@@ -286,15 +285,14 @@ impl Builder<'_> {
             // the `{…}` attributes are the host app's vocabulary (diaryx's
             // `:vis[…]`) and stay hidden markup, exactly as a link's `](dest)` is.
             // Drawn in the surrounding style: a role of its own would need one
-            // every frontend maps, and the bug this fixes is that the text was
-            // invisible, not that it was unstyled.
+            // every frontend maps.
             "container" if container_is_directive(node) && !self.children(id).is_empty() => {
                 self.recurse(id, base, out)
             }
             // No `[label]`, so there are no children to render and recursing
-            // emitted *nothing*: the directive's bytes vanished from the document
-            // and left no caret stop behind. What to draw instead turns on
-            // whether the syntax looks deliberate.
+            // would emit *nothing*: the directive's bytes would vanish from the
+            // document and leave no caret stop behind. What to draw instead
+            // turns on whether the syntax looks deliberate.
             //
             // Bare `:word` almost never is. twig matches a colon followed by any
             // letter-led word (`scanTextDirective`, deliberately matching remark),
@@ -303,7 +301,7 @@ impl Builder<'_> {
             // renders as itself: every byte visible, every byte a caret stop, so a
             // colon typed by accident can be seen and deleted. Hiding them behind
             // a placeholder would be the invisible-and-unreachable failure this
-            // arm exists to fix, just wearing a nicer glyph.
+            // arm exists to avoid, just wearing a nicer glyph.
             "container" if container_is_directive(node) && node.attrs.is_empty() => {
                 let span = node.span.clone();
                 push_text(

@@ -233,9 +233,9 @@ impl Doc {
     /// reasoning: the `{.center}` line above a djot block and the
     /// `<div class="center">` around a Markdown one are what the byte behind
     /// the caret belongs to, and the rich view draws neither. The ordinary
-    /// delete took the newline out of `{.center}\nhello` and left
-    /// `{.center}hello` — the attribute line fused onto the text as prose —
-    /// and out of `<div …>\n\nhello` it took the blank line the div needs.
+    /// delete would take the newline out of `{.center}\nhello` and leave
+    /// `{.center}hello` — the attribute line fused onto the text as prose — and
+    /// out of `<div …>\n\nhello` it would take the blank line the div needs.
     ///
     /// The whole attribute set goes, the way the whole `#` marker does — the
     /// press is over the line that spells it, not over one key of it — and
@@ -308,12 +308,12 @@ impl Doc {
     /// The joined text takes the block above's presentation and containers,
     /// which is the rule every editor with a centred paragraph follows.
     ///
-    /// Flower used to join by deleting the one newline behind the caret, which
-    /// is the right bytes for two Markdown paragraphs and nothing else: under
-    /// a heading it left two blocks, in HTML it took the `>` off a tag, and
-    /// after a div it took the newline under the hidden `</div>`, which drew
-    /// nothing different and took the tag apart on the next press. What a
-    /// join is in each format is twig's to know, and now it does.
+    /// Deleting the one newline behind the caret is the right bytes for two
+    /// Markdown paragraphs and nothing else: under a heading it leaves two
+    /// blocks, in HTML it takes the `>` off a tag, and after a div it takes the
+    /// newline under the hidden `</div>`, which draws nothing different and
+    /// takes the tag apart on the next press. What a join is in each format is
+    /// twig's to know.
     ///
     /// Where twig refuses — the block above is a code block, a table or a
     /// rule with no text to join into, or the caret's block would have to
@@ -358,10 +358,10 @@ impl Doc {
 
     /// Backspace in an HTML document in an empty `<p></p>`, or at the start of
     /// a block under one: the empty paragraph goes whole, with the whitespace
-    /// that parts it from its neighbour, which is the inverse of the Enter
-    /// that opened it (`html_newline`). twig's join reads the two as
-    /// paragraphs of text and joins them on a newline, and that newline stayed
-    /// in the element: a space in HTML, and a line in Preserve flow.
+    /// that parts it from its neighbour, which is the inverse of the Enter that
+    /// opened it (`html_newline`). twig's join would read the two as paragraphs
+    /// of text and join them on a newline, and that newline would stay in the
+    /// element: a space in HTML, and a line in Preserve flow.
     ///
     /// Returns whether it acted.
     fn backspace_html_empty_paragraph(&mut self) -> bool {
@@ -428,7 +428,7 @@ impl Doc {
         // The next stop, across a line end, in a block: what Delete at a
         // block's end points at. On the same line it is a hidden delimiter's
         // far side, which the ordinary delete handles; on a blank line it is
-        // the empty paragraph the byte delete has always closed.
+        // the empty paragraph the byte delete closes.
         self.rebuild_map();
         let Some(stop) = self.vmap.stop_after(caret) else {
             return false;

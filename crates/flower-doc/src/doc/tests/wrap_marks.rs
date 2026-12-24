@@ -6,8 +6,8 @@ use super::*;
 // and the caret comes to rest inside the new run so the next character
 // carries on in it. Where the caret lands is read off the run twig wrote, and
 // a run whose closing delimiter is longer than its opening one (`<u>`…`</u>`,
-// `<strong>`…`</strong>`) once put it one byte inside the closing tag:
-// `x` then `y` under ⌘U wrote `<u>x<y/u>`.
+// `<strong>`…`</strong>`) must not put it one byte inside the closing tag:
+// `x` then `y` under ⌘U would write `<u>x<y/u>`.
 
 const KINDS: [InlineKind; 8] = [
     InlineKind::Strong,

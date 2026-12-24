@@ -3,7 +3,7 @@
 //! renderer reaches: the Mac's `Flower.app`, Linux, iOS and a browser tab.
 //!
 //! ```sh
-//! cargo xtask swift                     # Flower.app, on a copy of the sample
+//! cargo xtask mac                       # Flower.app, on a copy of the sample
 //! cargo run -p flower-app -- corpus/document.md
 //! ```
 //!

@@ -2,8 +2,8 @@ use super::*;
 
 #[test]
 fn a_code_block_maps_each_line_to_its_own_source_text() {
-    // Every glyph used to point at the block's start, which made the whole
-    // block one offset — visible, but impossible to put a caret inside.
+    // Were every glyph to point at the block's start, the whole block would be
+    // one offset — visible, but impossible to put a caret inside.
     let src = "```rust\nlet x = 1;\nfn f() {}\n```\n";
     let m = map(src);
     for row in &m.rows {
@@ -53,9 +53,9 @@ fn a_fenced_block_whose_code_echoes_its_info_string_maps_to_the_code() {
 
 #[test]
 fn a_code_block_carries_no_gutter_and_is_published_as_a_row_span() {
-    // The old `▏ ` gutter is gone: a code row is the block prefix (none, at
-    // the top level) plus the code text, and the whole run is named in
-    // `code_blocks` so a frontend can box it.
+    // No gutter glyph: a code row is the block prefix (none, at the top level)
+    // plus the code text, and the whole run is named in `code_blocks` so a
+    // frontend can box it.
     let src = "para\n\n```\ncode\nlines\n```\n\nafter\n";
     let m = map(src);
     assert_eq!(m.code_blocks.len(), 1, "one code block");
@@ -74,10 +74,10 @@ fn a_code_block_carries_no_gutter_and_is_published_as_a_row_span() {
 
 #[test]
 fn an_empty_last_line_in_a_code_block_is_a_row_of_its_own() {
-    // `trim_end_matches('\n')` cut the block's terminator *and* the newline
-    // that spells a trailing empty line, so the row the Return had just made
-    // never appeared and the caret on it fell through to the block below.
-    // Every empty line is a row, wherever in the block it falls.
+    // `trim_end_matches('\n')` would cut the block's terminator *and* the
+    // newline that spells a trailing empty line, so the row the Return just
+    // made would never appear and the caret on it would fall through to the
+    // block below. Every empty line is a row, wherever in the block it falls.
     let src = "prose\n\n```\nalpha\nbeta\n\n```\n\nafter\n";
     let m = map(src);
     let span = m.code_blocks[0].rows_span.clone();
@@ -121,9 +121,8 @@ fn an_empty_last_line_in_a_code_block_is_a_row_of_its_own() {
 
 #[test]
 fn a_code_block_leaves_exactly_one_blank_row_below_it() {
-    // The closing fence line used to be miscounted as a blank separator,
-    // opening a phantom second gap under the block. One block boundary is
-    // one blank row, code block or not.
+    // The closing fence line is not a blank separator, and opens no second gap
+    // under the block. One block boundary is one blank row, code block or not.
     let src = "para\n\n```\ncode\n```\n\nafter\n";
     let m = map(src);
     let code_end = m.code_blocks[0].rows_span.end;

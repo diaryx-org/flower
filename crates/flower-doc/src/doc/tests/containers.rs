@@ -5,7 +5,7 @@ fn blockquote_after_a_list_is_not_bulleted() {
     // twig nests a following top-level block quote under the `bullet_list`
     // (a direct child, not a `list_item`). The map must render it de-nested —
     // `│ quote`, never `• │ quote` — with a blank separator, like any block
-    // that follows a list. Regression for the "combined list + blockquote" bug.
+    // that follows a list.
     let mut d = doc_in(View::Wysiwyg, "bq_after_list", "- item\n\n> quote\n");
     d.build_visual(80);
     let rows: Vec<String> = d
@@ -115,12 +115,9 @@ fn toggle_blockquote_nests_a_partly_covered_quote() {
 
 #[test]
 fn a_container_toggle_opens_an_empty_one_on_a_blank_line() {
-    // A blank line used to be no block for twig to wrap —
-    // `toggle_block_container` answered `NotFound` — so Quote and the list
-    // buttons did nothing on the very line the H1 button works on, and flower
-    // lent twig a scratch paragraph to wrap and took it back out again.
-    // twig 3.2.0 opens an empty container there itself, so what is left here
-    // is where the caret lands: inside the marker that was just written.
+    // twig opens an empty container on a blank line itself, so Quote and the
+    // list buttons work on the very line the H1 button works on. What is left
+    // here is where the caret lands: inside the marker that was just written.
     let mut d = doc_with("quote_blank", "\nabc\n");
     d.caret = 0;
     d.toggle_blockquote();
@@ -152,11 +149,10 @@ fn a_container_toggle_opens_an_empty_one_on_a_blank_line() {
 
 #[test]
 fn enter_at_the_end_of_a_quote_stays_in_the_quote() {
-    // The gesture the rendering fix is for. `newline` inside a quote already
-    // wrote the right source — `> a\n` becomes `> a\n>\n> \n`, twig's own
-    // spelling — but the two marker lines it adds belonged to no node until
-    // twig 3.2.0, so the gutter stopped at `a` and the line the writer had
-    // just made drew as plain prose under the quote.
+    // `newline` inside a quote writes `> a\n` as `> a\n>\n> \n`, twig's own
+    // spelling. The two marker lines it adds belong to the quote, so the gutter
+    // runs on past `a` and the line the writer has just made draws inside the
+    // quote, not as plain prose under it.
     let mut d = wysiwyg_doc("quote_enter", "> a\n");
     d.caret = 3; // past `a`, at the end of the quoted line
     d.newline();
@@ -169,10 +165,9 @@ fn enter_at_the_end_of_a_quote_stays_in_the_quote() {
 
 #[test]
 fn a_second_enter_at_the_end_of_a_quote_leaves_it() {
-    // Double-Enter, as it leaves a list. The second Enter used to split the
-    // empty quoted line like any other, so the writer pressing it to get
-    // out watched blank lines pile up under the quote with the caret still
-    // in it — and the empty quoted line and its separator stayed behind.
+    // Double-Enter, as it leaves a list. Splitting the empty quoted line like
+    // any other would pile up blank lines under the quote with the caret still
+    // in it; and the empty quoted line and its separator do not stay behind.
     let mut d = wysiwyg_doc("quote_exit", "> hello\n");
     d.caret = 7;
     d.newline();
@@ -214,9 +209,9 @@ fn a_second_enter_at_the_end_of_a_quote_leaves_it() {
 
 #[test]
 fn the_line_a_quote_is_left_on_is_spaced_as_the_paragraph_it_becomes() {
-    // Above a heading, the gap over the empty line was labelled by the
-    // heading beyond it, which a frontend spaces wider: the line sat low,
-    // and jumped up as soon as a character made it a paragraph.
+    // Above a heading, the gap over the empty line must not be labelled by the
+    // heading beyond it, which a frontend spaces wider: the line would sit low,
+    // and jump up as soon as a character made it a paragraph.
     let boundaries = |d: &mut Doc| {
         d.build_visual(80);
         d.vmap.rows.iter().map(|r| r.boundary).collect::<Vec<_>>()
@@ -232,10 +227,10 @@ fn the_line_a_quote_is_left_on_is_spaced_as_the_paragraph_it_becomes() {
 
 #[test]
 fn undoing_enter_in_a_quote_puts_the_caret_back_where_it_was() {
-    // Enter in a quote or a list goes to twig's `split_block`, which used to
-    // be handed no pre-edit caret. Undo restored whatever the last edit had
-    // filed — here the line under the quote, a gap the view moved the caret
-    // off and onto the heading below.
+    // Enter in a quote or a list goes to twig's `split_block`, which has to be
+    // handed the pre-edit caret. Without it Undo would restore whatever the
+    // last edit had filed — here the line under the quote, a gap the view moves
+    // the caret off and onto the heading below.
     for src in ["> a\n\n## Math\n", "- a\n\n## Math\n"] {
         let mut d = wysiwyg_doc("split_undo_caret", src);
         d.caret = 3;
@@ -249,9 +244,8 @@ fn undoing_enter_in_a_quote_puts_the_caret_back_where_it_was() {
 
 #[test]
 fn opening_a_container_on_a_blank_line_is_one_undo_step() {
-    // It was three edits — scratch, wrap, unscratch — coalesced into one, and
-    // now it is twig's single edit. Either way one ⌘z has to put the blank
-    // line back rather than undoing into a half-built document.
+    // The toggle is twig's single edit: one ⌘z has to put the blank line back
+    // rather than undoing into a half-built document.
     for open in [
         &(|d: &mut Doc| d.toggle_blockquote()) as &dyn Fn(&mut Doc),
         &|d: &mut Doc| d.toggle_list(false),

@@ -2,11 +2,11 @@
 //! caret and selection — painted into the pixels.
 //!
 //! The frame is drawn over a transparent background, so whatever surface it
-//! lands on shows through around the glyphs. The caret and selection have to be
-//! *in* the raster rather than composited over it because the terminal — the
-//! first consumer — cannot draw cells over a graphics-protocol image at all:
-//! carrying its own editing UI is what lets a rasterized heading stay editable
-//! instead of collapsing back to plain text the moment the caret enters it.
+//! lands on shows through around the glyphs. The caret and selection have to
+//! be *in* the raster rather than composited over it because a terminal
+//! cannot draw cells over a graphics-protocol image at all: carrying its own
+//! editing UI is what lets a rasterized heading stay editable instead of
+//! collapsing back to plain text the moment the caret enters it.
 //!
 //! One layout answers everything. Rasterizing, caret placement, selection
 //! rectangles, and hit-testing all read the same shaped [`Buffer`], cached per
@@ -419,9 +419,9 @@ mod tests {
         );
     }
 
-    /// The empirically-found invisible caret: ink and selection fill are the
-    /// same color in the terminal (reverse video), so a caret standing at the
-    /// *start* of a selection must not be drawn in ink.
+    /// Ink and selection fill are the same color in the terminal (reverse
+    /// video), so a caret standing at the *start* of a selection must not be
+    /// drawn in ink.
     #[test]
     fn a_caret_inside_the_selection_stays_visible() {
         let mut r = Rasterizer::new();

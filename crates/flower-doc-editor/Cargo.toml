@@ -1,7 +1,6 @@
 # flower-doc-editor — the embeddable editor widget for Dioxus's native renderer
 # (Blitz): flower's document and rows, drawn by an HTML/CSS engine on wgpu, with
-# no webview. `apps/flower` is one host for it, as `apps/flower` is for
-# `leaf-gpui`; Diaryx's Dioxus port is to be another.
+# no webview. `apps/flower` is one host for it; Diaryx's app is another.
 #
 # Tested here against the Blitz fork flower's root workspace patches in, the
 # Blitz its apps ship with. A [patch] applies only at the root of the
@@ -29,8 +28,7 @@ vello-gpu = ["dioxus-native/vello-gpu"]
 vello = ["dioxus-native/vello"]
 # The default `Host`'s clipboard: the system's, through arboard. Off for a host
 # that brings its own, and for one where arboard does not build — its cfg
-# cascade sends every unix that is not macOS to X11/Wayland, iOS included,
-# which is the same reason leaf-gpui gates it.
+# cascade sends every unix that is not macOS to X11/Wayland, iOS included.
 system-clipboard = ["dep:arboard"]
 # In a browser, the formulas' typesetter and the Mermaid renderer each a wasm
 # module of its own, fetched for the first picture it draws (`picture.rs`,

@@ -3,13 +3,10 @@ use super::*;
 /// An arena and a string that disagree — spans reaching past the source they
 /// are built against.
 ///
-/// [`crate::Doc`] keeps the two in step, so this is a "cannot happen" that
-/// nonetheless *did*: `examples/bench` timed a loop of `edit_range` and then
-/// went on handing the grown editor's spans to a builder holding the string
-/// from before it, and every run ended in a slice panic rather than a
-/// number. `push_escaped_text` was already written to survive the mismatch —
-/// it clamps the span's end and falls back to an empty slice — and this is
-/// the half of that intent it did not carry through.
+/// [`crate::Doc`] keeps the two in step, but a caller of the builder may not:
+/// one that edits an `Editor` and goes on handing its spans to a builder
+/// holding the string from before the edit is this case. `push_escaped_text`
+/// has to stop where the source does rather than slice past it.
 ///
 /// Rendering the wrong thing is the acceptable answer here; panicking in a
 /// paint loop is not.
@@ -41,22 +38,16 @@ fn a_source_shorter_than_the_arena_built_over_it_renders_rather_than_panicking()
     }
 }
 
-/// The whole correctness claim of the block cache: `build_cached` produces a
-/// byte-identical map to `build`, on a fresh cache *and* — the case that
-/// actually exercises reuse-and-shift plus per-block subtree marshalling — on
-/// a warm cache after the source has been edited underneath it.
 /// **Every glyph must stand on the character it claims.** A row's source
 /// extent is computed from its last glyph's offset, so a glyph carrying an
 /// offset that is not its own character's start yields a row end inside a
 /// multi-byte character — and every later slice of the source panics on it.
 ///
-/// Reproduces a real crash from a journal entry: a bracketed elision inside
-/// a blockquote (`[…]`) gave the closing bracket a `text` of `"]"` over a
-/// source span covering `"…]"`, because the parse folded the ellipsis into a
-/// neighbouring node. `push_escaped_text` walked that span assuming a
-/// dropped backslash was the only way text and source could diverge, so the
-/// `]` landed on the `…`'s first byte:
-/// `byte index 1236 is not a char boundary; it is inside '…'`.
+/// A bracketed elision inside a blockquote (`[…]`) gives the closing bracket a
+/// `text` of `"]"` over a source span covering `"…]"`, because the parse folds
+/// the ellipsis into a neighbouring node. A walk of that span that took a
+/// dropped backslash for the only way text and source can diverge would land
+/// the `]` on the `…`'s first byte.
 #[test]
 fn a_glyph_never_lands_inside_the_character_before_it() {
     let src = "> engage with it rather than look away. […]\n>\n> The through-line\n";
@@ -96,6 +87,10 @@ fn a_glyph_never_lands_inside_the_character_before_it() {
     );
 }
 
+/// The whole correctness claim of the block cache: `build_cached` produces a
+/// byte-identical map to `build`, on a fresh cache *and* — the case that
+/// actually exercises reuse-and-shift plus per-block subtree marshalling — on
+/// a warm cache after the source has been edited underneath it.
 #[test]
 fn build_cached_matches_build() {
     let docs = [
@@ -115,15 +110,15 @@ fn build_cached_matches_build() {
         // No trailing newline. twig closes the document's last block on the
         // virtual newline it supplies at EOF, so that block's `span.end` is
         // `source.len() + 1` — a range that slices no bytes at all. Keying
-        // the block cache off such a slice made every last block hash alike;
-        // see [`block_bytes`].
+        // the block cache off such a slice would make every last block hash
+        // alike; see [`block_bytes`].
         "# Title\n\nThe quick brown fox.\n\nA tail with no newline",
         "A claim[^1] and another[^src].\n\n[^1]: First note.\n[^src]: Second, ending the file.",
-        // Comments draw nothing. The per-block builder the cached path
-        // renders one with starts at offset 0 and, drawing nothing, never
-        // moved — so the walk went on from 0 and spelled every line of the
-        // document as a blank row. One at the start, one between blocks,
-        // one at the end, so each position is covered.
+        // Comments draw nothing. The per-block builder the cached path renders
+        // one with starts at offset 0 and, drawing nothing, never moves — a
+        // walk that went on from there would spell every line of the document
+        // as a blank row. One at the start, one between blocks, one at the end,
+        // so each position is covered.
         "<!-- lead -->\n\npara\n\n<!-- exec -->\n```\ncode\n```\n\nafter\n\n<!-- trail -->\n",
         // A Markdown `<div>` ends with a hidden `</div>` line the walk
         // steps over — between blocks and closing the file, so both the
@@ -187,17 +182,17 @@ fn build_cached_matches_build() {
 /// flower a top-level span that addresses no source: the last block is closed
 /// on the virtual newline the parser supplies at EOF, so its `span.end` is
 /// `source.len() + 1`. The block cache keys on the bytes under that span, and
-/// reading the out-of-range slice as *no bytes* broke it two ways at once —
-/// [`block_bytes`] has the full account. Both ways are checked here, because
+/// reading the out-of-range slice as *no bytes* would break it two ways at once
+/// — [`block_bytes`] has the full account. Both ways are checked here, because
 /// they fail independently.
 #[test]
 fn a_block_running_past_the_last_byte_still_keys_the_cache_by_its_own_bytes() {
     // One: two overrunning blocks collide. A footnote definition is a root
     // beside `doc` that [`top_blocks`] merges into the top level, while the
     // `section` above it spans the definition's bytes too — so when the
-    // definition ends the file, both blocks end past it. The second was
-    // served the first's rows, and the definition rendered as a copy of the
-    // heading.
+    // definition ends the file, both blocks end past it. Keyed alike, the
+    // second would be served the first's rows, and the definition would render
+    // as a copy of the heading.
     let src = "A claim[^1] worth checking.\n\n# A heading with a reference[^1] in it\n\n[^1]: The first note.\n[^note]: A note with a word for a label.";
     let mut ed = Editor::new_str(src, Format::Djot.twig()).unwrap();
     let (plain, cached) = render_both(&mut ed, src, Some(80), &mut BlockCache::default());
@@ -331,8 +326,8 @@ fn lookup_maps() -> Vec<(String, VisualMap)> {
     out
 }
 
-/// `pos_of_offset` as it was written before the walk learnt to dismiss a
-/// row from its ends: every row read through, the nearest stop kept.
+/// `pos_of_offset` without dismissing a row from its ends: every row read
+/// through, the nearest stop kept.
 fn pos_of_offset_by_scan(m: &VisualMap, off: usize) -> (usize, usize) {
     let mut best: Option<(usize, usize, usize)> = None;
     for (r, row) in m.rows.iter().enumerate() {
@@ -361,8 +356,8 @@ fn pos_of_offset_by_scan(m: &VisualMap, off: usize) -> (usize, usize) {
     }
 }
 
-/// `visible_items` as it was written before the spelling was tabulated:
-/// every stop glyph in the range gathered, sorted, and paired up.
+/// `visible_items` without the tabulated spelling: every stop glyph in the
+/// range gathered, sorted, and paired up.
 fn visible_items_by_scan(m: &VisualMap, from: usize, to: usize) -> Vec<(usize, Option<char>)> {
     let (lo, hi) = m.visible_span(from, to);
     let from = m.snap_to_glyph_stop(from);
@@ -464,7 +459,7 @@ fn the_tabulated_spelling_agrees_with_gathering_the_glyphs() {
 fn visible_text_spends_exactly_one_character_on_every_stop() {
     // A list (whose items' ends no gap row follows), a table (whose cells'
     // ends draw a gutter space), and a code block (one row per line):
-    // every place the text used to part company with the stop count, in
+    // every place the text could part company with the stop count, in
     // both directions. `UITextInput`'s tokenizer indexes this text by
     // that count, so the two must agree exactly between any two stops.
     let src = "- one\n- two\n\n| a | b |\n| - | - |\n| c | d |\n\n```\nx\ny\n```\n\nend\n";

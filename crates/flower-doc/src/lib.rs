@@ -22,10 +22,10 @@
 //! binding can cross only those.
 //!
 //! Nothing here depends on a UI toolkit. Glyphs carry a toolkit-agnostic
-//! [`Style`], which a frontend crate (`leaf-tui`, and next `leaf-gui`) maps onto
-//! its own styling. Both frontends share this exact caret math, edit surface,
-//! and offset⇄position mapping — the split is what lets a GUI reuse the hard
-//! parts instead of re-deriving them.
+//! [`Style`], which a frontend crate (`flower-doc-editor`) maps onto its own
+//! styling. Every frontend shares this exact caret math, edit surface, and
+//! offset⇄position mapping — the split is what lets one reuse the hard parts
+//! instead of re-deriving them.
 
 pub mod counts;
 pub mod doc;

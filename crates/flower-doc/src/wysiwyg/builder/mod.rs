@@ -33,8 +33,7 @@ pub(super) struct Builder<'a> {
     /// frontend's per-image height, threaded in from [`crate::Doc::set_media_rows`]
     /// so [`Builder::block_media`] can size the placeholder without core doing any
     /// I/O. A destination absent from the map (or a `0`/`1` entry) reserves the
-    /// bare one-row placeholder, which is the whole-document default and what
-    /// every existing test — passing an empty map — still gets.
+    /// bare one-row placeholder, which is what an empty map gets.
     pub(super) surface: &'a Surface,
     /// The glyph a hard break renders as while the current inline run is built:
     /// a space in prose (a break folds into the flow the frontend wraps), but a
@@ -52,9 +51,8 @@ pub(super) struct Builder<'a> {
     pub(super) preserve_soft: bool,
     /// The source byte range of the one line that should render its markup
     /// *raw* — the caret's line under `MarkupMode::Full` (see
-    /// [`crate::Doc::reveal_line`]). `None` in every other mode and view, which
-    /// is the delimiters-always-hidden behaviour every build had before the
-    /// preference existed.
+    /// [`crate::Doc::reveal_line`]). `None` in every other mode and view, where
+    /// the delimiters are always hidden.
     ///
     /// Read only by [`Builder::revealed`], which every delimiter-bearing arm of
     /// [`Builder::inline`] consults. A range rather than a bare caret offset
@@ -100,7 +98,7 @@ pub(super) struct Builder<'a> {
     pub(super) faces: RefCell<FaceTable>,
 }
 
-/// The six presentation keys as the walker carries them down a block tree —
+/// The five presentation keys as the walker carries them down a block tree —
 /// the two that are the block's ([`Align`], [`LineHeight`]) and the three that
 /// are a run's but may be written on the block ([`FontSize`], [`FaceRef`],
 /// [`TextColor`]).
@@ -328,7 +326,7 @@ impl Builder<'_> {
     fn inline_verbatim(&self, id: usize, base: Style, out: &mut Vec<Glyph>, show: bool) {
         let node = &self.nodes[id];
         // The interior begins at `content_span.start` — past however many
-        // backticks the fence used, which `span.start + 1` only guessed right
+        // backticks the fence used, which `span.start + 1` only guesses right
         // for a single one. Fall back to that guess if it's absent.
         let at = node
             .content_span
@@ -442,13 +440,13 @@ impl Builder<'_> {
     /// the way it hides frontmatter — is still *there* in the source, and the
     /// walk has to step over it: `last_off` moves past it so the next separator
     /// counts the blank lines from its end, not from wherever the last drawn
-    /// block stopped. Left where it was, the separator counted every line of the
-    /// comment as a blank row; and the cached path, whose per-block builder
-    /// starts at offset 0, handed back a `last_off` of 0 and counted every line
-    /// of the *document* — one phantom blank row per source line, once per
-    /// comment. The separator drawn for it is taken back too, so a hidden block
-    /// leaves no gap of its own: what stands either side of it meets across one
-    /// boundary, as if the comment were not there.
+    /// block stopped. Left where it was, the separator would count every line
+    /// of the comment as a blank row; and the cached path, whose per-block
+    /// builder starts at offset 0, would hand back a `last_off` of 0 and count
+    /// every line of the *document* — one phantom blank row per source line,
+    /// once per comment. The separator drawn for it is taken back too, so a
+    /// hidden block leaves no gap of its own: what stands either side of it
+    /// meets across one boundary, as if the comment were not there.
     fn block_or_hidden(
         &mut self,
         child: usize,

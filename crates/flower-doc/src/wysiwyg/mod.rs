@@ -135,12 +135,11 @@ pub struct VRow {
     pub directive: bool,
     /// A directive container's space-joined attrs — dot-prefixed classes
     /// (`.public .family` → `"public family"`) unioned with bare pandoc-style
-    /// words (`public family`, no leading dot — diaryx's other `:::vis{...}`
-    /// convention), carried on the block's *first* row only — the
-    /// [`code_lang`](Self::code_lang) pattern. `None` on every other row, and
-    /// when the directive carries no such attrs. A frontend paints it as a
-    /// small label on the block's panel; it's a plain display string, not a
-    /// source slice, so it rides row reuse untouched.
+    /// words (`public family`, no leading dot), carried on the block's *first*
+    /// row only — the [`code_lang`](Self::code_lang) pattern. `None` on every
+    /// other row, and when the directive carries no such attrs. A frontend
+    /// paints it as a small label on the block's panel; it's a plain display
+    /// string, not a source slice, so it rides row reuse untouched.
     pub directive_label: Option<String>,
     /// Set on the single placeholder row a block-level image renders to, carrying
     /// the image's destination and alt text; `None` on every other row. The row's
@@ -165,7 +164,7 @@ pub struct VRow {
     /// maps any other — the marker's glyphs carry the item's own `src` — and
     /// hands that to [`crate::Doc::toggle_task_at`].
     pub task: Option<bool>,
-    /// Set on the single placeholder row a **flower** directive (`::name{…}`)
+    /// Set on the single placeholder row a **leaf** directive (`::name{…}`)
     /// renders to, carrying its name and attributes; `None` on every other row.
     /// The container form isn't this — it wraps real blocks and marks each of
     /// them [`directive`](Self::directive) instead. Like [`media`](Self::media)
@@ -180,9 +179,10 @@ pub struct VRow {
     /// row a bigger line box — needs the level *per row*, and the glyphs can't
     /// always supply it: an empty heading (`# ` with nothing typed after it,
     /// which is what the toolbar's H1 leaves on a blank line) has no glyph to
-    /// carry a [`Role::Heading`] at all, so a glyph scan called it body text and
-    /// the line drew at body height until the first character landed. Riding the
-    /// row says it once, for the empty case and the wrapped case alike.
+    /// carry a [`Role::Heading`] at all, so a glyph scan would call it body
+    /// text and draw the line at body height until the first character landed.
+    /// Riding the row says it once, for the empty case and the wrapped case
+    /// alike.
     ///
     /// Per-*glyph* styling still comes from [`Role::Heading`] on the glyphs; this
     /// is the row-level fact, and the two agree wherever a heading has content —
@@ -424,19 +424,19 @@ impl BlockClass {
             Kind::CodeBlock => BlockClass::Code,
             Kind::Table => BlockClass::Table,
             Kind::Image => BlockClass::Media,
-            // twig 2.8 folded `div`/`span`/`directive`/`element` into one
-            // `container` kind, so a `:::note` panel and a promoted `<video>`
+            // twig has one `container` kind for a `div`, a `span`, a directive
+            // and an element, so a `:::note` panel and a promoted `<video>`
             // arrive here indistinguishable — telling them apart needs the
             // node's `origin`, and the incremental walk has only this kind.
             // `Directive` is the right answer for the case that motivates the
             // class (nothing else draws a tinted panel) and a harmless one for
             // the rest: `BlockClass` is descriptive and core never branches on
-            // it. The one case where it was actively wrong — a promoted
-            // `<video>`, which would have been handed to a frontend as something
-            // to draw a fenced-div panel around — is corrected by
-            // [`label_media_boundaries`] once the rows are final, along the same
-            // door as a block image. Anything else that must be exact reads
-            // [`container_is_directive`] off a real node.
+            // it. The one case where it is actively wrong — a promoted
+            // `<video>`, which a frontend would take for something to draw a
+            // fenced-div panel around — is corrected by
+            // [`label_media_boundaries`] once the rows are final, along the
+            // same door as a block image. Anything else that must be exact
+            // reads [`container_is_directive`] off a real node.
             Kind::Container => BlockClass::Directive,
             Kind::ThematicBreak => BlockClass::Rule,
             Kind::Footnote => BlockClass::Footnote,

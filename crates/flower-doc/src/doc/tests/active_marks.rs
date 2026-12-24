@@ -78,13 +78,13 @@ fn the_caret_at_a_marks_edge_reports_it_where_typing_would_extend_it() {
 
 #[test]
 fn a_mark_ends_the_same_way_at_the_end_of_the_buffer_as_in_the_middle() {
-    // Regression: twig resolves an offset that is one node's end and the
-    // next one's start to the node that *starts* there, so `**bold**|\n`
-    // isn't bold. With nothing following there's no tie to break and the
-    // chain still ended at the mark, which made a trailing `\n` — not the
-    // text — decide whether the caret after a bold word reported bold. It's
-    // the offset past the mark either way, and typing there is plain either
-    // way. A blank document typed into is exactly this shape.
+    // twig resolves an offset that is one node's end and the next one's start
+    // to the node that *starts* there, so `**bold**|\n` isn't bold. With
+    // nothing following there's no tie to break and the chain still ends at the
+    // mark, which on its own would let a trailing `\n` — not the text — decide
+    // whether the caret after a bold word reports bold. It's the offset past
+    // the mark either way, and typing there is plain either way. A blank
+    // document typed into is exactly this shape.
     for (view, tag) in VIEWS {
         let m = |name: String, marked| marks(view, &name, marked);
         assert_eq!(

@@ -3,11 +3,10 @@
 //!
 //! Core reserves the placeholder row and names what goes there: the media's
 //! kind, its destination (verbatim — core does no I/O), its alt text, a
-//! video's poster and a `<picture>`'s `<source>`s. Like the Swift editor and
-//! leaf-gpui, this lays the box out in pixels and never calls
-//! `Doc::set_media_rows`, which is for a terminal answering in character
-//! cells: the row stays one row, and the block stands in for it at the box's
-//! height.
+//! video's poster and a `<picture>`'s `<source>`s. This lays the box out in
+//! pixels and never calls `Doc::set_media_rows`, which is for a terminal
+//! answering in character cells: the row stays one row, and the block stands
+//! in for it at the box's height.
 //!
 //! Blitz draws the picture itself: an `img` whose `src` is the file's
 //! `file://` URL, which its `net` provider reads and decodes (PNG, JPEG, GIF,
@@ -17,11 +16,11 @@
 //! once per path, and caches it — a failure too, so a broken path is tried
 //! once rather than every frame.
 //!
-//! Playback is out of scope, as it is in Swift's `MediaLayout`: a video draws
-//! its poster (or a dark 16:9 box) with a play badge, audio a fixed-height
-//! chip, and a picture that would not load a dashed chip with its alt text.
-//! The caret's two homes — core's `MediaStop::Before` and `After`, the media's
-//! start and the row's end — are drawn as a bar at the box's left or right.
+//! Playback is out of scope: a video draws its poster (or a dark 16:9 box)
+//! with a play badge, audio a fixed-height chip, and a picture that would not
+//! load a dashed chip with its alt text. The caret's two homes — core's
+//! `MediaStop::Before` and `After`, the media's start and the row's end — are
+//! drawn as a bar at the box's left or right.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -39,8 +38,7 @@ use crate::text::{Fonts, Kind};
 
 /// Room above and below a box, so it does not crowd the prose.
 pub const GAP: f32 = 6.0;
-/// The tallest a picture is drawn, so one image cannot fill the window — the
-/// Swift editor's `MediaMetrics.maxHeight`.
+/// The tallest a picture is drawn, so one image cannot fill the window.
 pub const MAX_H: f32 = 420.0;
 /// The narrowest column a box lays out into.
 const MIN_W: f32 = 80.0;
@@ -121,7 +119,7 @@ pub fn file_url(path: &Path) -> String {
 
 /// Fit `natural` inside `max_w` × `max_h` without distorting it or scaling it
 /// up: a small picture stays its own size, an upscaled icon spanning the
-/// column looking like a bug. Swift's `MediaLayout.fit`.
+/// column looking like a bug.
 pub fn fit(natural: (f32, f32), max_w: f32, max_h: f32) -> (f32, f32) {
     let (w, h) = natural;
     if w <= 0.0 || h <= 0.0 {
@@ -268,7 +266,7 @@ impl Block {
 
     /// Where a click `x` pixels into the row lands: in front of the picture
     /// on its left half, past it on its right — the two stops core gives the
-    /// placeholder row, as a click on the Swift editor's box lands on one.
+    /// placeholder row.
     pub fn hit(&self, x: f32) -> usize {
         if x < self.indent + self.size.0 / 2.0 {
             self.start

@@ -91,10 +91,8 @@ pub fn run_task() -> Result<()> {
 // The workspace
 // ---------------------------------------------------------------------------
 //
-// This came across from `release.rs` when releasing moved out of the xtask.
-// Only the isolation test below still asks the question, and it is a CI
-// question: a crate added to the workspace and left out of
-// `ISOLATED` is checked by `--workspace` and by nothing alone.
+// For the isolation test below: a crate added to the workspace and left out
+// of `ISOLATED` is checked by `--workspace` and by nothing alone.
 //
 // It asks for names rather than directories, because a crate's name is what
 // `-p` takes.

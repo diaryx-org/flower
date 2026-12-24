@@ -143,13 +143,12 @@ mod tests {
     }
 }
 
-/// Blitz's own bug, kept as a test: a box shown (`display: none` to
-/// `block`) in the same frame as rows arrive in an absolutely positioned
-/// child of it left blitz-dom 0.3.0-beta.4 a freed node in its layout tree,
-/// and every layout after it panicked. `leaf-dioxus-ui`, before unit, kept
-/// its overlay displayed for this reason. The Blitz fork's `leaf` branch fixes
-/// it (a removed node is forgotten by its layout parent), so this now lays
-/// out cleanly, and the overlay may hide again.
+/// Blitz's, not flower's: a box shown (`display: none` to `block`) in the
+/// same frame as rows arrive in an absolutely positioned child of it lays
+/// out, and so does the next frame. It holds only because the Blitz fork's
+/// `leaf` branch has a removed node forgotten by its layout parent: a freed
+/// node left in the layout tree panics every layout after it, and an overlay
+/// could not be hidden.
 #[cfg(test)]
 mod blitz {
     use super::*;

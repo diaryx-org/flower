@@ -181,8 +181,8 @@ pub struct Model<B> {
     annotations: Vec<Annotation>,
     /// The schema governing this document, if any — from the backend
     /// ([`Backend::schema`]) or injected by the embedder ([`Model::set_schema`]).
-    /// Drives type-directed parsing and commit-time value validation; absent, the
-    /// model behaves exactly as before.
+    /// Drives type-directed parsing and commit-time value validation; absent,
+    /// a typed value's type is guessed from its shape and nothing is validated.
     schema: Option<Schema>,
 
     /// The selected row of the **tree** projection — an index into
@@ -732,8 +732,7 @@ impl<B: Backend> Model<B> {
     ///
     /// A step whose item is gone, or that nothing could name, keeps its index
     /// and is left to the clamping the rebuild already does: a page whose
-    /// container was deleted pops to the nearest surviving ancestor, which is
-    /// the behaviour that was there before identity was.
+    /// container was deleted pops to the nearest surviving ancestor.
     fn resolve_against(&self, path: &[Seg], keys: &[Option<String>]) -> Vec<Seg> {
         let mut out: Vec<Seg> = Vec::with_capacity(path.len());
         for (i, seg) in path.iter().enumerate() {
@@ -2129,7 +2128,7 @@ impl<B: Backend> Model<B> {
     ///
     /// A host composing flower with another editor reads it to know whether
     /// there is anything of flower's to undo before it dispatches the keystroke
-    /// (provui's session, holding flower's metadata beside leaf's body).
+    /// (a document's metadata here, beside its body in a text editor).
     pub fn history_len(&self) -> usize {
         self.undo_stack.len()
     }
@@ -2432,11 +2431,6 @@ impl<B: Backend> Model<B> {
     }
 }
 
-/// The (target path, value) a value-bearing [`EditOp`] writes — what schema
-/// validation checks. An append's item index isn't known here, so a placeholder
-/// `Index(0)` stands in; it only serves to match an `EachItem` rule pattern, which
-/// is index-agnostic. Structural ops (delete, move, reorder, rename) carry no new
-/// value and return `None`.
 /// The top-level mapping key an op would change, if any — the unit at which a
 /// document's managed fields are declared, so an edit anywhere beneath one
 /// (an item of a managed list, a nested key) is caught along with the field
@@ -2494,6 +2488,11 @@ fn op_subject(op: &EditOp, anchor: &[Seg]) -> Vec<Seg> {
     }
 }
 
+/// The (target path, value) a value-bearing [`EditOp`] writes — what schema
+/// validation checks. An append's item index isn't known here, so a placeholder
+/// `Index(0)` stands in; it only serves to match an `EachItem` rule pattern, which
+/// is index-agnostic. Structural ops (delete, move, reorder, rename) carry no new
+/// value and return `None`.
 fn op_target(op: &EditOp) -> Option<(Vec<Seg>, &Value)> {
     match op {
         EditOp::ReplaceValue { path, value } => Some((path.clone(), value)),
@@ -2667,11 +2666,10 @@ timeout = 30.5
     #[test]
     fn a_flow_item_owns_no_leading_comment_and_the_parents_block_is_never_edited_through_it() {
         // An item of a one-line array sits on its parent's line and owns no
-        // line to comment. fig (since core 2.9) reports none for it, deletes
-        // nothing through it, and refuses to add one — so the page shows the
-        // block once, on the container, and no write through an item can take
-        // it. Before that fix the model guarded this itself, by comparing the
-        // item's reported comment with its parent's; the guard is gone.
+        // line to comment. fig reports none for it, deletes nothing through
+        // it, and refuses to add one — so the page shows the block once, on
+        // the container, and no write through an item can take it. The model
+        // has no guard of its own and relies on fig for this.
         let src = "\
 # the members
 members = [\"a\", \"b\"]
@@ -3187,7 +3185,7 @@ members = [\"a\", \"b\"]
 
         model.append_item_text(&[Seg::Key("tags".into())], "2026");
         model.insert_key_text(&[], "year", "2026");
-        // The nested case flower-ffi and Diaryx both shape-guessed.
+        // A nested entry is typed by the rule for its own path.
         model.insert_key_text(&[Seg::Key("meta".into())], "code", "2026");
 
         let out = model.source_snapshot();
@@ -3210,9 +3208,8 @@ members = [\"a\", \"b\"]
         );
     }
 
-    /// With no rule to consult they fall back to the same shape-guessing the raw
-    /// `insert_key`/`append_item` callers do today, so a standalone config is
-    /// unaffected.
+    /// With no rule to consult, as over a standalone config, they guess the
+    /// type from the literal's shape.
     #[test]
     fn insert_and_append_text_shape_guess_without_a_schema() {
         let mut model = sample_model();
@@ -3685,8 +3682,9 @@ b = 2
 
     /// A host driving both surfaces — a metadata pane beside a settings page —
     /// hands a *row* index to a model left standing in the page projection. The
-    /// index means nothing there, and before `select_row` asserted the tree the
-    /// delete that followed read the page cursor and removed a different node.
+    /// index means nothing there, and unless `select_row` asserted the tree the
+    /// delete that follows would read the page cursor and remove a different
+    /// node.
     #[test]
     fn a_row_index_deletes_the_row_it_names_even_from_the_page_projection() {
         let backend = FigBackend::open(
@@ -3947,10 +3945,9 @@ b = 2
             "deleted",
         );
         // Nothing to re-find: the key `charlie` named is gone, so the index is
-        // kept and the page is whatever is at that index now — the clamping
-        // that was there before identity was. Identity buys back the cases
-        // where the item still exists, and claims nothing about the one where
-        // it does not.
+        // kept and the page is whatever is at that index now. Identity covers
+        // the cases where the item still exists, and claims nothing about the
+        // one where it does not.
         assert_eq!(model.focus(), [Seg::Key("steps".into()), Seg::Index(2)]);
         assert_eq!(focused_name(&model).as_deref(), Some("delta"));
     }
@@ -4545,9 +4542,8 @@ b = 2
 
     /// A rename undoes by *value* and not always by bytes: fig's editor writes
     /// the key back through its own quoting rules, so a bare `enabled` renamed
-    /// away and back can return as `"enabled"`. The task that asked for this
-    /// journal says so — a byte-exact undo is a splice log in fig, not an
-    /// inverse op here.
+    /// away and back can return as `"enabled"`. A byte-exact undo would be a
+    /// splice log in fig, not an inverse op here.
     #[test]
     fn a_rename_undoes_to_the_same_key_if_not_always_the_same_spelling() {
         let mut model = sample_model();

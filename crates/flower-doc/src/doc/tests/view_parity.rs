@@ -83,10 +83,10 @@ fn character_motion_and_deletion_agree_across_the_views_on_plain_prose() {
 
 #[test]
 fn wysiwyg_motion_steps_a_grapheme_cluster_the_way_the_source_view_does() {
-    // The reproduction: the stop table was built one stop per `char`, so
-    // Right parked the caret 4 bytes into a ZWJ sequence — a place the
-    // source view, which steps by grapheme, can't reach and backspace can't
-    // survive. The two views must land on the same offset.
+    // A stop table with one stop per `char` would let Right park the caret 4
+    // bytes into a ZWJ sequence — a place the source view, which steps by
+    // grapheme, can't reach and backspace can't survive. The two views must
+    // land on the same offset.
     let family = "👨‍👩‍👧"; // three emoji strung together with joiners: one cluster
     for (view, tag) in VIEWS {
         let mut d = doc_in(view, &format!("cluster_{tag}"), &format!("a{family}b\n"));
@@ -94,7 +94,8 @@ fn wysiwyg_motion_steps_a_grapheme_cluster_the_way_the_source_view_does() {
         d.move_right(false);
         assert_eq!(d.caret, 1 + family.len(), "{tag} parked inside the cluster");
 
-        // ...and the edit that used to sever a joiner off the front of it.
+        // ...and the edit that would otherwise sever a joiner off the front of
+        // it.
         d.backspace();
         assert_eq!(d.source, "ab\n", "{tag} split the cluster");
         assert_eq!(d.caret, 1);
@@ -140,10 +141,10 @@ fn no_wysiwyg_motion_can_park_the_caret_inside_a_cluster() {
 
 #[test]
 fn wysiwyg_word_motion_stays_out_of_hidden_delimiters() {
-    // The reproduction: ⌥→ from inside the opening `**` computed its
-    // boundary over the raw source and landed on byte 8 — inside the
-    // *closing* `**`, which `caret_pos` draws at column 6, immediately after
-    // "bold". The caret drew past the bold word and sat inside it.
+    // ⌥→ from inside the opening `**`: a boundary computed over the raw source
+    // would land on byte 8 — inside the *closing* `**`, which `caret_pos` draws
+    // at column 6, immediately after "bold". The caret would draw past the bold
+    // word and sit inside it.
     let mut d = wysiwyg_doc("wys_word_delim", "a **bold** c\n");
     d.caret = 2;
     d.move_word_right(false);
@@ -165,9 +166,9 @@ fn wysiwyg_word_motion_stays_out_of_hidden_delimiters() {
 
 #[test]
 fn wysiwyg_word_delete_takes_the_markup_with_the_word() {
-    // The reproduction: ⌥⌫ from after "bold" walked the raw source, stopped
-    // inside the closing `**`, and left "a ** c\n" — delimiters with no
-    // opener. Glyph space covers the word alone, which would leave
+    // ⌥⌫ from after "bold", walking the raw source, would stop inside the
+    // closing `**` and leave "a ** c\n" — delimiters with no opener. Glyph
+    // space covers the word alone, which would leave
     // "a **** c": markup wrapped around nothing. The word and the styling
     // that was only ever the word's go together.
     let mut d = wysiwyg_doc("wys_word_del_back", "a **bold** c\n");
@@ -226,7 +227,7 @@ fn source_view_word_motion_still_walks_the_markup() {
             .move_word_right(false)),
         "a **bold|** c\n"
     );
-    // The same caret as the WYSIWYG reproduction, and the opposite outcome:
+    // The same caret as the WYSIWYG case, and the opposite outcome:
     // here "a ** c\n" is right, because `bold**` is what's to the left of it.
     assert_eq!(
         g("src_word_del", "a **bold**| c\n", |d| d.delete_word_back()),
@@ -236,15 +237,14 @@ fn source_view_word_motion_still_walks_the_markup() {
 
 #[test]
 fn every_wysiwyg_motion_lands_on_a_caret_stop() {
-    // The single invariant both bugs violated: the caret draws and edits at
-    // the same place only when it's on a stop. `debug_assert_on_a_stop`
+    // The single invariant under all of these: the caret draws and edits at the
+    // same place only when it's on a stop. `debug_assert_on_a_stop`
     // makes the same claim in-place; this pins it from the outside, over a
     // document with every kind of thing the map has to be careful about.
     // At two widths: the wide one every other test builds at, where no
     // fixture folds, and one narrow enough that they all do. A soft wrap is
-    // where an offset stops being on exactly one row, and testing only the
-    // width that never wraps is how the caret came to be pinned at the first
-    // one Down reached.
+    // where an offset stops being on exactly one row, so testing only the width
+    // that never wraps would miss a caret pinned at the first one Down reached.
     let src = "# Title\n\na **bold** e\u{0301}mo👨‍👩‍👧ji `x` c\n\n\
                    - item one\n\n| A | B |\n|---|---|\n| x | y |\n";
     // A table of named operations, which is what it looks like.
@@ -284,8 +284,8 @@ fn no_wysiwyg_motion_is_a_dead_end() {
     // Down held to the bottom of a document reaches the bottom, and Up held
     // to the top reaches the top — from anywhere, at a width that wraps. The
     // invariant above says a motion lands somewhere legal; this one says it
-    // gets somewhere at all, which is what a caret pinned at a wrap boundary
-    // was quietly failing to do while every assertion around it held.
+    // gets somewhere at all, which a caret pinned at a wrap boundary would
+    // quietly fail to do while every assertion around it held.
     let src = "# Title\n\none two three four five six seven eight nine ten\n\n\
                    - item one two three four five\n\nlast\n";
     for width in [80, 12] {

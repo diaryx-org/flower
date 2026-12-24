@@ -71,14 +71,15 @@ impl Builder<'_> {
         // The bottom border is the one rule the caret can rest on: its end is
         // the table's trailing stop, the caret home just past the block — the
         // peer of a block picture's second stop, and of a rule's row end. Without
-        // it a document ending in a table ended *inside* it: nothing after the
-        // last cell was a stop, so Right could not leave the table, and a click
-        // in the blank space under it snapped back into the last cell — or, on a
-        // surface that resolved the click onto the border row, to the table's
-        // first cell, since a decoration row's only stop is the nearest one.
-        // Typing at the stop opens a paragraph first, as at a picture's — see
-        // `Doc::open_paragraph_at_block_edge`. The glyphs stay non-stops at
-        // `node_end`, so a click anywhere on the border lands past the table.
+        // it a document ending in a table would end *inside* it: nothing after
+        // the last cell would be a stop, so Right could not leave the table,
+        // and a click in the blank space under it would snap back into the last
+        // cell — or, on a surface that resolved the click onto the border row,
+        // to the table's first cell, since a decoration row's only stop is the
+        // nearest one. Typing at the stop opens a paragraph first, as at a
+        // picture's — see `Doc::open_paragraph_at_block_edge`. The glyphs stay
+        // non-stops at `node_end`, so a click anywhere on the border lands past
+        // the table.
         self.push_rule_with_home(&rule_text(&widths, '└', '┴', '┘'), node_end, pc);
 
         // The same cells the picture above was drawn from, published unwrapped
@@ -122,12 +123,12 @@ impl Builder<'_> {
                 // Only `content_span` bounds a cell's text, and an EMPTY cell
                 // has none at all — twig records no interior for it — so both
                 // offsets would fall back to the cell's `span.start`: on the
-                // pipe that opens it, or (under a twig that gave every cell
-                // the whole row's span) the row's start, where every empty
-                // cell collapses onto one spot before the first `│` and a
-                // caret there types *before* the table. Derive the interior
-                // from the span's own pipes and this cell's column instead,
-                // so each empty cell has a distinct, editable caret home.
+                // pipe that opens it, or (where a cell has the whole row's
+                // span) the row's start, where every empty cell collapses onto
+                // one spot before the first `│` and a caret there types
+                // *before* the table. Derive the interior from the span's own
+                // pipes and this cell's column instead, so each empty cell has
+                // a distinct, editable caret home.
                 let span = n.content_span.clone().unwrap_or_else(|| {
                     let off = empty_cell_offset(
                         &self.source[n.span.start.min(self.source.len())

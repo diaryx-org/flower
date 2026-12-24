@@ -12,12 +12,12 @@
 //! re-export list in `lib.rs`, and it is quietly broken every time a type is
 //! added upstream and not added there.
 //!
-//! It broke exactly that way once. `FieldRule` and `Schema` are plain type
+//! The break is easy to miss. `FieldRule` and `Schema` are plain type
 //! aliases, so a new *inherent method* on either — `consequences_of`,
 //! `severity_of` — reaches a host with no edit to flower at all. A new *type*
-//! does not. A host could therefore call `severity_of` and have nowhere to put
-//! the `Severity` it returned: a compile error a long way from its cause, in a
-//! repo whose manifest looked complete.
+//! does not. Without the re-export, a host can call `severity_of` and have
+//! nowhere to put the `Severity` it returns: a compile error a long way from
+//! its cause, in a repo whose manifest looks complete.
 //!
 //! No semver check catches it. Adding a type upstream is additive and passes;
 //! it simply remains unreachable. This is the check that does.

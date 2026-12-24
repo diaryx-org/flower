@@ -277,7 +277,7 @@ pub fn Line(
     rsx! {
         // A wrapped list item's lines hang under its text by padding, not by
         // a spacer child: a child that is only sometimes there is a Dioxus
-        // placeholder the rest of the time, and Blitz gave that a few
+        // placeholder the rest of the time, and Blitz gives that a few
         // pixels of width at the start of the line.
         div { class: "line", style: "padding-left: {indent}px",
             onmounted: move |e: MountedEvent| {
@@ -332,8 +332,7 @@ pub enum Seg {
     /// One level of a quote's gutter, in place of the `│ ` core spells it
     /// with: a cell [`Type::quote_indent`] wide with a bar down its left
     /// edge, this many pixels tall — the whole line, so the bars of a
-    /// quote's lines and rows meet in one unbroken rule, as Swift's
-    /// `BlockChrome` draws it.
+    /// quote's lines and rows meet in one unbroken rule.
     ///
     /// [`Type::quote_indent`]: crate::text::Type::quote_indent
     Bar(String, f32),
@@ -425,10 +424,10 @@ fn barred(segs: Vec<Seg>, height: f32) -> Vec<Seg> {
 /// and the selection's grab handles at its ends ([`RowView::grips`]) — in
 /// place of the caret, which a text view hides while it has them.
 ///
-/// The caret is an inline, zero-width span between glyphs — not the spike's
-/// absolutely-positioned `div.caret` at `left: Nch`, which Blitz lays out on
-/// the first paint and not when a later frame inserts it, and which is exact
-/// only in a monospace row. Inline, it sits after the glyph it follows in any
+/// The caret is an inline, zero-width span between glyphs — not an
+/// absolutely-positioned node at `left: Nch`, which Blitz lays out on the
+/// first paint and not when a later frame inserts it, and which is exact only
+/// in a monospace row. Inline, it sits after the glyph it follows in any
 /// font, at any size. The handles are inline for the same reason.
 pub fn lines(v: &RowView, lay: &RowLayout) -> Vec<Vec<Seg>> {
     let (prefix, body) = v.runs.split_at(lay.prefix_runs.min(v.runs.len()));

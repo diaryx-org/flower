@@ -28,10 +28,10 @@ fn insert_image_at_the_caret_spells_the_markup_and_lands_past_it() {
     assert_eq!(d.caret, 7 + "![a cat](cat.png)".len());
 }
 
-/// The bug a real vault hit: a filename with spaces in it. Markdown ends a
-/// destination at the first space, so the `format!` this used to be wrote
-/// something that was not an image at all — and the reader saw the markup as
-/// text. twig owns the spelling now, and moves it into the angle form.
+/// A filename with spaces in it. Markdown ends a destination at the first
+/// space, so the path spelled as it stands is not an image at all, and the
+/// reader sees the markup as text. twig owns the spelling, and moves it into
+/// the angle form.
 #[test]
 fn insert_image_spells_a_destination_with_spaces_so_it_stays_an_image() {
     let mut d = doc_with("img_space", "x\n");
@@ -171,7 +171,6 @@ fn a_language_the_fence_cannot_carry_is_refused_not_written() {
     // Markdown's info string ends at whitespace, so `two words` would write
     // a fence that reads back with a different language than the one asked
     // for. twig refuses it; flower reports that and leaves the source alone.
-    // The old splice trimmed the ends and wrote whatever was left.
     let mut d = doc_with("code_lang_bad", "```rust\nx\n```\n");
     d.caret = 10;
     d.set_code_language("two words");
@@ -294,7 +293,7 @@ fn locate_ignores_an_empty_locator_and_one_that_slugs_to_nothing() {
 fn following_a_fragment_puts_the_caret_on_the_heading_not_before_it() {
     // `landing.start` is the heading's first byte, the `#` of a hidden
     // `## `. The paragraph's end is two bytes back and the heading's `E`
-    // three forward, so snapping to the *nearest* stop put the reader at
+    // three forward, so snapping to the *nearest* stop would put the reader at
     // the end of the paragraph above the place they were sent to.
     let src = "see [below](#end) now\n\n## End\n\nlast\n";
     let mut d = doc_in(View::Wysiwyg, "locate_lands", src);
@@ -410,8 +409,8 @@ fn insert_footnote_marks_the_selection_rather_than_replacing_it() {
 fn a_note_just_written_still_knows_where_its_reference_is() {
     // The authoring loop in one test: press the button, type the note, ask to
     // go back. The caret ends at the note's last byte — which is the *end* of
-    // the definition's span, the one offset the query used to exclude — so
-    // this is where the round trip either works or doesn't.
+    // the definition's span, the one offset a half-open test excludes — so this
+    // is where the round trip either works or doesn't.
     let mut d = doc_with("fn_insert_return", "A claim and more.\n");
     d.caret = 7;
     d.insert_footnote();
@@ -499,11 +498,10 @@ fn footnote_at_caret_resolves_a_reference_to_its_note() {
 /// Two definitions in a row: each is its own note, and neither reaches into
 /// the other.
 ///
-/// A djot definition's span used to run past the blank line into the first
-/// byte of whatever followed, so this answered `"first note.\n\n["` — and the
-/// offsets named the *next* note's rows too, showing a reader two footnotes
-/// when they had asked about one. twig 3.1 ends the span after the block's
-/// own last line; the test outlives the workaround flower carried for it.
+/// A djot definition's span ends after the block's own last line. One that ran
+/// past the blank line into the first byte of whatever followed would answer
+/// `"first note.\n\n["` — and its offsets would name the *next* note's rows
+/// too, showing a reader two footnotes when they had asked about one.
 #[test]
 fn footnote_at_stops_a_note_at_the_definition_after_it() {
     let src = "Claim[^2a] and [^2b].\n\n[^2a]: first note.\n\n[^2b]: second note.\n";
@@ -523,10 +521,9 @@ fn footnote_at_stops_a_note_at_the_definition_after_it() {
 /// The other side of that boundary: a blank line *inside* a definition is
 /// interior to it, and the note keeps its second paragraph.
 ///
-/// This is what the old body scan cost. It stopped at the first line not
-/// indented under the note — a blank line is not — so a two-paragraph note
-/// came back as its first paragraph, and "go to note" framed half of it.
-/// Reading the span twig gives is both simpler and right.
+/// Stopping at the first line not indented under the note — a blank line is not
+/// — would give a two-paragraph note back as its first paragraph, and "go to
+/// note" would frame half of it. The span twig gives is the whole note.
 #[test]
 fn footnote_at_keeps_a_notes_second_paragraph() {
     let src = "Claim[^1].\n\n[^1]: first para.\n\n    second para.\n\nAfter.\n";
@@ -570,7 +567,7 @@ fn footnote_at_caret_ignores_a_caret_that_stands_in_no_reference() {
 fn footnote_at_caret_is_not_a_link_query_and_vice_versa() {
     // The two are deliberately separate: a reference names a note in this
     // document, a link names somewhere to leave for, and answering one with
-    // the other is what made a reference click do nothing at all.
+    // the other would make a reference click do nothing at all.
     let mut d = doc_with("fn_vs_link", "a[^1] b [t](https://x.dev)\n\n[^1]: note\n");
     d.caret = 3; // the `1` of `[^1]`
     assert!(d.footnote_at_caret().is_some());
@@ -717,9 +714,9 @@ fn footnote_navigation_is_a_round_trip_through_placed_carets() {
     // `place_caret` rather than assigning `caret`, because that is what a
     // frontend calls: it snaps to a real caret stop, and a jump that lands
     // on a byte the caret can't rest on would arrive somewhere the return
-    // leg no longer answers for. `build_map` first, since snapping is a
-    // no-op until the map exists — which is exactly how this went unnoticed
-    // when the offsets pointed at the `[^` markers.
+    // leg no longer answers for. `build_map` first, since snapping is a no-op
+    // until the map exists, and offsets pointing at the `[^` markers would go
+    // unnoticed without it.
     let mut d = doc_with("fn_round", "A claim[^1] and more.\n\n[^1]: the note\n");
     d.build_map(None);
     d.place_caret(9, false);

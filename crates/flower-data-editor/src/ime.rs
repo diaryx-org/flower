@@ -14,8 +14,8 @@
 //! caret is always at the buffer's end, so the text around it is the buffer's
 //! last line, and nothing comes after it.
 //!
-//! Press-and-hold needs that text, and on macOS only leaf's patched
-//! winit-appkit answers the system with it (`apps/flower-dioxus`'s
+//! Press-and-hold needs that text, and on macOS only the Blitz fork's
+//! patched winit-appkit answers the system with it (the workspace's
 //! `Cargo.toml`). Unpatched, the dead keys and composing input methods work,
 //! and holding a key repeats it.
 

@@ -10,11 +10,11 @@ description = "Frontend-neutral core of flower: a byte-offset caret/selection mo
 
 [features]
 # Filesystem-backed document I/O: `Doc::open`/`save`/`save_as`/`reload` and the
-# on-disk change watch (`disk_state`). Default-on, so `leaf-tui` and `leaf-gpui`
-# are unaffected. A sandboxed host — wasm in the browser, an FFI embed — builds
-# with `--no-default-features` and drives the model through the in-memory
-# constructors (`Doc::from_source`, the public `source` field, `mark_saved`)
-# instead, since it has no path to read and its own way to persist bytes.
+# on-disk change watch (`disk_state`). Default-on. A sandboxed host — wasm in the
+# browser, an FFI embed — builds with `--no-default-features` and drives the
+# model through the in-memory constructors (`Doc::from_source`, the public
+# `source` field, `mark_saved`) instead, since it has no path to read and its
+# own way to persist bytes.
 default = ["fs", "syntax"]
 fs = []
 # Syntax highlighting inside fenced code blocks: each code glyph is classed with
@@ -22,7 +22,7 @@ fs = []
 # paints it, but a feature because of what it weighs — the grammars travel as an
 # embedded binary dump of about a megabyte, which a host that has decided a
 # wasm bundle or an app binary cannot afford it can leave out. Without it every
-# glyph's `token` is `None` and code draws in one colour, as it always did.
+# glyph's `token` is `None` and code draws in one colour.
 syntax = ["dep:syntect", "dep:two-face"]
 # The grammars given while the program runs (`syntax::supply`), and not
 # compiled in: a web page's, which fetches them when a document has code in a
@@ -45,8 +45,8 @@ unicode-segmentation = "1.13.3"
 # drifts from the glyph it names by one cell per wide character on the line.
 unicode-width = "0.2.0"
 # `regex-fancy`, never the default `regex-onig`: oniguruma is a C library, and
-# this crate has to keep compiling for `wasm32-unknown-unknown` (leaf-wasm) and
-# as a staticlib for iOS (leaf-ffi). `parsing` alone — no `html`, no themes:
+# this crate has to keep compiling for `wasm32-unknown-unknown` (flower-web).
+# `parsing` alone — no `html`, no themes:
 # the output is a `Token` per glyph, and the colours are the frontends' own.
 syntect = { version = "5.3", default-features = false, features = [
     "parsing",

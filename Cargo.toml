@@ -2,14 +2,13 @@
 resolver = "3"
 # flower's libraries (`crates/`) and its apps (`apps/`), on Dioxus's native
 # renderer. Two editors and what they are drawn with: the document editor
-# that was leaf (flower-doc, the model over twig; flower-doc-editor, its
+# (flower-doc, the model over twig; flower-doc-editor, its
 # widget; flower-pages, flower-math, flower-mermaid, flower-raster,
 # flower-session, flower-math-edit) and the structural editor for data files
 # (flower-data, the model over fig; flower-data-editor, its widget;
 # flower-ratatui and flower-ffi, its terminal widget and its UniFFI binding).
-# Dioxus is what flower is built on, alpha though it is: leaf's other
-# frontends (Swift, web, gpui, Android and the ratatui TUI) are archived
-# under archive/ (archive/README.md), and nothing here builds them. xtask is
+# Dioxus is what flower is built on, alpha though it is: nothing here builds
+# the frontends under archive/ (archive/README.md). xtask is
 # a member so `cargo xtask` shares this lockfile.
 members = ["crates/*", "apps/*", "plugins/*", "xtask"]
 # A bare `cargo build` builds the libraries and the apps, not the task runner.
@@ -23,8 +22,8 @@ repository = "https://tangled.org/adammharris.com/flower"
 readme = "README.md"
 
 [workspace.dependencies]
-# The document AST + offset-addressed span-splice editor. twig is pure Rust
-# since 6.0, and its core names no language: each one flower opens is a crate
+# The document AST + offset-addressed span-splice editor. twig is pure Rust,
+# and its core names no language: each one flower opens is a crate
 # that registers itself with twig on first use (`twig_markdown::format()`), and
 # flower's own `flower_doc::Format` is what picks among them. Without twig-doc's
 # default `fig` feature: that is `twig::meta` (frontmatter read and edited
@@ -198,10 +197,10 @@ dioxus-native = { git = "https://github.com/diaryx-org/blitz", branch = "leaf", 
 # Reflow and Pages views is an SVG holding its pictures.
 anyrender_svg = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # winit's macOS backend, at the version dioxus-native pins, patched (its
-# PATCH.md, in the Blitz fork's patches/): its text input client answered no
-# questions about the text around the caret, so macOS's press-and-hold
-# accent menu never opened, and it dropped any insertText that did not end a
-# composition, which is how the emoji picker inserts. From the Blitz fork,
+# PATCH.md, in the Blitz fork's patches/): unpatched, its text input client
+# answers no questions about the text around the caret, so macOS's
+# press-and-hold accent menu never opens, and it drops any insertText that
+# does not end a composition, which is how the emoji picker inserts. From the Blitz fork,
 # with the rest of the Blitz stack. winit-appkit reaches the app only
 # transitively (blitz-shell → winit), which nothing but [patch] can override.
 # It goes when the change lands upstream (PATCH.md, "Upstream") and Blitz
@@ -212,12 +211,10 @@ winit-appkit = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # with its SDK, and the keyboard's text input. As Diaryx and kdbx take it.
 winit-uikit = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # wgpu's hardware layer, from the fork (patches/wgpu-hal/PATCH.md there): on
-# macOS it refused every frame for a window not marked visible, so a window
-# opened, restored or changed while covered, minimized or on another Space
-# drew nothing and showed blank until it was uncovered. Made here
-# (patches/wgpu-hal, under the exception Adam granted on 2026-10-19) and
-# moved to the fork on 2026-12-09, where Diaryx and kdbx take it too. It goes
-# when wgpu stops refusing those frames.
+# macOS, unpatched, it refuses every frame for a window not marked visible,
+# so a window opened, restored or changed while covered, minimized or on
+# another Space draws nothing and shows blank until it is uncovered. Diaryx
+# and kdbx take it too. It goes when wgpu stops refusing those frames.
 wgpu-hal = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # The renderer dioxus-native draws with, `vello-gpu`, and the three under
 # it, from the fork (patches/*/PATCH.md there): glyphs drawn from an atlas,

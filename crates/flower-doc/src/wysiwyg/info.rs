@@ -13,13 +13,13 @@ use super::*;
 /// `|  |  |` gives the two cells distinct, editable homes instead of both
 /// collapsing onto the row's start.
 ///
-/// Two shapes of span are read. A twig from 3.3.3 gave every cell of a row
-/// the *row's* span, so the cell's own pipes are the `col`-th and
-/// `col+1`-th unescaped `|` in it; a later twig spans a cell from the pipe
-/// that opens it to the one that closes it, exclusive, so the span holds at
-/// most that one pipe, at its start, and the closing one is the byte past
-/// its end. The two are told apart by the pipes the span holds — a row's
-/// span has several, or one that is not at its start.
+/// Two shapes of span are read. In one a cell has the whole *row's* span, so
+/// the cell's own pipes are the `col`-th and `col+1`-th unescaped `|` in it; in
+/// the other it runs from the pipe that opens the cell to the one that closes
+/// it, exclusive, so the span holds at most that one pipe, at its start, and
+/// the closing one is the byte past its end. The two are told apart by the
+/// pipes the span holds — a row's span has several, or one that is not at its
+/// start.
 pub(crate) fn empty_cell_offset(src: &str, start: usize, col: usize) -> usize {
     let bytes = src.as_bytes();
     let mut pipes = Vec::new();
@@ -391,7 +391,7 @@ impl MediaInfo {
     /// *a thing that isn't text*.
     ///
     /// This exists so those frontends never hand a `.mp4` to an image decoder.
-    /// That fails harmlessly today (a failed decode falls back to the same
+    /// That fails harmlessly (a failed decode falls back to the same
     /// placeholder), but it spends a file read and a decode attempt per frame to
     /// arrive where this gets in one match.
     pub fn still(&self, scheme: ColorScheme) -> Option<&str> {

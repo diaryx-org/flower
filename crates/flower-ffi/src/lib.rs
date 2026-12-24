@@ -13,8 +13,8 @@
 //! `flower-data` already flattens the document to the list of rows currently
 //! visible (honoring the collapsed set). Every call here returns a [`DocView`]:
 //! that flat row list plus the selection, dirty flag, and status — one boundary
-//! crossing both mutates and repaints, the same one-shot contract every flower /
-//! leaf frontend uses. The SwiftUI side indents each [`RowView`] by its `depth`
+//! crossing both mutates and repaints, the same one-shot contract every flower
+//! frontend uses. The SwiftUI side indents each [`RowView`] by its `depth`
 //! and draws a twisty for containers; it never walks the tree itself.
 //!
 //! ## Core owns the model; Swift owns the widgets
@@ -47,16 +47,16 @@
 //!
 //! [`FlowerDoc`] is a UniFFI *object*, and a UniFFI object cannot be generic —
 //! so it is nailed to a [`FigBackend`]: a fig editor over a blob of config
-//! bytes, which is exactly what the SwiftUI app wants and nothing more.
+//! bytes, which is exactly what a SwiftUI app wants and nothing more.
 //!
 //! The projection is the other half, and it has no such constraint. [`view_of`],
 //! [`pages_of`], [`path_for_id`] and the records they build are generic over
 //! [`Backend`], so an embedder with a backend of its own — a prov document's
 //! embedded metadata, say, where a commit restamps a hash and reconciles with a
 //! body editor — takes a `Model<ItsOwnBackend>` and gets the same flat frame the
-//! Swift app renders, to feed its own bindings.
+//! Swift package renders, to feed its own bindings.
 //!
-//! That is why this crate is published rather than internal. The alternative is
+//! That is why the projection is public rather than internal. The alternative is
 //! every embedder reimplementing `pages_of` against a projection it can see but
 //! not call, which is how two copies of one rule end up disagreeing about which
 //! pane holds the cursor. Reuse the projection; bring your own handle.
@@ -382,7 +382,7 @@ pub struct FlowerDoc {
 /// The guarded model; every access goes through [`FlowerDoc::lock`].
 ///
 /// UniFFI hands `FlowerDoc` to Swift as a reference-counted handle that must be
-/// `Send + Sync`. fig's `Editor` is `Send` (since fig 6) but not `Sync`, so
+/// `Send + Sync`. fig's `Editor` is `Send` but not `Sync`, so
 /// `Inner` is `Send` on its own and the `Mutex` supplies the `Sync`: it
 /// serializes every read and mutation. The intended usage is still
 /// main-thread-driven; this only lets the handle cross threads, it does not
@@ -1216,7 +1216,7 @@ pub fn item_view_of(item: &PageItem) -> PageItemView {
 /// projection cannot: the values it may be set to.
 ///
 /// A second function rather than a parameter on the first, so an embedder
-/// holding a `PageItem` and no model still has the projection it had before.
+/// holding a `PageItem` and no model still has a projection to call.
 pub fn item_view_with<B: Backend>(model: &Model<B>, item: &PageItem) -> PageItemView {
     let mut view = item_view_of(item);
     if let Some(choices) = model.choices_at(&item.path) {

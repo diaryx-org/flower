@@ -104,9 +104,9 @@ fn typing_over_a_selection_that_starts_at_a_picture_stop_replaces_it() {
 
 #[test]
 fn backspace_past_a_block_picture_deletes_the_picture_not_its_last_byte() {
-    // What this actually cost: a real vault's photo, to one stray Backspace.
-    // The caret past `![](p.png)` was deleting the closing paren — invisible
-    // in the rendered view — and the photo became the text `![](p.png`.
+    // The caret past `![](p.png)` must not delete the closing paren: that is
+    // invisible in the rendered view, and the photo would become the text
+    // `![](p.png`.
     let mut d = doc_at_picture("pic_bs", "hi\n\n![](p.png)\n", MediaStop::After);
     d.backspace();
     assert_eq!(d.source, "hi\n");
@@ -247,7 +247,7 @@ const DIRECTIVE_CASES: [(Format, &str, &str, &str, &str); 3] = [
 
 #[test]
 fn typing_past_a_leaf_directive_opens_a_paragraph_under_it() {
-    // The task's accident: `::page[…]{…}TWO` is a paragraph of raw source.
+    // `::page[…]{…}TWO` is a paragraph of raw source.
     for (fmt, src, mark, _, after) in DIRECTIVE_CASES {
         let mut d = doc_at_directive(src, fmt, mark, MediaStop::After);
         let names = directive_names(&mut d);
@@ -259,7 +259,7 @@ fn typing_past_a_leaf_directive_opens_a_paragraph_under_it() {
 
 #[test]
 fn typing_in_front_of_a_leaf_directive_opens_a_paragraph_above_it() {
-    // Found in leaf-tui: `B` typed here made `B::embed{src=…}`.
+    // `B` joined to the mark would make `B::embed{src=…}`.
     for (fmt, src, mark, before, _) in DIRECTIVE_CASES {
         let mut d = doc_at_directive(src, fmt, mark, MediaStop::Before);
         let names = directive_names(&mut d);
@@ -281,7 +281,7 @@ fn typing_in_front_of_a_leaf_directive_opens_a_paragraph_above_it() {
 
 #[test]
 fn two_directives_in_a_row_take_a_paragraph_between_them_from_either_side() {
-    // The task's document: no paragraph between the marks to click into, so
+    // No paragraph between the marks to click into, so
     // the end of the first mark's row, or the front of the second's, is the
     // only way in.
     let md = "::page[Page 1 of 2]{card=\"a\"}\n\n::page[Page 2 of 2]{card=\"b\"}\n";

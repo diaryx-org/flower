@@ -1,10 +1,11 @@
-//! Mermaid diagrams to SVG, for a host's fence editor.
+//! Mermaid diagrams to SVG, for the document editor and for a host's fence
+//! editor.
 //!
-//! flower draws no Mermaid itself: a host that edits ```` ```mermaid ```` fences
-//! (`fence:mermaid`, see `docs/proposals/embedded-editors.md`) asks this crate
-//! for the picture and draws it — as an `<img>` on the web, through resvg on
-//! Apple — the way a formula's picture is drawn. The renderer is mmdr; this is
-//! the door onto it, so its API is the bindings' and not mmdr's.
+//! flower-doc-editor asks this crate for a fence's picture, and so can a host
+//! that edits ```` ```mermaid ```` fences itself (`fence:mermaid`, see
+//! `docs/proposals/embedded-editors.md`), to draw the way a formula's picture
+//! is drawn. The renderer is mmdr; this is the door onto it, so its API is
+//! flower's and not mmdr's.
 //!
 //! Text is the one thing the renderer cannot know by itself: how wide a label
 //! is in the face the host will draw it in. A host that can measure says so

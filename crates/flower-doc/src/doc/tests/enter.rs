@@ -13,15 +13,15 @@ fn list_items(doc: &mut Doc) -> usize {
 
 #[test]
 fn enter_at_a_paragraph_s_start_opens_an_empty_paragraph_above_it() {
-    // twig's split at a paragraph's start writes one newline ahead of it,
-    // which Fold draws as one more gap, so the first Enter showed nothing.
-    // A paragraph break opens a line above, the caret staying before the
-    // text. Past a mark's opening delimiters — where a tap before the
-    // first letter lands — the split used to cut the mark in two
-    // (`**\n\nb**`); the break goes in front of them, as it goes in
-    // front of a heading's `#`, where the heading's own Enter left an
-    // empty heading over its text as a paragraph. A paragraph that
-    // opens a div gets its line outside the div, where it draws.
+    // twig's split at a paragraph's start writes one newline ahead of it, which
+    // Fold draws as one more gap, so the first Enter would show nothing. A
+    // paragraph break opens a line above, the caret staying before the text.
+    // Past a mark's opening delimiters — where a tap before the first letter
+    // lands — the split would cut the mark in two (`**\n\nb**`); the break goes
+    // in front of them, as it goes in front of a heading's `#`, where the
+    // heading's own Enter would leave an empty heading over its text as a
+    // paragraph. A paragraph that opens a div gets its line outside the div,
+    // where it draws.
     for (body, caret, want, want_caret) in [
         ("a\n\nb\n", 3, "a\n\n\n\nb\n", 5),
         ("# H\n\nb\n", 5, "# H\n\n\n\nb\n", 7),
@@ -89,10 +89,8 @@ fn enter_again_at_a_paragraph_s_start_opens_one_more_line() {
 
 #[test]
 fn enter_at_the_first_block_s_start_pushes_it_down() {
-    // No row was drawn for a blank line above the first block, so Enter
-    // there wrote a line and the text stayed where it was. Each Enter now
-    // draws one empty line above it, the caret staying with the text;
-    // past frontmatter, the line conventionally under it still draws
+    // Each Enter draws one empty line above the first block, the caret staying
+    // with the text; past frontmatter, the line conventionally under it draws
     // nothing until Enter adds to it.
     for (body, caret, wants) in [
         ("b\n", 0, ["\n\nb\n", "\n\n\nb\n"]),
@@ -154,9 +152,8 @@ fn drawn(d: &Doc) -> Vec<String> {
 fn enter_and_backspace_anywhere_show_what_they_write_and_undo_in_one_step() {
     // Enter that writes what the view does not draw looks like a key that
     // did nothing, so it gets pressed again, and the lines pile up unseen
-    // until something redraws them all at once. The rule, the page break,
-    // a paragraph's start, the first block's start and the blank page
-    // were each that bug once. So: at every place the caret can stand, in
+    // until something redraws them all at once. So: at every place the caret
+    // can stand, in
     // both flows, Enter either changes what is drawn or writes nothing,
     // and one Undo takes back whatever it wrote. Enter and Backspace both
     // leave the view a fresh open of the text would draw, so nothing
@@ -282,8 +279,8 @@ fn enter_and_backspace_anywhere_show_what_they_write_and_undo_in_one_step() {
 
 #[test]
 fn enter_opens_a_line_that_draws_inside_a_div_a_quote_and_preserve_flow() {
-    // Each of these wrote a line the view did not draw, so Enter looked
-    // dead and every press left one more.
+    // A line the view does not draw would leave Enter looking dead, and every
+    // press would leave one more.
     let enter = |format, flow, body: &str, at: usize| {
         let mut d = Doc::from_source(body.into(), format).unwrap();
         d.view = View::Wysiwyg;
@@ -336,8 +333,8 @@ fn enter_opens_a_line_that_draws_inside_a_div_a_quote_and_preserve_flow() {
     );
 
     // Under `</div>` the blank line is the one Markdown needs to end the
-    // div. Preserve flow drew it as a line to type on, and Backspace
-    // there glued the next paragraph to the tag (`</div>after`).
+    // div. Drawn as a line to type on in Preserve flow, it would let Backspace
+    // there glue the next paragraph to the tag (`</div>after`).
     let below = "<div class=\"center\">\n\nmiddle\n\n</div>\n\nafter\n";
     let mut d = Doc::from_source(below.into(), Format::Markdown).unwrap();
     d.view = View::Wysiwyg;
@@ -348,8 +345,8 @@ fn enter_opens_a_line_that_draws_inside_a_div_a_quote_and_preserve_flow() {
     d.backspace();
     assert!(!d.source.contains("</div>after"), "{:?}", d.source);
 
-    // At a quote's first line, the line opens above the quote; twig's
-    // split wrote a quoted blank line above the text, which drew nothing.
+    // At a quote's first line, the line opens above the quote; twig's split
+    // would write a quoted blank line above the text, which draws nothing.
     let d = enter(
         Format::Markdown,
         LineFlow::Fold,
@@ -360,8 +357,8 @@ fn enter_opens_a_line_that_draws_inside_a_div_a_quote_and_preserve_flow() {
     assert_eq!(&d.source[d.caret..], "quoted\n> more\n");
 
     // Preserve flow at a paragraph's start: past a mark's delimiters its
-    // newline cut the mark (`**\nb**`), and in djot a heading ran on
-    // over it unseen.
+    // newline would cut the mark (`**\nb**`), and in djot a heading would run
+    // on over it unseen.
     let d = enter(Format::Markdown, LineFlow::Preserve, "a\n\n**b** c\n", 5);
     assert_eq!(d.source, "a\n\n\n**b** c\n");
     let d = enter(Format::Djot, LineFlow::Preserve, "a\n\n# Title\n", 5);
@@ -373,9 +370,9 @@ fn enter_opens_a_line_that_draws_inside_a_div_a_quote_and_preserve_flow() {
 
 #[test]
 fn enter_on_a_blank_page_writes_nothing() {
-    // With no block to push down, Fold flow draws no line for Enter to
-    // open, and the newline it wrote was an edit and an undo step that
-    // showed nothing. Preserve flow draws every line, so there it writes.
+    // With no block to push down, Fold flow draws no line for Enter to open,
+    // and a newline written there would be an edit and an undo step that showed
+    // nothing. Preserve flow draws every line, so there it writes.
     for body in ["", "\n", "\n\n  \n", "---\nt: x\n---\n"] {
         let mut d = wysiwyg_doc("enter_blank_page", body);
         d.build_visual(80);
@@ -395,10 +392,10 @@ fn enter_on_a_blank_page_writes_nothing() {
 #[test]
 fn enter_beside_a_rule_opens_a_line_under_it() {
     // Beside a rule the caret stands at the home past it, which in source is
-    // the start of the blank line under the rule, and Enter took it for an
-    // empty paragraph: a lone newline, drawn as one more gap, and the caret
-    // put on the next block's first line — where typing joined that block.
-    // It goes on under the rule instead, as the rule button leaves it.
+    // the start of the blank line under the rule. Taken for an empty paragraph,
+    // it would get a lone newline, drawn as one more gap, and the caret would
+    // go to the next block's first line — where typing joins that block. It
+    // goes on under the rule instead, as the rule button leaves it.
     let mut d = wysiwyg_doc("enter_rule", "a\n\n---\n\nb\n");
     d.build_visual(80);
     d.caret = "a\n\n---\n".len();
@@ -450,7 +447,7 @@ fn insert_table_at_a_paragraph_s_end_splits_nothing() {
 #[test]
 fn insert_thematic_break_spells_the_rule_the_format_s_own_way() {
     // The whole point of delegating: `---` is Markdown's, `* * *` is djot's,
-    // and flower wrote the first into both until twig started spelling it.
+    // and flower spells neither.
     let mut md = doc_with("hr_md", "para\n");
     md.caret = 2;
     md.insert_thematic_break();
@@ -596,12 +593,12 @@ fn tab_nests_an_item_at_the_column_its_own_marker_asks_for() {
 
 #[test]
 fn backspace_only_outdents_where_the_format_says_there_is_an_item() {
-    // The same bytes, the two formats disagreeing, and a gesture that used
-    // to read the bytes. `  - b` is a nested item in Markdown, so Backspace
-    // at its marker outdents. In Djot a marker can't interrupt a paragraph,
-    // so those bytes are literal text inside item `a` — there is nothing to
-    // outdent, and treating them as a marker turned one item into two, a
-    // structural edit from a keystroke that should delete one character.
+    // The same bytes, the two formats disagreeing. `  - b` is a nested item in
+    // Markdown, so Backspace at its marker outdents. In Djot a marker can't
+    // interrupt a paragraph, so those bytes are literal text inside item `a` —
+    // there is nothing to outdent, and treating them as a marker would turn one
+    // item into two, a structural edit from a keystroke that should delete one
+    // character.
     //
     // twig's `line_prefix` is what tells them apart: it reports the marker
     // on the Markdown line and nothing on the Djot one, which is a
@@ -628,10 +625,8 @@ fn backspace_only_outdents_where_the_format_says_there_is_an_item() {
 
 #[test]
 fn enter_in_a_checklist_item_starts_another_unchecked_one() {
-    // Flower used to spell the next item from the marker bytes it scanned, and
-    // its scanner stopped at the bullet — so Enter in a checklist wrote `- `
-    // and dropped out of the checklist. twig reproduces the whole
-    // continuation, and a fresh item is always unticked however the one above
+    // twig reproduces the whole continuation, so Enter in a checklist stays in
+    // the checklist, and a fresh item is always unticked however the one above
     // it stands.
     for (name, body, want) in [
         ("unchecked", "- [ ] a\n", "- [ ] a\n- [ ] \n"),
@@ -641,9 +636,8 @@ fn enter_in_a_checklist_item_starts_another_unchecked_one() {
         doc.caret = body.trim_end_matches('\n').len();
         doc.newline();
         assert_eq!(doc.source, want, "{name}");
-        // Both items are checklist items — the new one is a box, not the
-        // plain bullet the old marker scan left behind — and it is unticked
-        // whichever way the one above it faces.
+        // Both items are checklist items — the new one is a box, not a plain
+        // bullet — and it is unticked whichever way the one above it faces.
         let boxes: Vec<Option<bool>> = doc
             .nodes()
             .iter()
@@ -782,8 +776,8 @@ fn only_a_bare_paragraph_is_parted_around_the_caret() {
 
 #[test]
 fn insert_thematic_break_replaces_the_selection() {
-    // Now that the rule lands *at* the caret again, replacing the selection
-    // is coherent once more: the text goes, and the rule takes its place.
+    // The rule lands *at* the caret, so replacing the selection is coherent:
+    // the text goes, and the rule takes its place.
     // The space the deletion left leading the second half is consumed by the
     // split rather than opening the new paragraph with it.
     let mut d = doc_with("hr_sel", "one two three\n");
@@ -796,9 +790,9 @@ fn insert_thematic_break_replaces_the_selection() {
 
 #[test]
 fn insert_thematic_break_clears_a_code_block_and_a_table_rather_than_refusing() {
-    // Both are blocks the rule lands *after*. Flower used to refuse a fence,
-    // because writing `---` into one is code, not a rule — twig now walks out
-    // to the block that owns the caret's line, so there is nothing to refuse.
+    // Both are blocks the rule lands *after*. `---` written into a fence is
+    // code, not a rule, so twig walks out to the block that owns the caret's
+    // line, and there is nothing to refuse.
     let mut code = doc_with("hr_code", "```\nfn x() {}\n```\n");
     code.caret = 5; // inside the fenced code
     code.insert_thematic_break();
@@ -831,8 +825,8 @@ fn insert_thematic_break_in_a_list_item_ends_the_list() {
 
 #[test]
 fn insert_thematic_break_in_a_blockquote_stays_in_the_quote() {
-    // Flower used to end the quote. twig gives the rule the quote's own prefix,
-    // which is the document the gesture was actually asked for — and the
+    // twig gives the rule the quote's own prefix, which is the document the
+    // gesture asks for — and the
     // line the caret goes on to under it wears the prefix too, as the line
     // Enter opens in a quote does.
     let mut d = doc_with("hr_quote", "> hello\n");
@@ -853,10 +847,10 @@ fn insert_thematic_break_in_a_blockquote_stays_in_the_quote() {
 
 #[test]
 fn enter_in_html_writes_elements_and_backspace_takes_them_back() {
-    // HTML keeps neither a blank line nor a newline in running text. Enter
-    // wrote them anyway, `<p>I cry\n\n</p>`, which the view drew as an empty
-    // paragraph a browser does not have, and Preserve flow's lone `\n`,
-    // which nothing drew. Enter writes elements instead.
+    // HTML keeps neither a blank line nor a newline in running text. Written
+    // anyway, `<p>I cry\n\n</p>` would draw in the view as an empty paragraph a
+    // browser does not have, and Preserve flow's lone `\n` would draw nowhere.
+    // Enter writes elements instead.
     let src = "<p>I cry</p>\n<p>knees</p>\n";
     let after_cry = src.find("</p>").unwrap();
     let at_knees = src.find("knees").unwrap();

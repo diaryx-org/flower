@@ -135,10 +135,10 @@ pub(super) fn media_spans(rows: &[VRow]) -> Vec<MediaInfo> {
 /// [`BlockClass::from_node_kind`] classifies the node the walk is standing on,
 /// and a block image is never a node of its own: [`Builder::media_only`] promotes
 /// its *wrapper* — a `paragraph`, or the `container` a `<video>`/`<audio>`
-/// arrives as — so the gap above a picture reported [`BlockClass::Paragraph`] and
-/// the gap above a movie reported [`BlockClass::Directive`], the class a frontend
-/// paints a tinted panel for. [`BlockClass::Media`] was unreachable in
-/// consequence: the vocabulary named a kind no frontend could ever be told about.
+/// arrives as — so the walk alone reports the gap above a picture as
+/// [`BlockClass::Paragraph`] and the gap above a movie as
+/// [`BlockClass::Directive`], the class a frontend paints a tinted panel for,
+/// and never reports [`BlockClass::Media`] at all.
 ///
 /// Done as a pass over the finished rows rather than inside the walk because
 /// only the rows know. The incremental top-level walk carries no node arena at
@@ -198,7 +198,7 @@ pub(super) fn label_media_boundaries(rows: &mut [VRow]) {
 /// Label the drawn boundaries that meet the block at `block` by its own class
 /// again, `class`, undoing what [`label_media_boundaries`] wrote there. A
 /// splice keeps the gap rows of the build before, labelled for what the block
-/// was then: a picture typed against is a paragraph, and its gaps went on
+/// was then: a picture typed against is a paragraph, and its gaps would go on
 /// saying picture. [`label_media_boundaries`] runs over the rows after this.
 pub(super) fn unlabel_media_boundaries(rows: &mut [VRow], block: Range<usize>, class: BlockClass) {
     let gap = |row: &mut VRow, set: fn(&mut Boundary, BlockClass)| match &mut row.boundary {

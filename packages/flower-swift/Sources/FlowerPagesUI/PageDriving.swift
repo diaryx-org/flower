@@ -6,8 +6,8 @@
 //  Every method here is an intent, not a mutation. The view never edits a
 //  document — it says "the user tapped this row" and the conforming model
 //  decides what that means, commits it through whatever editor it owns, and
-//  publishes a new frame. That is the same contract `FlowerModel` already had
-//  with flower-data; naming it as a protocol only makes it something a second
+//  publishes a new frame. That is the same contract `FlowerModel` has
+//  with flower-data; naming it as a protocol makes it something a second
 //  host can satisfy.
 
 import Foundation
@@ -109,15 +109,15 @@ public protocol PageDriving: ObservableObject {
     // which declared fields this document does not yet carry — and without an
     // offer those fields are unreachable, since rows come from the document and
     // a field with no value has no row. All three are defaulted to "no offer",
-    // so a host that says nothing keeps exactly the affordances it had.
+    // so a host that says nothing gets the schemaless half alone.
 
     /// Whether the page listing container `id` should offer to add a child at
     /// the bottom of its rows.
     ///
     /// The row-level ``canAddChild(_:)`` cannot answer this: it takes an item,
     /// and the page's own container is never one of its items. Default `false`,
-    /// which keeps the add affordance where it always was — the context menu —
-    /// for a host that has not decided the page should offer more.
+    /// which leaves the add affordance to the context menu for a host that has
+    /// not decided the page should offer more.
     func canAddChild(pageId: String) -> Bool
 
     /// The fields a schema declares that container `id` does not yet hold —

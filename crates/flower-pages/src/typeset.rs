@@ -309,9 +309,9 @@ pub fn check_here(key: &str, layouts: &[String]) -> Result<(), String> {
 }
 
 /// Let go of what Typst remembers and has not used for ten settings, as its
-/// own `watch` does. Typst keeps every step of every setting so that the
-/// next is quick, and lets go of none of it by itself: a paragraph typed in
-/// is a new one at each letter, and an hour's typing was gigabytes. To be
+/// own `watch` does. Typst keeps every step of every setting so that the next
+/// is quick, and lets go of none of it by itself: a paragraph typed in is a
+/// new one at each letter, and an hour's typing would be gigabytes. To be
 /// called once a setting, whole or in chunks, after it.
 pub(crate) fn settle() {
     comemo::evict(10);

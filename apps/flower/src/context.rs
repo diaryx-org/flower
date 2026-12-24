@@ -3,7 +3,7 @@
 //!
 //! A right-click (or a ⌃-click, or a long press) places the caret unless it
 //! lands in the selection, then asks for the menu (`Host::context_menu`). It
-//! offers, in the SwiftUI Mac app's order: the spelling checker's guesses
+//! offers, in this order: the spelling checker's guesses
 //! for a misspelled word under the caret; Go to Note or Back to Reference;
 //! Open, Edit and Copy Link; Cut and Copy with a selection; Paste, Paste
 //! and Match Style and Select All; and Look Up.

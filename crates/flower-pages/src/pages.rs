@@ -144,8 +144,8 @@ type Shown = (u64, usize, Option<usize>);
 /// key. Drawn at once, the caret is a frame ahead of the letter typed, which
 /// in quick typing shows as a caret running on over a blank. Held, the two
 /// are drawn in one frame. A setting that takes longer than this (a long
-/// document's) is not waited for: the caret goes on, as it did, and the
-/// letter follows.
+/// document's) is not waited for: the caret goes on, and the letter
+/// follows.
 const HOLD: std::time::Duration = std::time::Duration::from_millis(12);
 
 /// Everything the pages depend on but the source: what decides whether

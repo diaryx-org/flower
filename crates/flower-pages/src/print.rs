@@ -2,13 +2,13 @@
 //! host's PDF and the page view on its screen are told what to set, so that
 //! what prints is what the reader saw.
 //!
-//! The page view ([`crate::Pages::update`]) and a host's Export as PDF used
-//! to say each for itself what the document is set in — the template, the
-//! body size, the paper, where its pictures are, the room under a card the
-//! host draws — and a host that said one thing in one place and another in
-//! the other printed pages that broke elsewhere than the ones on its screen.
-//! Both now ask here: [`on_paper`] for the type and the sheet, and [`job`]
-//! for the whole of a setting. `parity.rs` holds the two to the same pages.
+//! The page view ([`crate::Pages::update`]) and a host's Export as PDF both
+//! ask here what the document is set in — the template, the body size, the
+//! paper, where its pictures are, the room under a card the host draws:
+//! [`on_paper`] for the type and the sheet, and [`job`] for the whole of a
+//! setting. Said in two places, the two could differ, and the host would
+//! print pages that break elsewhere than the ones on its screen. `parity.rs`
+//! holds the two to the same pages.
 
 use std::sync::Arc;
 

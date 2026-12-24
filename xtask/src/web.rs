@@ -4,9 +4,9 @@
 //! (`plugins/`), each a module of its own built the same way, into
 //! `pkg/plugins/`; and the fonts it fetches, into `pkg/fonts/`.
 //!
-//! The plugins were once cut out of the one wasm by Dioxus's splitter. That
-//! was not sound: code the page shared with the Mermaid renderer moved into
-//! the renderer's module, and until that arrived a call to it did nothing
+//! The plugins are not cut out of the one wasm by Dioxus's splitter, which is
+//! not sound: code the page shares with the Mermaid renderer would move into
+//! the renderer's module, and until that arrived a call to it would do nothing
 //! rather than wait. A plugin shares nothing with the page
 //! (`crates/flower-plugin`), so there is nothing for it to take.
 //!

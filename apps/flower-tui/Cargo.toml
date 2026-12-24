@@ -33,8 +33,8 @@ blitz-traits = "=0.3.0-beta.6"
 blitz-tui = { git = "https://github.com/diaryx-org/blitz", branch = "leaf", features = ["winit"] }
 # The terminal's events, as blitz-tui reads them.
 crossterm = "0.28"
-# Pictures, formulas and diagrams decoded and rasterised by flower-raster, as
-# leaf-tui does, for blitz-tui to draw.
+# Pictures, formulas and diagrams decoded and rasterised by flower-raster,
+# for blitz-tui to draw.
 flower-raster = { path = "../../crates/flower-raster" }
 # The menus and dialogs round the editor, as the Mac app draws them, in
 # their cell density.

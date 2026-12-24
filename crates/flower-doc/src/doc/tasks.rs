@@ -66,8 +66,8 @@ impl Doc {
     ///
     /// Outside a list the caret's block becomes a bullet first, and the box
     /// goes on the new item — one undo step. twig's gesture only converts an
-    /// item that is already there, and a Checklist button that did nothing on
-    /// a paragraph read as broken.
+    /// item that is already there, and a Checklist button that does nothing on
+    /// a paragraph reads as broken.
     pub fn toggle_task_item(&mut self) {
         // The read-only gate — this door reaches twig without the splice.
         if self.read_only {

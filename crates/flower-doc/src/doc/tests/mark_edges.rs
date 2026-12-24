@@ -4,10 +4,10 @@ use super::*;
 
 #[test]
 fn a_space_typed_in_a_bold_run_never_leaves_the_delimiters_showing() {
-    // The reported bug, keystroke for keystroke: ⌘b, "bold", space, "hey".
-    // The space inside the run made `**bold **`, which is *not* bold — four
-    // literal asterisks — so the rich view drew them, correctly and
-    // uselessly, until the next character happened to close the run again.
+    // Keystroke for keystroke: ⌘b, "bold", space, "hey". The space inside the
+    // run would make `**bold **`, which is *not* bold — four literal asterisks
+    // — so the rich view would draw them, correctly and uselessly, until the
+    // next character happened to close the run again.
     let mut d = wysiwyg_doc("edge_typing", "a \n");
     d.caret = 2;
     d.toggle(InlineKind::Strong);
@@ -204,11 +204,11 @@ fn the_source_view_deletes_the_delimiter_byte_it_is_shown() {
 
 #[test]
 fn backspacing_the_space_out_of_a_bold_phrase_leaves_the_caret_in_it() {
-    // The reported bug, keystroke for keystroke: ⌘b, "bold", space, Backspace.
-    // The space had stepped outside the run (the mark-edge rule), taking the
-    // caret with it, so the delete put it back down on the far side of the
-    // closing `**` — one place on screen, and the wrong side of it. Typing
-    // came out plain and the toolbar went dark, with nothing to see.
+    // Keystroke for keystroke: ⌘b, "bold", space, Backspace. The space steps
+    // outside the run (the mark-edge rule), taking the caret with it, so a
+    // plain delete would put it back down on the far side of the closing `**` —
+    // one place on screen, and the wrong side of it. Typing would come out
+    // plain and the toolbar go dark, with nothing to see.
     let mut d = wysiwyg_doc("edge_bksp_space", "\n");
     d.caret = 0;
     d.toggle(InlineKind::Strong);
@@ -236,9 +236,10 @@ fn backspacing_the_space_out_of_a_bold_phrase_leaves_the_caret_in_it() {
 
 #[test]
 fn a_second_backspace_there_deletes_a_letter_of_the_phrase() {
-    // What the stranded caret did next: the byte behind it was the closing
-    // `*`, so a second press took that instead of a letter — `**bold*`, the
-    // styling gone and an asterisk on the screen where the word had been.
+    // What a caret stranded there would do next: the byte behind it is the
+    // closing `*`, so a second press would take that instead of a letter —
+    // `**bold*`, the styling gone and an asterisk on the screen where the word
+    // had been.
     let mut d = wysiwyg_doc("edge_bksp_twice", "\n");
     d.caret = 0;
     d.toggle(InlineKind::Strong);
@@ -386,11 +387,10 @@ fn toggle_heading_applies_switches_and_reverts() {
 
 #[test]
 fn preserve_enter_at_a_line_end_lands_the_caret_on_the_new_blank_line() {
-    // Regression: Enter at the end of a soft-break line (mid-paragraph) opened
-    // the blank line but the caret rendered on the *next* line, because the
-    // separator was a non-navigable decoration row. In Preserve flow that
-    // blank line is a real caret home — the caret must resolve onto it, and
-    // typing there makes the soft break that continues the paragraph.
+    // Enter at the end of a soft-break line (mid-paragraph) opens a blank line,
+    // which in Preserve flow is a real caret home and not a decoration row —
+    // the caret must resolve onto it, not onto the *next* line, and typing
+    // there makes the soft break that continues the paragraph.
     let src = "line one:\nsecond line\n";
     let mut d = wysiwyg_doc("pre_enter_lineend", src);
     d.set_line_flow(LineFlow::Preserve);
@@ -488,8 +488,9 @@ fn fold_enter_still_starts_a_new_paragraph() {
 
 #[test]
 fn wysiwyg_one_enter_starts_a_new_paragraph() {
-    // Regression: one Enter left the caret between the two newlines, so typing
-    // made a soft break (one paragraph) and you needed a second Enter.
+    // One Enter must not leave the caret between the two newlines, where typing
+    // would make a soft break (one paragraph) and take a second Enter to start
+    // another.
     let mut d = wysiwyg_doc("wys_enter", "abc\n");
     d.caret = 3;
     d.newline();
@@ -499,15 +500,14 @@ fn wysiwyg_one_enter_starts_a_new_paragraph() {
 
 #[test]
 fn enter_at_the_end_of_a_bold_run_keeps_its_closing_delimiter_attached() {
-    // Regression: Enter at the caret's natural End-of-line resting place
-    // after a bold run with nothing following it (on screen: right after
-    // "bold", before the hidden closing "**") spliced the paragraph break
-    // at that very byte offset — which sits *before* the closing "**" in
-    // the source, since the delimiter is hidden and emits no glyph of its
-    // own for `push_row`'s "end of row" fallback to count. That severed the
-    // mark: "**bold**\n" became "**bold\n\n**\n", stranding the closing
-    // "**" alone on the new line instead of leaving "**bold**" intact with
-    // a fresh empty paragraph after it.
+    // The caret's natural End-of-line resting place after a bold run with
+    // nothing following it (on screen: right after "bold", before the hidden
+    // closing "**") sits *before* the closing "**" in the source, since the
+    // delimiter is hidden and emits no glyph of its own for `push_row`'s "end
+    // of row" fallback to count. A paragraph break spliced at that very byte
+    // offset would sever the mark: "**bold**\n" would become "**bold\n\n**\n",
+    // stranding the closing "**" alone on the new line instead of leaving
+    // "**bold**" intact with a fresh empty paragraph after it.
     let mut d = wysiwyg_doc("bold_eol_enter", "**bold**\n");
     d.move_end(false); // the WYSIWYG End key, from caret 0
     assert_eq!(
@@ -556,12 +556,11 @@ fn heading_on_an_empty_new_paragraph_creates_one() {
 
 #[test]
 fn a_heading_typed_on_a_blank_line_keeps_the_caret_on_its_own_row() {
-    // The reported bug, end to end: click a blank line with another one under
-    // it, press H1, type. The text landed in the heading and the caret's
-    // offset was right (the source view drew it there), but the rich view
-    // drew it two rows lower, on the trailing blank line — the empty `# `
-    // heading had left every row below it short by the marker's two bytes,
-    // and the blank line ended up claiming the heading's own end offset.
+    // End to end: click a blank line with another one under it, press H1, type.
+    // The empty `# ` heading's hidden marker must count toward the rows below
+    // it: left short by the marker's two bytes, the trailing blank line would
+    // claim the heading's own end offset, and the rich view would draw the
+    // caret there, two rows below the heading it is in.
     let mut d = wysiwyg_doc("head_blank", "one\n\ntwo\n\n\n\n");
     d.build_visual_unwrapped();
     d.caret = d.vmap.offset_of_pos(4, 0); // the first of the two blank lines
@@ -581,8 +580,8 @@ fn a_heading_typed_on_a_blank_line_keeps_the_caret_on_its_own_row() {
 #[test]
 fn clicking_an_empty_heading_types_after_its_marker() {
     // The same anchor from the other side: the empty heading's row is its own
-    // caret home, so a click on it must land past the hidden `# `. Landing in
-    // front of the hashes made the first keystroke un-heading the line.
+    // caret home, so a click on it must land past the hidden `# `. In front of
+    // the hashes, the first keystroke would un-heading the line.
     let mut d = wysiwyg_doc("head_click", "# \n");
     d.build_visual_unwrapped();
     d.caret = d.vmap.offset_of_pos(0, 0);
@@ -619,8 +618,8 @@ fn wysiwyg_enter_increments_an_ordered_list() {
 
 #[test]
 fn wysiwyg_backspace_after_leaving_a_list_collapses_the_gap_cleanly() {
-    // Regression for the "extra newline" left between a list and the paragraph
-    // below it. Enter, Enter leaves the list on a fresh empty paragraph
+    // No "extra newline" is left between a list and the paragraph below it.
+    // Enter, Enter leaves the list on a fresh empty paragraph
     // (`- item\n\n\n\nnext`, a navigable blank between the two blocks); one
     // Backspace should then take the caret cleanly back to the end of the list
     // item, `- item\n\nnext`, not delete a single newline and strand it on the

@@ -1,12 +1,11 @@
 //! What one frame's rows are as a change from the frame before's.
 //!
 //! A binding answers every gesture with a frame — the rows to paint, and
-//! where the caret is among them — and lifting a whole frame across a
-//! boundary (UniFFI records into Swift, serde into JS objects) costs the
-//! document, not the gesture: on a long document the lift is most of a
-//! keystroke and all of a click. Both renderers already keep the rows a frame
-//! did not change, so what is left to make cheap is the crossing, and the way
-//! to do that is to cross only the rows that changed.
+//! where the caret is among them — and lifting a whole frame across a boundary
+//! costs the document, not the gesture: on a long document the lift is most of
+//! a keystroke and all of a click. A renderer keeps the rows a frame did not
+//! change, so what is left to make cheap is the crossing, and the way to do
+//! that is to cross only the rows that changed.
 //!
 //! A binding does not need to know *why* rows changed to know *which* did.
 //! It keeps the rows it last handed out and takes the common prefix and
@@ -24,8 +23,7 @@
 //! or names the row as changed.
 //!
 //! This module is the algorithm; each binding supplies what "the same row,
-//! shifted" means for its own row type, and the fields the frame carries the
-//! answer in are documented on the binding's `DocView`.
+//! shifted" means for its own row type.
 
 /// Where two frames' rows differ: the span of the old rows a span of the new
 /// ones replaces, and the offset the rows after it moved by. See
@@ -100,9 +98,8 @@ pub fn row_delta<R>(
 }
 
 /// Apply `delta` — with the rows `span` it stands for — to `rows`, the frame
-/// before's, so they become the frame's: the reference for what a renderer
-/// does with the fields, and what the bindings' tests apply a sequence of
-/// frames with. `shift(row, by)` moves every offset the row carries.
+/// before's, so they become the frame's: the reference for what a renderer does
+/// with the fields. `shift(row, by)` moves every offset the row carries.
 pub fn apply_row_delta<R: Clone>(
     rows: &mut Vec<R>,
     delta: RowDelta,

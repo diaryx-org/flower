@@ -6,15 +6,14 @@
 //! `TableInfo` carries the structure with no opinion about geometry: each
 //! cell's glyphs (every one with its source offset and style), its source
 //! range and alignment, and which rows are the head. A frontend with its own
-//! geometry skips the picture's rows and draws from that, as leaf-gpui and
-//! leaf-swift do; this is that.
+//! geometry skips the picture's rows and draws from that; this is that.
 //!
 //! Columns are as wide as their widest cell and only squeezed when the grid
-//! will not fit, at which point cells wrap into what is left (leaf-gpui's
-//! rule). Each cell is a `RowView` laid out by `text.rs` at its column's width
-//! and aligned within it, so a cell is drawn, wrapped and hit-tested like any
-//! other text, and a click lands on the glyph under it and that glyph's
-//! source offset — never on a column of the picture.
+//! will not fit, at which point cells wrap into what is left. Each cell is a
+//! `RowView` laid out by `text.rs` at its column's width and aligned within
+//! it, so a cell is drawn, wrapped and hit-tested like any other text, and a
+//! click lands on the glyph under it and that glyph's source offset — never
+//! on a column of the picture.
 
 use std::rc::Rc;
 
@@ -51,9 +50,9 @@ pub struct Rules {
 
 impl Rules {
     /// In a window, a hairline under every row. On a grid a rule is a cell
-    /// wide or a row high, so it is drawn in a row of its own; leaf-tui's
-    /// tables rule only the head and the bottom, which keeps a table of
-    /// many rows from doubling in height.
+    /// wide or a row high, so it is drawn in a row of its own, and only the
+    /// head and the bottom are ruled, which keeps a table of many rows from
+    /// doubling in height.
     pub fn of(ty: &Type) -> Self {
         match ty.grid {
             None => Self {

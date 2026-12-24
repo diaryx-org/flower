@@ -87,10 +87,10 @@ fn a_cell_maps_to_its_own_source_text() {
 
 #[test]
 fn a_wide_table_is_cut_to_fit_and_its_cells_wrap() {
-    // Columns wider than the surface used to run off the right edge, where
-    // nothing could reach them. They're cut to the budget instead, and the
-    // text wraps down inside the column — the header rule stays put, and
-    // an alignment holds on every line of a wrapped cell, not just the first.
+    // Columns wider than the surface would run off the right edge, where
+    // nothing could reach them. They're cut to the budget instead, and the text
+    // wraps down inside the column — the header rule stays put, and an
+    // alignment holds on every line of a wrapped cell, not just the first.
     let src = "| Ingredient | Notes |\n|---|---:|\n\
                    | flour milled coarse | sift it twice |\n| salt | a pinch |\n";
     let mut ed = Editor::new_str(src, Format::Markdown.twig()).unwrap();
@@ -339,12 +339,12 @@ fn a_video_block_is_media_with_its_src_poster_and_kind() {
 
 #[test]
 fn a_single_line_video_is_a_block_too() {
-    // The spelling everyone actually writes. It used to parse as a paragraph
-    // of raw inline HTML — CommonMark opens a block on a complete tag only
-    // when the line ends there, and its fixed tag list predates `<video>` —
-    // so the tags never reached core as an element at all. twig 2.5.1 widened
-    // that list under `html_elements`; this is the test that would catch the
-    // pin sliding back.
+    // The spelling everyone actually writes. CommonMark alone reads it as a
+    // paragraph of raw inline HTML — it opens a block on a complete tag only
+    // when the line ends there, and its fixed tag list has no `<video>` — so
+    // the tags would never reach core as an element at all. twig widens that
+    // list under `html_elements`; this is the test that would catch it
+    // narrowing.
     let m = doc_media("<video src=\"clip.mp4\" controls></video>\n");
     assert_eq!(m.len(), 1, "single-line <video> is a block");
     assert_eq!(m[0].kind, MediaKind::Video);
@@ -353,8 +353,8 @@ fn a_single_line_video_is_a_block_too() {
 
 #[test]
 fn a_single_line_picture_is_a_block_with_its_alternatives() {
-    // `<picture>` had the identical gap and it went unnoticed because the
-    // conventional spelling breaks the lines. Same twig fix covers it.
+    // `<picture>` needs the same of twig, and the conventional spelling, which
+    // breaks the lines, would not show it missing.
     let src = "<picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"d.svg\">\
                    <img src=\"l.svg\" alt=\"banner\"></picture>\n";
     let m = doc_media(src);

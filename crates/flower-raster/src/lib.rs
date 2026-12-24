@@ -1,10 +1,9 @@
 //! CPU rasterization shared by flower frontends — the pieces of pixel rendering
 //! that are the same whatever the pixels end up painted with.
 //!
-//! Each flower frontend has its own paint path (terminal cells, a gpui scene,
-//! Core Text, the DOM), but several of them also need actual pixels: the
-//! terminal ships graphics-protocol images for block media and oversized
-//! headings, and a headless consumer wants a frame with no toolkit at all.
+//! Each flower frontend has its own paint path, but some also need actual
+//! pixels: the terminal ships graphics-protocol images for pictures, formulas
+//! and diagrams, and a headless consumer wants a frame with no toolkit at all.
 //! What those uses share lives here, in backend-neutral units:
 //!
 //! - [`resolve_image_path`] — which image destinations a synchronous local
@@ -26,9 +25,9 @@
 //!
 //! Everything here is CPU-side (cosmic-text, resvg, `image`): the consumers
 //! are terminals reading escape sequences and headless frames, none of which
-//! are latency-bound enough to want a GPU pipeline — and the one flower backend
-//! that is (gpui) has its own. The contract is "hand me RGBA", so a GPU
-//! implementation could slot in behind it without callers changing.
+//! are latency-bound enough to want a GPU pipeline. The contract is "hand me
+//! RGBA", so a GPU implementation could slot in behind it without callers
+//! changing.
 
 pub use image;
 

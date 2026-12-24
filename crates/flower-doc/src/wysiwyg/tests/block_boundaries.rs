@@ -26,9 +26,9 @@ fn a_boundary_says_which_blocks_it_divides() {
 #[test]
 fn a_closing_fence_at_the_end_of_the_document_opens_no_phantom_row() {
     // The code block's last row ends at its last line of code; the closing
-    // fence under it has no row. Counted from the row, the fence's line read
-    // as a trailing blank line and opened an empty paragraph whose offset
-    // was inside the fence — typing on it wrote into the backticks.
+    // fence under it has no row. Counted from the row, the fence's line would
+    // read as a trailing blank line and open an empty paragraph whose offset is
+    // inside the fence — typing on it would write into the backticks.
     let m = map("para\n\n```\ncode\n```\n");
     let texts: Vec<String> = m
         .rows
@@ -63,9 +63,9 @@ fn row_shape(m: &VisualMap) -> Vec<(bool, usize)> {
 
 #[test]
 fn the_lines_above_the_first_block_draw_as_the_lines_under_the_last_do() {
-    // No row was drawn above the first block, so an empty paragraph opened
-    // there drew nothing. As at the document's end, one blank line is only
-    // the gap, and every line above that gap is somewhere to type.
+    // An empty paragraph opened above the first block draws a row. As at the
+    // document's end, one blank line is only the gap, and every line above that
+    // gap is somewhere to type.
     assert_eq!(row_shape(&map("\nb\n")), [(false, 2)]);
     let m = map("\n\nb\n");
     assert_eq!(row_shape(&m), [(false, 0), (true, 1), (false, 3)]);
@@ -115,12 +115,12 @@ fn the_lines_above_the_first_block_draw_as_the_lines_under_the_last_do() {
 
 #[test]
 fn the_lines_under_a_rule_are_counted_from_the_rule() {
-    // A rule's row ends at the caret's home past the newline under it, and
-    // the counts of the blank lines below used to start from there too, so
-    // every gap under a rule came up a line short: the empty paragraph
-    // Enter opens beneath a rule drew as two gaps and no line, and the
-    // caret put on it was drawn on the next block. They count from the
-    // rule itself, as under any other block's last line.
+    // A rule's row ends at the caret's home past the newline under it, but the
+    // blank lines below count from the rule itself, as under any other block's
+    // last line. Counted from that home, every gap under a rule would come up a
+    // line short: the empty paragraph Enter opens beneath a rule would draw as
+    // two gaps and no line, and the caret put on it would be drawn on the next
+    // block.
     let src = "a\n\n---\n\n\n\nb\n";
     let m = map(src);
     assert_eq!(
@@ -162,10 +162,10 @@ fn the_lines_under_a_rule_are_counted_from_the_rule() {
 
 #[test]
 fn the_home_past_a_djot_rule_is_the_line_under_it() {
-    // djot's span takes in the newline that ends the rule, and the home
-    // past the rule was measured from that end — one newline further on,
-    // across the blank line, to the next block's first character. A caret
-    // left after the rule was drawn on that block.
+    // djot's span takes in the newline that ends the rule. The home past the
+    // rule, measured from that end, would be one newline further on, across the
+    // blank line, at the next block's first character, and a caret left after
+    // the rule would be drawn on that block.
     let m = map_djot("a\n\n* * *\n\nb\n");
     assert_eq!(
         row_shape(&m),

@@ -650,10 +650,9 @@ impl Doc {
             return;
         }
         let selected = self.selection();
-        // A blank line holds no block, and twig opens an *empty* container on one
-        // — since 3.2.0; it used to decline the range with `NotFound`, which is
-        // why this used to lend it a scratch paragraph to wrap. Worth knowing
-        // here because the line-for-line caret mapping below cannot describe it:
+        // A blank line holds no block, and twig opens an *empty* container on
+        // one. Worth knowing here because the line-for-line caret mapping below
+        // cannot describe it:
         // opening one under a paragraph writes the blank line the format needs
         // above the marker too, so the rewritten region has a line the old one
         // didn't, and "the same line, the same distance from its end" lands on

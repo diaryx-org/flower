@@ -693,13 +693,6 @@ impl Geometry {
         })
     }
 
-    /// The line a press at (`x`, `y`) on `page`, in its points, lands on,
-    /// and the byte: the line whose glyphs' height it is within, else the
-    /// nearest. Below the document's last line is its end, and above its
-    /// first line its start, wherever across. A press in a table lands in
-    /// its row's cell in the column it is in ([`Self::hit_cell`]): in a row
-    /// whose cells wrap to more lines than another's, a press under the
-    /// shorter cell's text is in that cell, not the one beside it.
     /// Whether a point on `page` is on its text: within a line's height and
     /// a glyph's width, give or take a little, rather than past a line's
     /// end or between lines, where [`hit`](Self::hit) still finds the byte
@@ -715,6 +708,13 @@ impl Geometry {
         })
     }
 
+    /// The line a press at (`x`, `y`) on `page`, in its points, lands on,
+    /// and the byte: the line whose glyphs' height it is within, else the
+    /// nearest. Below the document's last line is its end, and above its
+    /// first line its start, wherever across. A press in a table lands in
+    /// its row's cell in the column it is in ([`Self::hit_cell`]): in a row
+    /// whose cells wrap to more lines than another's, a press under the
+    /// shorter cell's text is in that cell, not the one beside it.
     pub fn hit(&self, page: usize, x: f64, y: f64) -> Option<(usize, usize)> {
         let (i, line) = self
             .lines

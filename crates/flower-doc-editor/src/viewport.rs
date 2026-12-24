@@ -1,4 +1,4 @@
-//! Which rows are on screen — README.md's "What it would take", item 1.
+//! Which rows are on screen.
 //!
 //! Rendering every row costs the document on a reflow (27 416 mutations at
 //! 5 199 rows) and makes Blitz restyle and repaint all of it on every scroll

@@ -32,8 +32,8 @@ impl Doc {
     /// A block property, so the gesture is `set_block_attrs` on the caret's
     /// block **whatever is selected**: a line is a block's, and "centre this"
     /// with three words selected means the paragraph, not the words. The
-    /// vocabulary is [`Align`], written as `class` tokens; other tokens on the
-    /// same `class` are kept.
+    /// vocabulary is [`Align`], written as `text-align` in the block's `style`;
+    /// the rest of that `style` and the block's other attributes are kept.
     ///
     /// In Markdown the attributes live on a `<div>` around the block — twig has
     /// no paragraph attribute syntax to write — and this reads them back off
@@ -55,8 +55,8 @@ impl Doc {
 
     /// Set — or with `None` clear — the line spacing of the block the caret is
     /// in. [`set_alignment`](Self::set_alignment)'s peer in every respect but
-    /// the key: [`LineHeight`] under `data-line-height`, one of the menu's
-    /// three names or an exact ratio, written in its canonical spelling.
+    /// the property: [`LineHeight`] as `line-height`, one of the menu's three
+    /// names or an exact ratio, written in its canonical spelling.
     pub fn set_line_spacing(&mut self, spacing: Option<LineHeight>) {
         let attrs = self.block_attrs_at_caret();
         if spacing.is_none()
@@ -85,8 +85,8 @@ impl Doc {
     /// this paragraph larger" is a click with the caret in it rather than a
     /// select-all first.
     ///
-    /// The walker reads the key at both levels with the nearer winning, so a
-    /// span's `data-size` inside a block carrying its own applies to the span.
+    /// The walker reads the property at both levels with the nearer winning, so
+    /// a span's size inside a block carrying its own applies to the span.
     ///
     /// The vocabulary is [`FontSize`]: one of CSS's seven keywords, which is
     /// what a menu offers first because a step reads as a step up under every
@@ -100,7 +100,7 @@ impl Doc {
 
     /// Set — or with `None` clear — the face of the selected run, or of the
     /// caret's whole block. [`set_font_size`](Self::set_font_size)'s peer, with
-    /// [`FontFace`] under `data-font` — one of the four generics, or the family
+    /// [`FontFace`] as `font-family` — one of the four generics, or the family
     /// the author named, which the frontends resolve through the platform's
     /// font registry and fall back to the body face without.
     pub fn set_font_family(&mut self, font: Option<FontFace>) {
@@ -109,12 +109,12 @@ impl Doc {
 
     /// Set — or with `None` clear — the *text* colour of the selected run, or of
     /// the caret's whole block. [`set_font_size`](Self::set_font_size)'s peer,
-    /// with [`TextColor`] under `data-color` — one of the seven names, whose
-    /// two inks the theme owns, or the triple the author picked, which is
-    /// painted as written in both appearances.
+    /// with [`TextColor`] as `color` — one of the seven names, whose two inks
+    /// the theme owns, or the triple the author picked, which is painted as
+    /// written in both appearances.
     ///
-    /// The same key and the same seven names [`set_mark_color`](Self::set_mark_color)
-    /// writes, and a different thing: that one colours a highlight's
+    /// The same seven names [`set_mark_color`](Self::set_mark_color) writes,
+    /// and a different thing: that one colours a highlight's
     /// *background* and rides the `mark` node twig owns the spelling of, this
     /// one colours the letters and rides an attributed span. The two never
     /// collide, because a `mark` is a `mark` and a span is a span — and they
@@ -138,7 +138,7 @@ impl Doc {
     ///
     /// The frontends that paginate read the row's
     /// [`DirectiveMark`](crate::wysiwyg::DirectiveMark) and open a page there;
-    /// the ones that do not draw the `⧉ page-break` placeholder every flower
+    /// the ones that do not draw the `⧉ page-break` placeholder every leaf
     /// directive gets.
     pub fn insert_page_break(&mut self) {
         let supported = self.capabilities().page_break;
@@ -294,8 +294,7 @@ impl Doc {
     ///
     /// A name or a value, whichever the nearest node wrote. A `data-size` the
     /// grammar does not cover — a `huge` from elsewhere — is not a size this
-    /// can answer, so the answer is `None` and the menu ticks *Default*, the
-    /// same thing it did before the vocabulary opened.
+    /// can answer, so the answer is `None` and the menu ticks *Default*.
     pub fn font_size_at_caret(&mut self) -> Option<FontSize> {
         self.presentation_chain()
             .iter()
@@ -416,8 +415,9 @@ impl Doc {
     /// write on a node it is not rewriting — the honest answer is the status
     /// line, in the voice the other refusals use.
     ///
-    /// `names` is the property's own reading of an attribute list, because
-    /// alignment lives in a `class` token rather than a key of its own. Spans
+    /// `names` is the property's own reading of an attribute list, because a
+    /// property may stand in `style`, or in the `class` token or `data-` key
+    /// flower 0.2 wrote. Spans
     /// are skipped: one inside the block is not what a *block* gesture writes
     /// either, but neither is it "the div around the block", and the run-level
     /// gestures reach it through a selection.
@@ -485,8 +485,7 @@ impl Doc {
                 self.refresh();
                 let now = self.block_content_in(&change.new, text.as_deref());
                 // A block the two halves cannot both name — a code block, a
-                // caret in a list's marker — takes the plain arithmetic, which
-                // is what it had before.
+                // caret in a list's marker — takes the plain arithmetic.
                 let block = was.as_ref().zip(now.as_ref());
                 self.caret = reanchor_in_block(caret, &change, block);
                 self.anchor = anchor.map(|a| reanchor_in_block(a, &change, block));
@@ -495,9 +494,9 @@ impl Doc {
                 // The clamp reads the caret floor off the map, and this edit
                 // can move the floor: taking the `{…}` line off a djot
                 // document's first block moves the first rendered offset to 0,
-                // and a floor read from the old map stood the caret past the
-                // block's text. So the map is this revision's before the clamp
-                // — see `open_paragraph_at_block_edge`.
+                // and a floor read from the old map would stand the caret past
+                // the block's text. So the map is this revision's before the
+                // clamp — see `open_paragraph_at_block_edge`.
                 self.rebuild_map();
                 self.clamp_caret();
                 self.record_caret();

@@ -368,8 +368,8 @@ fn indent_and_outdent_move_the_caret_line_with_its_text() {
 
 #[test]
 fn one_indent_level_leaves_a_paragraph_a_paragraph() {
-    // Why the level is two spaces and not the four both frontends type
-    // today. Four is markdown's indented-code-block marker, so a Tab on a
+    // Why the level is two spaces and not four. Four is markdown's
+    // indented-code-block marker, so a Tab on a
     // paragraph would silently restyle it as code — a width that changes
     // what the document *means* isn't an indent. Pinned because the number
     // is the kind of thing a later list-aware pass would reach for.
@@ -383,8 +383,8 @@ fn one_indent_level_leaves_a_paragraph_a_paragraph() {
     );
     assert!(!d.nodes().iter().any(|n| n.kind == Kind::CodeBlock));
 
-    // The four-space level this replaces, for contrast: same text, and twig
-    // reparses the paragraph into a code block.
+    // A four-space level, for contrast: same text, and twig reparses the
+    // paragraph into a code block.
     let mut wide = doc_with("indent_kind_4", "    hello\n");
     wide.build_visual(80);
     assert!(
@@ -414,8 +414,8 @@ fn indent_nests_a_list_item_under_its_parent() {
 #[test]
 fn indent_nests_an_ordered_item_at_its_marker_width() {
     // An ordered marker `1. ` is three columns wide, so a two-space step
-    // (which nests a bullet) leaves it flat. Regression: Tab must use the
-    // marker width, three, so the item actually nests — and the source
+    // (which nests a bullet) leaves it flat. Tab must use the marker width,
+    // three, so the item actually nests — and the source
     // renumbers so the sub-list restarts at 1 and the outer list resumes.
     for view in [View::Source, View::Wysiwyg] {
         let mut d = doc_in(view, "indent_ord", "1. a\n2. b\n3. c\n");
@@ -823,9 +823,9 @@ fn backspace_mid_item_still_deletes_a_character() {
 #[test]
 fn backspace_at_a_heading_start_strips_the_marker() {
     // The `# ` is markup the rich view hides, so Backspace over it takes the
-    // whole marker and leaves a paragraph. Deleting a byte of it instead left
-    // `#Title` — no longer a heading, with the hash now literal text the user
-    // never typed and has to delete again.
+    // whole marker and leaves a paragraph. Deleting a byte of it instead would
+    // leave `#Title` — no longer a heading, with the hash now literal text the
+    // user never typed and has to delete again.
     let mut d = doc_in(View::Wysiwyg, "bsp_head", "## Title\n");
     d.caret = d.source.find('T').unwrap(); // right after `## `
     d.backspace();
@@ -849,7 +849,7 @@ fn backspace_at_a_heading_start_keeps_the_block_around_it() {
 #[test]
 fn backspace_at_a_heading_start_takes_its_closing_sequence_too() {
     // `# Title #`'s trailing hashes are hidden at the other end; leaving them
-    // behind would surface the same stray hash the marker delete just avoided.
+    // behind would surface the same stray hash the marker delete avoids.
     let mut d = doc_in(View::Wysiwyg, "bsp_head_closed", "# Title #\n");
     d.caret = d.source.find('T').unwrap();
     d.backspace();

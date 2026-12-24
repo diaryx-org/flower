@@ -10,11 +10,12 @@ impl Doc {
     /// A selection is a range of what the rich view draws, but its ends are
     /// source offsets, and a run's delimiters are hidden between two of them.
     /// From the end of a bold word to the start of the next paragraph — the one
-    /// stop a `"\n"` is, and what iOS hands `replace(_:withText:)` — the
-    /// source is the run's closing `***` and the blank line, and splicing it
-    /// left `***HENRY B EYRINGWhy`, the opening delimiters on screen with
-    /// nothing to close them. A selection from inside a word to past it did the
-    /// same on one line: `a **bold** text` lost `ld te` and kept `a **boxt`.
+    /// stop a `"\n"` is, and what iOS hands `replace(_:withText:)` — the source
+    /// is the run's closing `***` and the blank line, and splicing it would
+    /// leave `***HENRY B EYRINGWhy`, the opening delimiters on screen with
+    /// nothing to close them. A selection from inside a word to past it would
+    /// do the same on one line: `a **bold** text` would lose `ld te` and keep
+    /// `a **boxt`.
     ///
     /// So a run whose text survives keeps the delimiters that fall in the
     /// range, which leaves the new text where the selection began: inside a

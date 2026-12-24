@@ -436,9 +436,6 @@ impl Builder<'_> {
     /// it. It carries a [`DirectiveMark`] for [`directive_spans`], and is marked
     /// [`directive`](VRow::directive) so a frontend already drawing the
     /// container form's panel frames this one identically for free.
-    ///
-    /// Before this, a leaf directive emitted no rows at all: it was invisible,
-    /// held no caret, and vertical motion crossed a void where it stood.
     pub(super) fn block_directive(&mut self, id: usize, pf: &[Glyph]) {
         let node = &self.nodes[id];
         let (start, end) = (node.span.start, node.span.end);

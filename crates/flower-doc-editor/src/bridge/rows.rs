@@ -2,21 +2,21 @@
 //!
 //! A [`flower_doc::VRow`] is a glyph per character. A DOM node per character
 //! would be absurd, so the glyphs are coalesced into **runs** — the longest
-//! stretches sharing one style and one selection state — which is the same
-//! shape `leaf-web` hands its renderer as `Run`.
+//! stretches sharing one style and one selection state.
 //!
 //! ## No source offsets in the DOM
 //!
 //! A glyph carries the source byte it came from, and the obvious thing is to
 //! write that onto the run as `data-src` so a click can read it back. This
-//! renderer deliberately does not, and README.md's "What it found" explains
-//! why in numbers: a keystroke moves every offset after it, so rows that are
-//! otherwise untouched would differ in their attributes, every row below the
-//! caret would be rebuilt, and a document's worth of nodes would be diffed per
-//! keystroke. Hit-testing goes through
-//! [`VisualMap::offset_of_pos`](flower_doc::VisualMap::offset_of_pos) instead —
-//! core already maps a (row, column) to an offset, which is what a click has.
-//! The rows then hold no offsets, so an edit changes only the rows whose
+//! renderer deliberately does not, and "What it found" in
+//! `spikes/dioxus-widget/README.md` explains why in numbers: a keystroke
+//! moves every offset after it, so rows that are otherwise untouched would
+//! differ in their attributes, every row below the caret would be rebuilt,
+//! and a document's worth of nodes would be diffed per keystroke. Hit-testing
+//! goes through
+//! [`VisualMap::offset_of_pos`](flower_doc::VisualMap::offset_of_pos) instead
+//! — core already maps a (row, column) to an offset, which is what a click
+//! has. The rows then hold no offsets, so an edit changes only the rows whose
 //! *text* changed.
 
 use std::borrow::Cow;
@@ -42,10 +42,8 @@ pub struct Run {
 #[derive(Clone, PartialEq, Eq, Hash, Default, Debug)]
 pub struct RowView {
     pub runs: Vec<Run>,
-    /// The caret's display column in this row, when the caret is on it. The
-    /// caret is drawn as one absolutely-positioned node at `left: Nch`, which
-    /// is exact in a monospace row and is why this renderer is monospace; see
-    /// README.md's "What it would take".
+    /// The caret's display column in this row, when the caret is on it:
+    /// where `row.rs` splices the caret in among the runs.
     pub caret_col: Option<usize>,
     /// A row of a fenced or indented code block — the host draws its chrome.
     pub code: bool,
@@ -88,9 +86,9 @@ impl RowHandle {
 pub struct Opts {
     /// Write each run's source offset into the DOM as `data-src`, the obvious
     /// way to make a click findable. Off is the renderer to use; on is the
-    /// counterfactual README.md's "What it found" measures, because a
-    /// keystroke moves every offset after it and so changes every row below
-    /// the caret.
+    /// counterfactual that "What it found" in
+    /// `spikes/dioxus-widget/README.md` measures, because a keystroke moves
+    /// every offset after it and so changes every row below the caret.
     pub offsets: bool,
 }
 

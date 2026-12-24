@@ -7,8 +7,7 @@ fn insert_thematic_break_parts_the_paragraph_around_the_caret() {
     // A rule is a block, so twig's `insert_thematic_break` alone lands it
     // after the whole paragraph. `split_block` parts the paragraph first and
     // the rule is aimed at the *first* half, which is what a rule button is
-    // understood to do — and what flower spelled by hand until twig grew both
-    // halves of the gesture.
+    // understood to do.
     let mut d = doc_with("hr_mid", "before after\n");
     d.caret = 7; // between "before " and "after"
     d.insert_thematic_break();
@@ -22,15 +21,15 @@ fn insert_thematic_break_parts_the_paragraph_around_the_caret() {
 
 #[test]
 fn insert_thematic_break_at_a_paragraph_s_end_splits_nothing() {
-    // At the end there is nothing to part, and a split there writes the
+    // At the end there is nothing to part, and a split there would write the
     // separator anyway — a blank line and the empty slot the next paragraph
-    // would fill — which the rule then landed above: `para\n\n* * *\n\n\n`,
-    // two blank lines nothing fills. Now the rule lands after the paragraph,
-    // where the split-and-aim was sending it regardless. Both formats, and
-    // both shapes of a last line — terminated, and still being typed —
-    // because the two reach the split through different doors: Markdown's
-    // paragraph span stops before its newline, so `para\n` at 4 never split
-    // there, but `para` at 4 did.
+    // would fill — which the rule would then land above: `para\n\n* * *\n\n\n`,
+    // two blank lines nothing fills. So the rule lands after the paragraph,
+    // where the split-and-aim would send it regardless. Both formats, and both
+    // shapes of a last line — terminated, and still being typed — because the
+    // two reach the split through different doors: Markdown's paragraph span
+    // stops before its newline, so `para\n` at 4 is past it and `para` at 4 is
+    // not.
     //
     // What stands under the rule is the line the caret goes on to, not a
     // slot: nothing above the rule but the one blank line, and the caret on
@@ -43,8 +42,8 @@ fn insert_thematic_break_at_a_paragraph_s_end_splits_nothing() {
             assert_eq!(d.source, format!("para\n\n{rule}\n\n"), "{fmt:?} {src:?}");
             assert_eq!(d.caret, d.source.len());
         }
-        // Mid-document the slot sat between the rule and the next block;
-        // the caret's line does now, a blank line either side of it.
+        // Mid-document the caret's line sits between the rule and the next
+        // block, a blank line either side of it.
         let mut d = Doc::from_source("para\n\nnext\n".into(), fmt).unwrap();
         d.caret = 4;
         d.insert_thematic_break();
@@ -60,10 +59,10 @@ fn insert_thematic_break_at_a_paragraph_s_end_splits_nothing() {
 #[test]
 fn insert_thematic_break_at_a_paragraph_s_start_lands_before_it() {
     // The split at the start parts nothing, but it is kept on purpose:
-    // `|para` becomes `\npara` with the caret on a blank line, and twig
-    // (3.5.2) writes a rule aimed at a blank line ON that line — the only
-    // way "before the paragraph" is reachable through a gesture that only
-    // places after. Before 3.5.2 this came out as `\n\n---\n\npara`.
+    // `|para` becomes `\npara` with the caret on a blank line, and twig (≥
+    // 3.5.2) writes a rule aimed at a blank line ON that line — the only way
+    // "before the paragraph" is reachable through a gesture that only places
+    // after.
     for (fmt, rule) in [(Format::Markdown, "---"), (Format::Djot, "* * *")] {
         let mut d = Doc::from_source("para\n".into(), fmt).unwrap();
         d.caret = 0;
@@ -90,11 +89,11 @@ fn insert_thematic_break_on_a_blank_line_takes_that_line() {
 
 #[test]
 fn insert_thematic_break_leaves_the_caret_on_a_line_under_the_rule() {
-    // The caret used to be left where twig's splice ended, the home past
-    // the rule, which is drawn on the rule's own row: the writer saw the
-    // caret beside the rule, and mid-document what they typed next ran
-    // into the block below. Now it goes on to an empty row under the
-    // rule's gap from every place a rule is asked for — the end of a
+    // The home past the rule, where twig's splice ends, is drawn on the rule's
+    // own row: a caret left there would show beside the rule, and mid-document
+    // what is typed next would run into the block below. So it goes on to an
+    // empty row under the rule's gap from every place a rule is asked for — the
+    // end of a
     // paragraph, the empty paragraph Enter opened, a list and the line
     // Enter leaves a list for, closing the document and before another
     // block — and what is typed there is a paragraph of its own.
@@ -185,10 +184,10 @@ fn a_rule_in_preserve_flow_leaves_the_caret_on_the_first_line_under_it() {
 
 #[test]
 fn insert_page_break_leaves_the_caret_on_a_line_under_it() {
-    // The rule button's placement, for the other block the toolbar writes:
-    // the caret was left at the end of twig's splice, beside the break at
-    // the end of the document and on the next block's first letter before
-    // one. djot spells the break as a fence of two lines; the line under
+    // The rule button's placement, for the other block the toolbar writes: the
+    // end of twig's splice is beside the break at the end of the document and
+    // on the next block's first letter before one, so the caret does not stay
+    // there. djot spells the break as a fence of two lines; the line under
     // it is under the closing `:::`.
     for (fmt, body, want, typed) in [
         (
@@ -236,8 +235,8 @@ fn insert_page_break_leaves_the_caret_on_a_line_under_it() {
 
 #[test]
 fn a_block_parting_a_paragraph_is_one_undo_step() {
-    // The split went to twig without flower counting it, so the first Undo
-    // took back the block, left the paragraph parted, and reported nothing
+    // The split has to be counted as twig's step: uncounted, the first Undo
+    // would take back the block, leave the paragraph parted, and report nothing
     // more to undo.
     let mut rule = wysiwyg_doc("part_undo_rule", "before after\n");
     rule.caret = 7;

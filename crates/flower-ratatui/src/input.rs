@@ -4,7 +4,7 @@
 //!
 //! Everything that only moves the cursor or edits the document happens here, in
 //! the crate that draws it — so an app embedding flower as a pane gets flower's
-//! keys by forwarding an event, not by copying a match arm out of `flower-data-tui`,
+//! keys by forwarding an event, not by copying a match arm out of this one,
 //! and its clicks by forwarding the event with the `Rect` it drew into, not by
 //! restating where the rows went. Quitting and saving are the host's: this
 //! crate has no terminal to leave and no file to write (flower-data is
@@ -132,7 +132,7 @@ fn normal<B: Backend>(model: &mut Model<B>, code: KeyCode) -> Outcome {
 /// the wrong row.
 ///
 /// Returns an [`Outcome`] for the same reason [`handle_key`] does. No gesture
-/// asks anything of the host yet, so today it is always
+/// asks anything of the host, so it is always
 /// [`Outcome::Continue`].
 pub fn handle_mouse<B: Backend>(model: &mut Model<B>, area: Rect, mouse: MouseEvent) -> Outcome {
     let at = Position::new(mouse.column, mouse.row);

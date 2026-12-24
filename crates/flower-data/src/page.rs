@@ -173,19 +173,18 @@ pub const FIT_MAX_DEPTH: usize = 3;
 /// that rule there, and in a taller terminal inlines what the same eye would
 /// still read as a group rather than as a page. A subtree that takes half the
 /// room is the page; one that takes a third is a group on it. Never less than
-/// [`INLINE_MAX`], so a short terminal loses nothing it had.
+/// [`INLINE_MAX`], so a short terminal still gets the founding rule.
 pub const FIT_SHARE: usize = 3;
 
 /// How much of a container's subtree may be inlined into its parent's page
 /// rather than drilled into — the knob that slides the page projection between
-/// its two ancestors.
+/// a settings menu and the whole document on one page.
 ///
 /// At the default, a page is a settings menu: small all-scalar groups inline,
 /// everything substantial earns a page. Raised far enough, the root page simply
-/// *is* the whole document — the settings-list rendering, absorbed — and a
-/// small document never asks for a navigation step at all. The embedder picks,
-/// because the right answer is about the room the pages are drawn in, not
-/// about the document.
+/// *is* the whole document, as a settings list, and a small document never asks
+/// for a navigation step at all. The embedder picks, because the right answer
+/// is about the room the pages are drawn in, not about the document.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InlineBudget {
     /// The most rows an inlined subtree may contribute to the page. Every
@@ -1478,7 +1477,7 @@ timeout = 30.5
 
     #[test]
     fn a_generous_budget_puts_the_whole_document_on_the_root_page() {
-        // The absorbed settings list: raise the budget past the document's size
+        // The settings list: raise the budget past the document's size
         // and the root page simply is the document, ranks drawn as insets.
         let root = sample();
         let page = budgeted(&root, &[], InlineBudget::new(99, 8));
@@ -2050,7 +2049,7 @@ timeout = 30.5
         assert_eq!(&labels[header..], ["limits", "max_connections", "timeout"]);
     }
 
-    /// The shape that prompted compression: a category holding one export, which
+    /// The shape compression is for: a category holding one export, which
     /// holds a map, so it cannot inline and earns a page with one row on it.
     const LONE: &str = r#"{
       "exports": {"journal": {"label": "Public Journal",

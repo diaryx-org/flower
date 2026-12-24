@@ -160,8 +160,7 @@ impl Doc {
             // syntax kept literal; a markup-fluent frontend can climb the
             // ladder to `Shortcuts` or `Full`.
             markup_mode: MarkupMode::default(),
-            // Fold by default — flowing prose that reflows to the viewport, the
-            // behaviour every frontend had before this preference existed.
+            // Fold by default — flowing prose that reflows to the viewport.
             line_flow: LineFlow::default(),
             typeset: false,
             last_edit_kind: None,
@@ -249,8 +248,8 @@ impl Doc {
     /// leave nothing to edit; there the line is threaded through only when it
     /// meets a block that holds one, which the last build's layout knows
     /// ([`wysiwyg::BlockCache::math_meets`]) — so a document with no math
-    /// keeps the `None` it always had, and one with math pays a rebuild only
-    /// while the caret is in the formula's block.
+    /// always gets `None`, and one with math pays a rebuild only while the
+    /// caret is in the formula's block.
     ///
     /// A *source* line (newline to newline), not a visual row: a wrapped
     /// paragraph and a `LineFlow::Preserve` soft break both split one source
@@ -327,12 +326,13 @@ impl Doc {
     /// rebuild the same map returns the one already built. Only an edit (or a
     /// resize) pays.
     ///
-    /// That isn't a micro-optimisation. A frontend repaints for reasons that have
-    /// nothing to do with the text — a blinking caret, a scroll, a focus change —
-    /// and rebuilding here is O(document): 23 ms on a 1 MB file, of which 5 ms is
-    /// marshalling twig's AST across the C ABI. Paid twice a second by the GUI's
-    /// blink timer, that was 14% of a core spent redrawing an unchanged document.
-    /// (`cargo run --release -p flower-doc --example bench` for the numbers.)
+    /// That isn't a micro-optimisation. A frontend repaints for reasons that
+    /// have nothing to do with the text — a blinking caret, a scroll, a focus
+    /// change — and rebuilding here is O(document): 23 ms on a 1 MB file, of
+    /// which 5 ms is marshalling twig's AST. Paid twice a second by the GUI's
+    /// blink timer, that is 14% of a core spent redrawing an unchanged
+    /// document. (`cargo run --release -p flower-doc --example bench` for the
+    /// numbers.)
     pub fn build_visual(&mut self, width: usize) {
         self.build_map(Some(width));
     }
@@ -351,9 +351,9 @@ impl Doc {
     /// under [`MarkupMode::Full`] the caret's line shows its delimiters, and in
     /// every mode a formula on it is its TeX rather than its picture. A page
     /// has no caret, so a PDF or a printout laid out from the screen's map
-    /// printed the one line the reader happened to be standing on as source.
-    /// While this is on, [`build_visual`](Self::build_visual) and its twin
-    /// build as though nothing were revealed.
+    /// would print the one line the reader happened to be standing on as
+    /// source. While this is on, [`build_visual`](Self::build_visual) and its
+    /// twin build as though nothing were revealed.
     ///
     /// Kept apart from the screen's build rather than replacing it: turning
     /// this on sets the screen's map aside — and the caret, which a build
@@ -495,8 +495,8 @@ impl Doc {
     /// of text. When it can, an inline formula renders to one atom glyph the
     /// frontend draws its typeset picture over — see
     /// [`MathInfo`](wysiwyg::MathInfo) — and when it cannot (a terminal), to
-    /// the code-styled TeX it always showed. Off until a frontend says
-    /// otherwise, so a host that has not caught up sees what it saw.
+    /// the code-styled TeX. Off until a frontend says otherwise, so a host that
+    /// never calls this gets the TeX.
     pub fn set_inline_pictures(&mut self, on: bool) {
         if self.surface.inline_pictures == on {
             return;
@@ -515,7 +515,7 @@ impl Doc {
     /// bare raised `1`, and its note's marker as the same raised `1` rather
     /// than `[1]`. On one that cannot, the brackets are all that keeps
     /// `claim[1]` from reading as `claim1`, so they stay. Off until a frontend
-    /// says otherwise, so a host that has not caught up sees what it saw.
+    /// says otherwise, so a host that never calls this keeps the brackets.
     pub fn set_raised_superscripts(&mut self, on: bool) {
         if self.surface.raised_superscripts == on {
             return;
@@ -588,11 +588,11 @@ impl Doc {
     /// This is *not* [`revision`](Self::revision). The revision says where the
     /// text is; this says where the map is, and the two part company the moment
     /// an edit lands, until something rebuilds. A frontend that keeps its own
-    /// copy of the map — leaf-ratatui stashes core's before splicing filler rows
-    /// under an oversized heading — compares this against the value it held when
-    /// it took the copy, and learns whether `vmap` is still the map it stashed
-    /// or one somebody else has since rebuilt. Restoring a copy over a newer
-    /// map would paint a stale document; restoring nothing hands core's
+    /// copy of the map — one that stashes core's before splicing filler rows
+    /// under an oversized heading, say — compares this against the value it
+    /// held when it took the copy, and learns whether `vmap` is still the map
+    /// it stashed or one somebody else has since rebuilt. Restoring a copy over
+    /// a newer map would paint a stale document; restoring nothing hands core's
     /// incremental rebuild a map it never built.
     ///
     /// "Somebody else" includes another document. The key names the `Doc`
@@ -611,8 +611,8 @@ impl Doc {
         // Under `MarkupMode::Full` the map is a function of the caret's *line*
         // as well as the text, so the line joins the key: moving within a line
         // still reuses the map, and crossing into another one rebuilds it. In
-        // every other mode `reveal_line` is `None` and the key is what it was,
-        // so caret motion goes on costing nothing.
+        // every other mode `reveal_line` is `None` away from a block holding
+        // math, so caret motion there costs nothing.
         let reveal = self.reveal_line();
         let key = (self.revision, wrap, reveal.clone());
         if self.vmap_key.as_ref() != Some(&key) {
@@ -620,11 +620,11 @@ impl Doc {
             self.vmap_key = Some(key);
             // In a hidden mode the reveal line was decided from the *previous*
             // build's layout, whose spans are stale across an edit: the
-            // keystroke that closes a new `$…$` on the caret's line asked "is
-            // there math here?" of a layout that had none, and the formula
-            // would snap to its picture under the caret until the next
-            // motion. Ask again of the layout just built, and go once more if
-            // the answer moved. Between edits the first answer is exact and
+            // keystroke that closes a new `$…$` on the caret's line asks "is
+            // there math here?" of a layout that has none, and the formula
+            // would snap to its picture under the caret until the next motion.
+            // Ask again of the layout just built, and go once more if the
+            // answer moved. Between edits the first answer is exact and
             // this is one comparison.
             let again = self.reveal_line();
             if again != self.vmap_key.as_ref().and_then(|k| k.2.clone()) {
@@ -650,8 +650,8 @@ impl Doc {
     fn build_map_with(&mut self, wrap: Option<usize>, reveal: Option<Reveal>) {
         {
             // Enumerate the top-level blocks cheaply — no whole-arena marshal.
-            // A subtree is pulled only for the block(s) that actually changed, so
-            // the FFI marshal shrinks from O(document) to O(edited block).
+            // A subtree is pulled only for the block(s) that actually changed,
+            // so the marshal shrinks from O(document) to O(edited block).
             let top = self.top_blocks();
 
             // Fast path: when twig reports a dirty byte range, try to patch the
@@ -792,13 +792,13 @@ impl Doc {
     }
 
     /// Whether this document's format offers *any* door in — `false` only for a
-    /// wholly parse-only format (XML, AsciiDoc), where every gesture refuses and
-    /// a frontend may as well open the file read-only.
+    /// wholly parse-only format (XML), where every gesture refuses and a
+    /// frontend may as well open the file read-only.
     ///
-    /// This is a much weaker claim than the name suggests, and driving per-button
-    /// state from it is exactly the mistake to avoid: HTML answers `true` because
-    /// it spells the inline marks with a tag pair (`<strong>`, `<em>`, `<code>`)
-    /// while a heading, a quote, a list, a task box, a link and a code fence all
+    /// This is a much weaker claim than the name suggests, and driving
+    /// per-button state from it is exactly the mistake to avoid: HTML answers
+    /// `true` because it spells the inline marks with a tag pair (`<strong>`,
+    /// `<em>`, `<code>`), while a task box, a footnote and a table's grid
     /// remain unspellable there. Ask [`capabilities`](Self::capabilities) — or
     /// [`supports`](Self::supports) — per control.
     pub fn authorable(&self) -> bool {
@@ -845,8 +845,9 @@ impl Doc {
         self.refuse_unless(what, self.supports(gesture))
     }
 
-    /// [`refuse_unsupported`](Self::refuse_unsupported) against a capability flower
-    /// answers itself — today only [`spells_pipe_tables`].
+    /// [`refuse_unsupported`](Self::refuse_unsupported) against a capability
+    /// flower answers itself: [`spells_pipe_tables`], and the directive flags
+    /// of [`Capabilities`].
     pub(super) fn refuse_unless(&mut self, what: &str, supported: bool) -> bool {
         if supported {
             return false;

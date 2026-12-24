@@ -4,8 +4,7 @@
 //! Core moves the caret through its own map; but rows here are wrapped by the
 //! editor (`text.rs`) and tables drawn by it (`table.rs`), so moving by a
 //! *visual* line, to a visual line's ends, and from a click's x to a position
-//! all go through the editor's layouts — Swift's split, with CTTypesetter in
-//! parley's place.
+//! all go through the editor's layouts.
 
 use std::time::Duration;
 
@@ -186,8 +185,7 @@ impl Editor {
 
     /// One visual line up or down, by geometry: the line above or below in
     /// this row, or the nearest caret-holding row's last or first line, at
-    /// the goal x. Swift's rule, which core cannot apply to rows it never
-    /// wrapped.
+    /// the goal x. Core cannot apply this rule to rows it never wrapped.
     pub fn vertical(&self, down: bool, extend: bool) {
         let st = &*self.st;
         // In a table, up and down are core's: to the cell above or below, in
@@ -231,8 +229,7 @@ impl Editor {
         st.goal.set(Some(aim));
     }
 
-    /// A page up or down: the viewport less a line of overlap, in body lines
-    /// — Swift's and gpui's rule.
+    /// A page up or down: the viewport less a line of overlap, in body lines.
     pub fn page(&self, down: bool, extend: bool) {
         let line = self.st.fonts.borrow().ty().line() as f64;
         let lines = ((self.view_height() / line) as usize)
@@ -612,8 +609,7 @@ fn gesture(
                 && let Spot::Pos(r, c) = spot
                 && let Some(offset) = doc.vmap.task_box_at(r, c)
             {
-                // A tick, not a caret placement: the caret stays where it was,
-                // as it does in the Swift editor.
+                // A tick, not a caret placement: the caret stays where it was.
                 doc.toggle_task_at(offset);
                 return;
             }
@@ -635,8 +631,8 @@ fn gesture(
             // A move that has not left the pressed spot is the hand settling,
             // not a drag — and would shrink a double-click's word back to the
             // pointer. A drag after a double- or triple-click should extend by
-            // words or blocks, as Swift's does; until it does, it is left
-            // alone rather than undoing the selection.
+            // words or blocks; until it does, it is left alone rather than
+            // undoing the selection.
             match last.get() {
                 Some(p) if (p.row, p.key) == (row, key) || p.count > 1 || !p.drags => {}
                 _ => place(doc, true),

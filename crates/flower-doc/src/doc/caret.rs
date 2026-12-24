@@ -42,7 +42,8 @@ impl Doc {
     /// an earlier line: from the `#` of `## End`, the end of the paragraph
     /// above is two bytes back and the `E` three forward. A block's first byte
     /// is exactly what [`locate`](Self::locate) hands a frontend to land on, so
-    /// following `#end` put the reader before the heading they were sent to.
+    /// following `#end` would put the reader before the heading they were sent
+    /// to.
     /// A blank line opens nothing and has no stop of its own, so a click in
     /// the gap between blocks still goes to the nearer side.
     fn snap_to_stop_on_its_line(&self, off: usize) -> usize {
@@ -451,8 +452,8 @@ impl Doc {
 
     /// After a motion that walks the visual map, the caret must be *on* the map.
     /// A stop is the only offset where the caret draws and edits in the same
-    /// place, and it's the invariant both a caret parked inside an emoji and one
-    /// parked inside a `**` were quietly breaking.
+    /// place, and it's the invariant both a caret parked inside an emoji and
+    /// one parked inside a `**` quietly break.
     ///
     /// Only when the caret actually moved: a walk with nowhere to go leaves it
     /// where it was, which is wherever the floor or a frontend put it rather
@@ -475,12 +476,8 @@ impl Doc {
     // are `moveToBeginningOfDocument:`/`moveToEndOfDocument:`), and holding ↓
     // reaching the end of the text is what a reader means by it.
     //
-    // The views used to disagree here by accident rather than by decision: the
-    // source view fell into the edge behaviour through `row_col_to_offset`
-    // clamping an out-of-range row to the end of the string, while WYSIWYG had
-    // no row below to walk to and did nothing at all. They share the rule now,
-    // each in its own space — the source view reaches every byte, WYSIWYG only
-    // the offsets it draws.
+    // The views share the rule, each in its own space — the source view reaches
+    // every byte, WYSIWYG only the offsets it draws.
 
     pub fn move_up(&mut self, extend: bool) {
         let (row, col) = self.caret_pos();
@@ -520,9 +517,8 @@ impl Doc {
     /// with so the rest of the run keeps aiming there.
     ///
     /// A motion with nowhere to go changes *nothing*, the goal column included:
-    /// the latch used to run before the early return at the top of the document,
-    /// so an Up that did nothing still armed a column, and the next Down aimed
-    /// at one the caret had never been in.
+    /// an Up that does nothing at the top of the document must not arm a
+    /// column, or the next Down would aim at one the caret had never been in.
     fn step_vertical(&mut self, target: usize, goal: usize, extend: bool) {
         let before = self.caret;
         if target == before {
@@ -594,10 +590,11 @@ impl Doc {
     /// space the wrap ate, where the caret draws just past the row's last word
     /// and types there too.
     ///
-    /// Aiming at the shared offset instead is what stalled End: it is the row's
-    /// last *column*, so End pressed on the row reached it and then read back as
-    /// the row below's start, where a second press ran on to that row's end and
-    /// the next to the one after — End walking down the paragraph a row a press.
+    /// Aiming at the shared offset instead would stall End: it is the row's
+    /// last *column*, so End pressed on the row would reach it and then read
+    /// back as the row below's start, where a second press would run on to that
+    /// row's end and the next to the one after — End walking down the paragraph
+    /// a row a press.
     fn row_bounds(&self, r: usize) -> (usize, usize) {
         let (start, end) = self.row_span(r);
         let wraps = self
@@ -836,10 +833,9 @@ impl Doc {
     /// pointer was horizontally — and if the document does not end with one,
     /// one is opened, which is the only way to get out from under a block Enter
     /// cannot leave. Enter inside a fenced code block is a literal newline (see
-    /// [`newline`](Self::newline)), so a document that *ends* in a fence had no
-    /// way out at all; and a click under any last block used to land at the
-    /// pointer's x on the block's last line, which is what a click on that line
-    /// means and not what a click under it does.
+    /// [`newline`](Self::newline)), so a document that *ends* in a fence has no
+    /// other way out; and the pointer's x on the last block's last line is what
+    /// a click on that line means, not what a click under it does.
     ///
     /// "Ends with an empty paragraph" is two trailing newlines: the first closes
     /// the last line and the second opens the blank line the visual map lays

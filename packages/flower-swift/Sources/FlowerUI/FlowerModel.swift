@@ -172,8 +172,8 @@ public final class FlowerModel: ObservableObject {
     /// losslessly through fig.
     ///
     /// A refused value keeps its field open, holding what was typed, with the
-    /// reason under it: retyping a value to fix one character of it is the
-    /// cost a status bar used to charge.
+    /// reason under it: closing it would cost retyping a value to fix one
+    /// character of it.
     public func commitEdit() {
         commitEdit(keepOpenIfRefused: true)
     }

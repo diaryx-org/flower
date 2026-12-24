@@ -56,9 +56,8 @@ fn main() {
         // string they index. Re-parse so the two are the same document again.
         //
         // Untimed on purpose: this is the bench putting its fixture back, not a
-        // cost flower pays. Skipping it used to end every run in a slice panic
-        // (`push_escaped_text`, walking a span past the end of a shorter source)
-        // and would otherwise have quietly measured a build over a mismatch.
+        // cost flower pays. Without it everything below would measure a build
+        // over a mismatch.
         let mut ed = Editor::new_str(&src, Format::Markdown.twig()).unwrap();
         time("twig nodes() FFI marshal", 5, || ed.nodes().unwrap().len());
         time("wysiwyg::build", 5, || {
@@ -74,7 +73,7 @@ fn main() {
             .len()
         });
         // The source view's whole per-edit cost, next to the WYSIWYG view's, so
-        // the "cheaper view" claim in `source::build`'s docs is a measured one.
+        // the "cheaper" claim in `Doc::build_source`'s docs is a measured one.
         // It has no incremental path: this plus the marshal above is what a
         // keystroke in `View::Source` pays.
         time("source::build", 5, || {

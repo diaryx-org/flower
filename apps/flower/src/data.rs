@@ -229,9 +229,9 @@ fn Toolbar(editor: Editor) -> Element {
             normal && m.redo_len() > 0,
         )
     };
-    // File ▾, in a tab: there is no menu bar to hold its commands, and no
-    // other window to reach them from.
-    #[cfg(target_arch = "wasm32")]
+    // File ▾, in a tab or on a phone: there is no menu bar to hold its
+    // commands, and no other window to reach them from.
+    #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
     let file = {
         use crate::commands::Command;
         let id = dioxus_native::use_window().id();
@@ -260,7 +260,7 @@ fn Toolbar(editor: Editor) -> Element {
             }
         }
     };
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
     let file = rsx! {};
     let selected = budget_index(editor.budget());
     let mut options = vec!["Fit".to_string()];

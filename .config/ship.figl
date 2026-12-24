@@ -118,3 +118,13 @@ job
 > > run = scripts/cargo.sh clippy -p flower-web --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-web --features dom --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-doc-editor --target wasm32-unknown-unknown --no-default-features --features dioxus-native/vello-gpu,plugins -- -D warnings && scripts/cargo.sh clippy -p flower-mermaid-plugin -p flower-math-plugin --target wasm32-unknown-unknown -- -D warnings
 > > runner
 > > > components = clippy
+> *
+> > # Flower for an iPhone, linted with no Apple SDK and nothing linked
+> > # (scripts/check-ios.sh): its `platform/ios`, and the shared code as it
+> > # builds there, which no job above sees. Building the app and installing
+> > # it is `cargo xtask ios`, by hand.
+> > id = ios
+> > name = iOS
+> > run = scripts/check-ios.sh
+> > runner
+> > > components = clippy

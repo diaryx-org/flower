@@ -125,7 +125,7 @@ pub fn apply_table(doc: &mut Doc, cmd: TableCommand) -> Action {
 }
 
 /// Whether the keys are a Mac's: ⌘ the command key, and ⌃ the Emacs keys
-/// beside it. Built for macOS, they are. In a browser the build says
+/// beside it. Built for macOS or iOS, they are. In a browser the build says
 /// nothing — `target_os` is `unknown` there — so the browser is asked, once:
 /// a Mac, an iPhone or an iPad has a Mac's keys.
 fn mac_keys() -> bool {
@@ -140,7 +140,7 @@ fn mac_keys() -> bool {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        cfg!(target_os = "macos")
+        cfg!(target_vendor = "apple")
     }
 }
 

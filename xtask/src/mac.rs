@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 pub const APP: &str = "Flower";
 /// The app's package, as `-p` names it.
-const PACKAGE: &str = "flower-app";
+pub const PACKAGE: &str = "flower-app";
 
 #[derive(clap::Args)]
 pub struct Args {

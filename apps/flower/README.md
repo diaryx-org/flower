@@ -4,13 +4,13 @@
 (`crates/flower-doc-editor`) in windows drawn by Dioxus's native renderer
 (`dioxus-native` 0.8.0-alpha.3, Blitz on wgpu, no webview), on every platform
 that renderer reaches. The Mac's is `Flower.app` (`org.diaryx.flower`), and
-replaced the SwiftUI app that hosted the same editor in an `NSView`; iOS is
-next. It edits the same documents as every other frontend, through
+replaced the SwiftUI app that hosted the same editor in an `NSView`. It edits the same documents as every other frontend, through
 `flower-doc`.
 
 ```sh
 cargo xtask mac                       # Flower.app, built and launched on a copy of the sample
 cargo xtask mac notes.md              # on a document of your own
+cargo xtask ios                       # Flower for an iPhone, from Linux: built, signed, installed (--build-only: neither)
 cargo xtask package                   # signed, notarised Flower.app and .dmg in target/package/
 cargo run -p flower-app -- corpus/document.md
 cargo test -p flower-app
@@ -59,6 +59,11 @@ under the same names (`platform/mod.rs` lists them):
 | Look Up | the Dictionary's popover, by force click or the context menu |
 | paper | the print panel over `pdf.rs`'s PDF, and Export's save sheet |
 | the rest | the clipboard, the user defaults, opening a URL, the Character Viewer |
+
+An iPhone's is `platform/ios`: one window, the screen, whose document is kept
+in the app's own folder (the Files app's On My iPhone ▸ Flower) as another
+takes its place and as the app is left. File ▸ Open lists the folder. What
+it does not do yet is the task "What iOS does not do yet".
 
 **One window per document.** dioxus-native's `launch` makes one window
 before the loop starts and none after. A document app makes one whenever

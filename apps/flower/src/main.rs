@@ -116,7 +116,12 @@ fn has_display() -> bool {
     std::env::var_os("SSH_CONNECTION").is_none() && std::env::var_os("SSH_TTY").is_none()
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(target_os = "ios")]
+fn has_display() -> bool {
+    true
+}
+
+#[cfg(all(unix, not(target_vendor = "apple")))]
 fn has_display() -> bool {
     ["WAYLAND_DISPLAY", "DISPLAY"]
         .iter()

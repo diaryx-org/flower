@@ -158,8 +158,13 @@ pub fn file() -> Vec<Node> {
         I("New Markdown Document", Command::New(Format::Markdown)),
         I("New Djot Document", Command::New(Format::Djot)),
         I("New HTML Document", Command::New(Format::Html)),
+        // An iPhone has no dialog to open: the list is the app's folder.
+        #[cfg(not(target_os = "ios"))]
         I("Open…", Command::Open),
+        #[cfg(not(target_os = "ios"))]
         Sub("Open Recent", recent()),
+        #[cfg(target_os = "ios")]
+        Sub("Open", recent()),
         Sep,
         I("Save", Command::Save),
         I("Save As…", Command::SaveAs),
@@ -172,12 +177,13 @@ pub fn file() -> Vec<Node> {
         I("Open Sample Document", Command::OpenSample),
         I("Settings…", Command::Settings),
         // A tab's document goes when another takes its place, and a tab is
-        // closed by its browser.
-        #[cfg(not(target_arch = "wasm32"))]
+        // closed by its browser; an iPhone's goes the same way, and iOS ends
+        // the app.
+        #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
         Sep,
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
         I("Close", Command::Close),
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
         I("Quit", Command::Quit),
     ]
 }
@@ -197,7 +203,10 @@ fn recent() -> Vec<Node> {
         .zip(labels)
         .map(|(p, l)| I(intern(&l), Command::OpenRecent(p)))
         .collect();
-    v.extend([Sep, I("Clear Menu", Command::ClearRecents)]);
+    // An iPhone's are the files in the app's folder, and stay.
+    if !cfg!(target_os = "ios") {
+        v.extend([Sep, I("Clear Menu", Command::ClearRecents)]);
+    }
     v
 }
 
@@ -474,8 +483,9 @@ pub fn templates() -> Vec<Node> {
             v.push(I(intern(&e.label), Command::Template(t)));
         }
     }
-    // A tab has no folder to keep a template in.
-    #[cfg(not(target_arch = "wasm32"))]
+    // A tab has no folder to keep a template in, and an iPhone no other
+    // process to set one in (`typeset.rs`).
+    #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
     v.extend([
         Sep,
         I("New Template…", Command::NewTemplate),

@@ -70,7 +70,7 @@ const ISOLATED: &[&[&str]] = &[
 
 /// What builds a check: `scripts/cargo.sh`, which is Forge where Forge is
 /// installed and cargo where it is not.
-fn builder() -> std::process::Command {
+pub fn builder() -> std::process::Command {
     let script = crate::util::root().join("scripts/cargo.sh");
     if script.is_file() {
         return crate::util::cmd(script);

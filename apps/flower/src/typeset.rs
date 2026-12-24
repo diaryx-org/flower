@@ -122,6 +122,11 @@ fn ask(request: Value) -> Result<Value, String> {
 
 /// Start a typesetter: this program, with `--typeset`, its memory limited.
 fn start() -> Result<Worker, String> {
+    // iOS lets no app start a process, and a template is not set in this
+    // one, where nothing could stop it.
+    if cfg!(target_os = "ios") {
+        return Err("Only Flower's own templates can be used on this device.".into());
+    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut cmd = Command::new(exe);
     cmd.arg("--typeset")

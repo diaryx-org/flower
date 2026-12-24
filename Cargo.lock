@@ -10671,8 +10671,7 @@ dependencies = [
 [[package]]
 name = "winit-uikit"
 version = "0.31.0-beta.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed4addb22374bc174e41143c22608ed125590962157bdcb02415377b41ef1b5a"
+source = "git+https://github.com/diaryx-org/blitz?branch=leaf#22a9e4249c95f687244c11ea2056924460e3c4be"
 dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",

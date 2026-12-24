@@ -8,7 +8,7 @@
 //! ([`unit::UnitRoot`]), whose overlay is over both for its menus and
 //! dialogs. Where
 //! the platform's title bar is transparent over the page, the toolbar's
-//! band runs up behind it (`platform::TITLE_BAR`).
+//! band runs up behind it (`platform::title_bar`).
 //!
 //! With the PDF preview shown, the editor has the window's left half and
 //! the pages its right; in the page view the pages are over the editor,
@@ -58,7 +58,7 @@ pub fn toolbar() -> f64 {
 /// Where a document's editor starts: below the title bar's band and the
 /// toolbar.
 pub fn chrome_height() -> f64 {
-    platform::TITLE_BAR + toolbar()
+    platform::title_bar() + toolbar()
 }
 
 /// What the menus and the toolbar read off a document.
@@ -100,6 +100,9 @@ pub struct Chrome {
     /// The window holds a data file, not a document: of everything above,
     /// only `dirty`, `can_undo` and `can_redo` are read off it.
     pub data: bool,
+    /// How far down the page the document starts ([`chrome_height`]), which
+    /// a phone's screen changes as it turns.
+    pub top: f64,
 }
 
 impl Chrome {
@@ -128,6 +131,7 @@ impl Chrome {
             details: crate::front::takes(d.format),
             front: false,
             data: false,
+            top: chrome_height(),
         }
     }
 
@@ -968,19 +972,29 @@ impl Page {
     /// After Blitz has had an event: a new size moves the editor's box, and
     /// the overlay's bounds.
     pub fn after_event(&self, event: &WindowEvent) {
-        if let WindowEvent::SurfaceResized(_) = event {
-            self.place();
+        match event {
+            WindowEvent::SurfaceResized(_) => {
+                #[cfg(target_os = "ios")]
+                platform::measure(&*self.window);
+                self.place();
+            }
+            // A new safe area comes as a redraw alone.
+            #[cfg(target_os = "ios")]
+            WindowEvent::RedrawRequested if platform::measure(&*self.window) => {
+                self.place();
+            }
+            _ => {}
         }
     }
 
     /// The page's size in CSS pixels: the window's, less what a keyboard
-    /// covers of it in a browser that draws one over the page.
+    /// covers of it on a phone, or in a browser that draws one over the page.
     pub fn size(&self) -> (f64, f64) {
         let size = self.window.surface_size();
         let s = self.window.scale_factor();
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
         let covered = platform::covered();
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
         let covered = 0.0;
         (
             size.width as f64 / s,
@@ -992,6 +1006,10 @@ impl Page {
     /// PDF preview's, and tell the overlay the page's size.
     pub fn place(&self) {
         let (w, h) = self.size();
+        // The toolbar is drawn as tall as the band is now.
+        if let Some(s) = self.shell() {
+            s.stale.set(true);
+        }
         if let Some(unit) = self.unit() {
             self.in_scope(|| unit.set_viewport(w, h));
         }
@@ -1006,7 +1024,7 @@ impl Page {
         // A data file's editor has the window, below the title bar's band.
         self.with_data(|ed| {
             ed.set_bounds(flower_data_editor::Bounds {
-                top: platform::TITLE_BAR,
+                top: platform::title_bar(),
                 bottom: 0.0,
             })
         });
@@ -1379,7 +1397,8 @@ impl Page {
 /// menus' is Ctrl.
 fn as_command(m: dioxus::html::Modifiers) -> dioxus::html::Modifiers {
     use dioxus::html::Modifiers;
-    if cfg!(any(target_os = "macos", target_arch = "wasm32")) || !m.contains(Modifiers::CONTROL) {
+    if cfg!(any(target_vendor = "apple", target_arch = "wasm32")) || !m.contains(Modifiers::CONTROL)
+    {
         return m;
     }
     (m - Modifiers::CONTROL) | Modifiers::META

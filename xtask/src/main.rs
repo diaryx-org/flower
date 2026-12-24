@@ -15,6 +15,7 @@
 //!
 //! [cargo-xtask]: https://github.com/matklad/cargo-xtask
 
+mod ios;
 mod isolation;
 mod mac;
 mod package;
@@ -39,6 +40,8 @@ struct Cli {
 enum Task {
     /// Build Flower.app from apps/flower and launch it.
     Mac(mac::Args),
+    /// Build Flower for an iPhone or iPad, from Linux, and install it.
+    Ios(ios::Args),
     /// Build a signed, notarised Flower.app in a .dmg for other Macs (target/package/).
     Package(package::Args),
     /// Build Flower for the browser into apps/flower-web/pkg.
@@ -58,6 +61,7 @@ enum Task {
 fn main() -> Result<()> {
     match Cli::parse().task {
         Task::Mac(args) => mac::run_task(args),
+        Task::Ios(args) => ios::run_task(args),
         Task::Package(args) => package::run_task(args),
         Task::Web(args) => web::run_task(args),
         Task::PackageIsolation => isolation::run_task(),

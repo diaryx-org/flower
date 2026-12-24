@@ -171,7 +171,7 @@ web-time = "1"
 # A typesetter's memory limit (`typeset.rs`).
 libc = "0.2"
 
-[target.'cfg(not(any(target_os = "macos", target_arch = "wasm32")))'.dependencies]
+[target.'cfg(not(any(target_os = "macos", target_os = "ios", target_arch = "wasm32")))'.dependencies]
 # The clipboard, with its HTML flavour; Wayland's too.
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
 
@@ -200,6 +200,17 @@ objc2-core-foundation = { version = "0.3.2", default-features = false, features 
 objc2-pdf-kit = { version = "0.3.2", default-features = false, features = [
     "std", "PDFDocument", "objc2-app-kit",
 ] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+# Foundation's types; UIKit, which winit links, is asked by message
+# (`platform/ios`).
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "block2", "NSArray", "NSData", "NSDictionary", "NSNotification", "NSObject",
+    "NSOperation", "NSString", "NSURL", "NSUserDefaults",
+] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
 
 [dev-dependencies]
 # A folder of their own for the tests that write files, removed after.

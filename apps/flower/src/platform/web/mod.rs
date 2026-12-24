@@ -203,7 +203,9 @@ pub fn identified(mut attributes: WindowAttributes) -> WindowAttributes {
 }
 
 /// How far a document's page runs up behind a title bar: a tab has none.
-pub const TITLE_BAR: f64 = 0.0;
+pub fn title_bar() -> f64 {
+    0.0
+}
 
 /// The page in the window that last had focus.
 pub fn main_page() -> Option<WindowId> {

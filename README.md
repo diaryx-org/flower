@@ -101,6 +101,7 @@ the runner in [`xtask/`](xtask):
 ```sh
 cargo xtask mac              # build Flower.app (apps/flower) and launch it, with a copy of the sample open
 cargo xtask mac notes.md     # …with a document of your own
+cargo xtask ios              # build Flower for an iPhone, from Linux, sign it and install it
 cargo xtask package          # a signed, notarised Flower.app in a .dmg, in target/package/
 ```
 

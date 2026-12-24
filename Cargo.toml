@@ -207,6 +207,10 @@ anyrender_svg = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # It goes when the change lands upstream (PATCH.md, "Upstream") and Blitz
 # takes that winit.
 winit-appkit = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
+# winit's iOS backend, from the fork too (patches/winit-uikit/PATCH.md there):
+# the UIScene life cycle, without which iOS 27 does not launch an app built
+# with its SDK, and the keyboard's text input. As Diaryx and kdbx take it.
+winit-uikit = { git = "https://github.com/diaryx-org/blitz", branch = "leaf" }
 # wgpu's hardware layer, from the fork (patches/wgpu-hal/PATCH.md there): on
 # macOS it refused every frame for a window not marked visible, so a window
 # opened, restored or changed while covered, minimized or on another Space

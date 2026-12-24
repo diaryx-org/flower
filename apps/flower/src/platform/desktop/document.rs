@@ -122,6 +122,16 @@ impl Document {
         self.data.clone()
     }
 
+    /// The extension a file of this document's kind is given.
+    pub(super) fn extension(&self) -> &str {
+        self.data.as_deref().unwrap_or_else(|| {
+            TYPES
+                .iter()
+                .find(|(f, ..)| *f == self.format)
+                .map_or("md", |(_, _, e)| e[0])
+        })
+    }
+
     /// A data file's text, the first time its page asks.
     pub fn take_source(&self) -> String {
         self.source.borrow_mut().take().unwrap_or_default()
@@ -296,7 +306,7 @@ impl Document {
     /// Write the editor's document to `path` through flower-doc, which marks
     /// it saved only once the bytes have landed, and says in the status line
     /// if they did not. `path` is the document's file from then on.
-    fn write(&self, page: &Page, path: PathBuf) {
+    pub(super) fn write(&self, page: &Page, path: PathBuf) {
         let landed = if self.data.is_some() {
             page.with_data(|ed| {
                 let landed = write_data(&mut ed.model(), &path);

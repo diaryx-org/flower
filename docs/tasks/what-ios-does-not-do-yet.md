@@ -3,12 +3,19 @@ title: What iOS does not do yet
 part_of: '[Tasks](/docs/tasks/tasks.md)'
 status: open
 created: 2026-10-26
-updated: 2026-10-26
+updated: 2026-12-24
 ---
 # What iOS does not do yet
 
-**Where.** `apps/flower` (it has no iOS module under `src/platform/`
-yet), `crates/flower-doc-editor`, and the patched winit-uikit under `patches/`.
+**Where.** `apps/flower/src/platform/ios`, `crates/flower-doc-editor`, and the
+patched winit-uikit in the Blitz fork's `patches/`. `cargo xtask ios` builds
+the app from Linux and installs it.
+
+**So far.** One document on the screen, kept in the app's own Documents
+folder, which the Files app shows; File ▸ Open lists it. The pasteboard, the
+settings, a picture from the document picker, the page clear of the safe area
+and of the keyboard. Written on Linux on 2026-12-24 and not yet run on a
+device.
 
 **What.** Flower for iOS was `archive/apps/leaf-editor` over LeafUI's UIKit
 view, `archive/packages/leaf-swift/Sources/LeafUI/LeafTextViewiOS.swift`.
@@ -17,9 +24,10 @@ how:
 
 - **Text input.** A full `UITextInput`: marked text, a tokenizer, geometry,
   and `inputDelegate` notifications (`LeafTextViewiOS.swift`, its
-  `UITextInput` sections and `LeafTokenizer`). winit-uikit implements only
-  `UIKeyInput`, so there is no CJK marked text, autocorrect or dictation into
-  the caret. The editor already takes winit's `Ime` events (`ime.rs`).
+  `UITextInput` sections and `LeafTokenizer`). The fork's winit-uikit has one now, over a mirror
+  of the text the app hands it (`text_input::update`), as Diaryx does. Flower
+  hands it none, so there is no autocorrect or dictation into the caret, and
+  a composition arrives only as winit's `Ime` events (`ime.rs`).
 - **Input traits.** Autocorrect, spell-check, smart quotes and dashes,
   autocapitalisation and the return key (`LeafTextViewiOS.swift`, near
   lines 762–823). Return arrives as `insertText("\n")`; check that the editor
@@ -31,9 +39,9 @@ how:
 - **The keyboard.** The formatting row over the keyboard, the panel that
   replaces it, and the caret kept above it (`FormattingToolbar.swift`,
   `FormattingPanel.swift`, `ToolCatalogue.swift`, `inputAccessoryView` and
-  `inputView`; the proposal "Keyboard panel"). winit does not report the
-  keyboard's frame (proposal "A shared patched winit for the Dioxus work"),
-  and `Editor::set_bounds` has no iOS caller.
+  `inputView`; the proposal "Keyboard panel"). The page ends at
+  the keyboard's top (`platform/ios/screen.rs`); nothing puts the keyboard
+  away.
 - **VoiceOver.** Line numbers, line content and frames, and announcements
   (`LeafTextViewiOS.swift` near lines 2788–2877, `regionAnnounce`). The
   editor's AccessKit text area (`access.rs`) is not wired to an iOS host;
@@ -46,6 +54,12 @@ how:
 - **Peeks and media.** Link and footnote cards on a tap, inline playback,
   and a picture dragged out (`LinkPeek.swift`, `FootnotePeek.swift`,
   `MediaPlayback.swift`, `AudioStrip.swift`, `PictureDrag.swift`).
+- **The system's appearance.** winit-uikit does not say whether the system is
+  dark, so the System appearance is light; Settings' Dark is dark.
+- **Templates.** One not Flower's own is set in another process, which iOS
+  does not allow, so none can be installed.
+- **On its side.** An iPhone is upright only, since the page does not keep
+  clear of a notch beside it.
 - **The app.** The document browser (`DocumentGroup`), the document types,
   the date chip, the embed card and the Mermaid fence
   (`archive/apps/leaf-editor/App/*.swift`, `project.yml`).

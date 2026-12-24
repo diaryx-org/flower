@@ -1,0 +1,76 @@
+# iOS: one of the jobs in .config/ship.figl, run as `ship ci ios`. What the job
+# runs is written there and nowhere else; this file only brings a machine up
+# for it. A spindle has no matrix, so each job has a file like this one, and
+# they run side by side. `ship ci` runs them all locally.
+when:
+  - event: ["push"]
+    branch: ["main"]
+  - event: ["pull_request"]
+    branch: ["main"]
+
+# A container, not a microVM: the hosted spindle's VM is 2 cores and 4 GiB,
+# and stops a workflow at 15 minutes, which the workspace's first build from
+# an empty cache does not fit in. A container there has the host's cores.
+engine: nixery
+
+# rustup, so the toolchain is the one rust-toolchain.toml pins. fontique,
+# under Blitz's text, links fontconfig, and a dependency links OpenSSL; stylo's
+# build script runs Python. A `.dev` is the half of a package pkg-config
+# reads, and fontconfig's names FreeType's, which names the rest. The
+# spindle adds bash, git, coreutils, grep, sed, findutils, diffutils and a
+# dozen more itself, so those are not listed. The list and the spindle's own
+# are the image's name, which may be 255 characters long: these come to 228,
+# and a name too long fails every job before its first step.
+dependencies:
+  nixpkgs:
+    - gcc
+    - pkg-config
+    - fontconfig.dev
+    - openssl.dev
+    - freetype.dev
+    - zlib.dev
+    - bzip2.dev
+    - libpng.dev
+    - brotli.dev
+    - expat.dev
+    - python3
+    - rustup
+
+# Every step is a new container over the same workspace, so what must last
+# from one step to the next (cargo's and rustup's homes) is kept inside it.
+environment:
+  CARGO_HOME: /tangled/workspace/.cache/cargo
+  RUSTUP_HOME: /tangled/workspace/.cache/rustup
+  PKG_CONFIG_PATH: /lib/pkgconfig
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_TERM_COLOR: always
+
+cache:
+  - key: cargo-ios
+    hash:
+      - Cargo.lock
+    fallback: true
+    when: always
+    paths:
+      - .cache/cargo/registry/index
+      - .cache/cargo/registry/cache
+      - .cache/cargo/git/db
+      - .cache/cargo/bin
+      - .cache/rustup
+      - target
+
+steps:
+  - name: Install ship
+    command: |
+      export PATH="$CARGO_HOME/bin:$PATH"
+      command -v ship || cargo install --locked --git https://github.com/diaryx-org/ship ship
+
+  - name: Add the iOS target
+    command: rustup target add aarch64-apple-ios
+
+  - name: iOS
+    command: |
+      export PATH="$CARGO_HOME/bin:$PATH"
+      ship ci ios

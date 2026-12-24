@@ -174,11 +174,11 @@ fn Templates(
     let id = dioxus_native::use_window().id();
     let commands: Vec<(&str, Command)> = vec![
         ("Details…", Command::TemplateDetails),
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
         ("New…", Command::NewTemplate),
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
         ("Edit", Command::EditTemplate),
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
         ("Browse…", Command::BrowseTemplates),
     ];
     let chrome = init

@@ -30,8 +30,8 @@ request: a file per job in `.tangled/workflows/`, each running `ship ci <id>`.
 
 `ship ci` is the gate: rustfmt, clippy with warnings denied, the workspace's
 tests, each crate checked alone (`forge xtask package-isolation`), the Swift
-binding against `crates/flower-ffi`, and the web host linted for
-`wasm32-unknown-unknown`. `ship ci <id>` runs one job, `ship ci --list` names
+binding against `crates/flower-ffi`, the web host linted for
+`wasm32-unknown-unknown`, and the app linted for `aarch64-apple-ios`. `ship ci <id>` runs one job, `ship ci --list` names
 them, and `.config/ship.figl` is where they are written.
 
 ## Building with Forge
@@ -67,3 +67,11 @@ way (`scripts/web-deploy.sh`).
 `apps/flower/src/platform/macos` is compiled only for a Mac. A change to it,
 or to anything it calls, made on Linux is at least type-checked for
 `aarch64-apple-darwin` before it is called done, and said to be unrun.
+
+## iOS, from Linux
+
+`apps/flower/src/platform/ios` is linted by the gate's `ios` job
+(`scripts/check-ios.sh`), which needs no Apple SDK. `forge xtask ios` builds
+the real app in `apple-dev`, and signs and installs it with `ipa-sideload`;
+`--build-only` stops at the unsigned bundle. No simulator runs on Linux, so
+what has not been seen on a device is said to be unrun.

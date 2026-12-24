@@ -317,7 +317,12 @@ fn redraw(event_loop: &dyn ActiveEventLoop, view: &mut View<Renderer>, frame: &m
             inner.has_pending_critical_resources(),
         )
     };
-    let owed = !view.is_visible && (frame.changed || frame.viewport != Some(now));
+    //
+    // Not on an iPhone, where unseen is in the background, and iOS refuses
+    // the GPU to an app there.
+    let owed = !cfg!(target_os = "ios")
+        && !view.is_visible
+        && (frame.changed || frame.viewport != Some(now));
     if owed {
         view.is_visible = true;
     }

@@ -14,15 +14,16 @@ use flower_doc_editor::{TableCommand, ZoomCommand};
 use crate::page::Chrome;
 use crate::settings::{Template, TextSize};
 
-/// ⌘ in Dioxus's terms (`META`, as Blitz reports it); off the Mac, Ctrl,
+/// ⌘ in Dioxus's terms (`META`, as Blitz reports it), on an iPad's keyboard
+/// too; off Apple's systems, Ctrl,
 /// as the editor reads it (flower-doc-editor's `input.rs`).
 ///
 /// In a browser tab the build cannot say which keyboard it will meet, so the
 /// app's chords are the Mac's there, and `platform/web` turns the keys of
 /// any other keyboard into them, and back again for the editor.
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+#[cfg(any(target_vendor = "apple", target_arch = "wasm32"))]
 pub const CMD: Modifiers = Modifiers::META;
-#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_vendor = "apple", target_arch = "wasm32")))]
 pub const CMD: Modifiers = Modifiers::CONTROL;
 pub const SHIFT: Modifiers = Modifiers::SHIFT;
 pub const ALT: Modifiers = Modifiers::ALT;
@@ -30,9 +31,9 @@ pub const CTRL: Modifiers = Modifiers::CONTROL;
 
 /// The paragraph's styles' chord with a digit: ⌃ on the Mac; off it, where
 /// Ctrl is the command key, Ctrl+Alt, as Google Docs has them.
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+#[cfg(any(target_vendor = "apple", target_arch = "wasm32"))]
 pub const STYLE: Modifiers = Modifiers::CONTROL;
-#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_vendor = "apple", target_arch = "wasm32")))]
 pub const STYLE: Modifiers = Modifiers::CONTROL.union(Modifiers::ALT);
 
 /// The spelling switches, the system's where it has them.
@@ -293,13 +294,13 @@ pub struct AppState {
 }
 
 /// A shortcut as a Mac menu shows it: ⌃⌥⇧⌘ then the key.
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 pub fn shortcut_label(code: &Code, mods: Modifiers) -> String {
     mac_label(code, mods)
 }
 
 /// A shortcut as Linux and Windows menus show it: `Ctrl+Shift+B`.
-#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_vendor = "apple", target_arch = "wasm32")))]
 pub fn shortcut_label(code: &Code, mods: Modifiers) -> String {
     pc_label(code, mods)
 }
@@ -315,7 +316,7 @@ pub fn shortcut_label(code: &Code, mods: Modifiers) -> String {
     }
 }
 
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+#[cfg(any(target_vendor = "apple", target_arch = "wasm32"))]
 fn mac_label(code: &Code, mods: Modifiers) -> String {
     let mut s = String::new();
     for (m, glyph) in [(CTRL, "⌃"), (ALT, "⌥"), (SHIFT, "⇧"), (CMD, "⌘")] {
@@ -327,7 +328,7 @@ fn mac_label(code: &Code, mods: Modifiers) -> String {
     s
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(target_vendor = "apple"))]
 fn pc_label(code: &Code, mods: Modifiers) -> String {
     let mut s = String::new();
     for (m, name) in [(CTRL, "Ctrl+"), (ALT, "Alt+"), (SHIFT, "Shift+")] {

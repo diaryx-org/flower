@@ -12,7 +12,7 @@
 //! - `start()` before the event loop runs, `launched()` once it does, and
 //!   `event_loop(&mut builder)` for the loop's own settings.
 //! - `identified(attributes)`: any window, named as the app's to the desktop.
-//! - `document_window(attributes)` and `TITLE_BAR`: how a document window
+//! - `document_window(attributes)` and `title_bar()`: how a document window
 //!   is dressed, and how far its page runs up behind the system's title.
 //! - `new_document`, `open_sample`, `sample`, `resources`.
 //! - `open_url`, `character_palette`, `font_families`, `later`,
@@ -27,18 +27,25 @@
 //!   there is no menu bar to take them first.
 //!
 //! The Mac's is `macos`, AppKit through objc2; Linux's and Windows' is
-//! `desktop`, the app keeping its own files; a browser tab's is `web`, the
-//! page keeping the document, and the browser's pickers its files.
+//! `desktop`, the app keeping its own files; an iPhone's and an iPad's is
+//! `ios`, one document on the screen and a folder of the app's own; a browser
+//! tab's is `web`, the page keeping the document, and the browser's pickers
+//! its files.
 
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::*;
 
-#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_arch = "wasm32")))]
 mod desktop;
-#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_arch = "wasm32")))]
 pub use desktop::*;
+
+#[cfg(target_os = "ios")]
+mod ios;
+#[cfg(target_os = "ios")]
+pub use ios::*;
 
 #[cfg(target_arch = "wasm32")]
 mod web;

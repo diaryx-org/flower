@@ -47,7 +47,7 @@ pub fn folder() -> PathBuf {
     data_dir().join("templates")
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(target_vendor = "apple")]
 fn data_dir() -> PathBuf {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -55,7 +55,7 @@ fn data_dir() -> PathBuf {
     home.join("Library/Application Support/Flower")
 }
 
-#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+#[cfg(not(any(target_vendor = "apple", target_arch = "wasm32")))]
 fn data_dir() -> PathBuf {
     std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)

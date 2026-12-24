@@ -1,6 +1,6 @@
 //! Flower on Dioxus: the flower-doc-editor editor ([`flower_doc_editor`]) in a document
 //! app that is Rust from `main` up, for every platform Dioxus's native
-//! renderer reaches. The Mac's is `Flower.app`; iOS is next.
+//! renderer reaches: the Mac's `Flower.app`, Linux, iOS and a browser tab.
 //!
 //! ```sh
 //! cargo xtask swift                     # Flower.app, on a copy of the sample

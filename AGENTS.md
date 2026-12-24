@@ -28,7 +28,8 @@ request: a file per job in `.tangled/workflows/`, each running `ship ci <id>`.
 
 ## The gate
 
-`ship ci` is the gate: rustfmt, clippy with warnings denied, the workspace's
+`ship ci` is the gate: rustfmt, clippy with warnings denied, the links
+comments make to code (`scripts/check-doc-links.sh`), the workspace's
 tests, each crate checked alone (`forge xtask package-isolation`), the Swift
 binding against `crates/flower-ffi`, the web host linted for
 `wasm32-unknown-unknown`, and the app linted for `aarch64-apple-ios`. `ship ci <id>` runs one job, `ship ci --list` names

@@ -1,7 +1,7 @@
 //! flower-ffi — the Swift / C-ABI frontend binding for flower.
 //!
 //! This is the native-Apple frontend for `flower-data`: it takes the
-//! frontend-neutral structural [`Model`] — the navigable tree of config [`Row`]s
+//! frontend-neutral structural [`Model`] — the navigable tree of config `Row`s
 //! and the path-addressed, lossless edits routed through fig's editor — and
 //! exposes it across a C ABI (via UniFFI) in the shape a SwiftUI outline wants.
 //! Core stays the single source of truth for the document; the Swift side only
@@ -1087,7 +1087,8 @@ pub fn view_of<B: Backend>(model: &Model<B>) -> DocView {
     }
 }
 
-/// The renderer class id for a value kind — kept in sync with the Swift theme.
+/// The renderer class id for a value kind, which the Swift theme draws by: a
+/// test holds the theme to these names.
 pub fn kind_name(k: VKind) -> &'static str {
     match k {
         VKind::Null => "null",
@@ -2106,5 +2107,40 @@ a:
         let page = d.page_at("nope.not.here".to_string());
         assert!(page.items.is_empty());
         assert_eq!(page.selected, None);
+    }
+
+    /// The kinds `file` switches on in its `forKind` function.
+    fn switched(file: &str, function: &str) -> Vec<String> {
+        let (_, after) = file.split_once(function).expect(function);
+        let (body, _) = after.split_once("default:").expect("a default");
+        body.lines()
+            .filter_map(|line| line.trim().strip_prefix("case "))
+            .filter_map(|line| line.split_once(':'))
+            .flat_map(|(names, _)| names.split(", "))
+            .map(|name| name.trim_matches('"').to_owned())
+            .collect()
+    }
+
+    /// A kind the theme misspells would fall to its default colour, and
+    /// nothing would say so.
+    #[test]
+    fn the_swift_theme_switches_on_the_kinds_there_are() {
+        use VKind::*;
+        let scalars = [Null, Bool, Int, Float, Str, Ext].map(kind_name);
+        let theme = switched(
+            include_str!("../../../packages/flower-swift/Sources/FlowerPagesUI/FlowerTheme.swift"),
+            "func color(forKind kind: String)",
+        );
+        assert_eq!(theme, scalars);
+        let palette = switched(
+            include_str!(
+                "../../../packages/flower-swift/Sources/FlowerPagesUI/FlowerPresentation.swift"
+            ),
+            "static func value(forKind kind: String)",
+        );
+        assert!(!palette.is_empty());
+        for kind in palette {
+            assert!(scalars.contains(&kind.as_str()), "no kind is `{kind}`");
+        }
     }
 }

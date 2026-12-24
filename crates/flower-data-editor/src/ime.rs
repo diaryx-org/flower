@@ -19,11 +19,11 @@
 //! `Cargo.toml`). Unpatched, the dead keys and composing input methods work,
 //! and holding a key repeats it.
 
+use dioxus_native::winit::window::ImeSurroundingText;
 use flower_data::{Backend, Mode, Model};
 
-/// The most text winit takes around the caret
-/// (`ImeSurroundingText::MAX_TEXT_BYTES`).
-const MAX: usize = 4000;
+/// The most text winit takes around the caret.
+const MAX: usize = ImeSurroundingText::MAX_TEXT_BYTES;
 
 /// The text around the caret for the input method — the buffer's last line,
 /// cut to winit's limit from its end — and the caret's byte offset in it,

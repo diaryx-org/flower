@@ -3,7 +3,7 @@
 //!
 //! - [`document`]: `Document`, a file read and written by the app, which
 //!   asks before a window with unsaved changes closes.
-//! - [`print`]: Export as PDF, through the system's save dialog.
+//! - [`print`](mod@print): Export as PDF, through the system's save dialog.
 //! - [`recents`]: File ▸ Open Recent, the documents last opened or saved.
 //! - [`spelling`] and [`lookup`]: neither, yet; each answers as a system
 //!   with no checker and no dictionary would.

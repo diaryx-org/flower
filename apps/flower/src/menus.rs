@@ -1,7 +1,7 @@
 //! Every menu the app shows, as data: the menu bar's, the toolbar's and the
 //! context menu's. One declaration, drawn two ways — as the system's menu
 //! bar where there is one (the Mac's, `platform/macos/menubar.rs`), and as
-//! a [`unit`] menu in the page ([`entries`]) — with each item's
+//! a [`unit`](mod@unit) menu in the page ([`entries`]) — with each item's
 //! enabled and ticked state from [`commands::status`] either way.
 
 use dioxus::html::{Code, NamedKey};
@@ -216,8 +216,8 @@ fn recent() -> Vec<Node> {
 }
 
 /// Commands with a key that a menu bar would answer before the editor, and
-/// that are not in [`file`]: where there is no menu bar, the page answers
-/// them (`platform::shortcut`).
+/// that are not in [`file`](fn@file): where there is no menu bar, the page
+/// answers them (`platform::shortcut`).
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 pub fn keyed() -> Vec<Node> {
     vec![I("Link…", Command::Link)]

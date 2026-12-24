@@ -724,7 +724,7 @@ impl Doc {
     /// The list marker opening `off`'s line, per twig — `None` when that line
     /// opens no list item.
     ///
-    /// [`Document::line_prefix`] is the whole hidden run from the line start:
+    /// `Document::line_prefix` is the whole hidden run from the line start:
     /// `>   1. ` is a quote's marker, an indent, and an item's marker together,
     /// and it is `None` on a *continuation* line, which opens nothing. That
     /// last case is one no reading of the bytes can get right. `- a\n  - b`

@@ -3,8 +3,8 @@
 //!
 //! Every colour is unit's theme (`--unit-*`) or one of the few the editor adds
 //! for a value's kind (`--fl-*`), set for both appearances the way unit sets
-//! its own: so the editor is light or dark as the [`unit::UnitRoot`] it is
-//! under says.
+//! its own: so the editor is light or dark as the
+//! [`unit::UnitRoot`](fn@unit::UnitRoot) it is under says.
 //!
 //! Two things are drawn by hand rather than with a unit control, both for
 //! the same reason: the editor reads its keys from the window, and a page
@@ -170,7 +170,7 @@ impl<B: Backend + 'static> Editor<B> {
 }
 
 /// The editor as a component, for the fig-backed model: what a host puts
-/// in its page, under a [`unit::UnitRoot`].
+/// in its page, under a [`unit::UnitRoot`](fn@unit::UnitRoot).
 #[component]
 pub fn FlowerPages(editor: Editor, trailing: Option<Element>) -> Element {
     editor.render(trailing)

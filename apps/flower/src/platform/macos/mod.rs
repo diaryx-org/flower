@@ -6,7 +6,7 @@
 //! - [`menubar`]: `menus::bar()` as the app's `NSMenu`s.
 //! - [`spelling`]: the spelling checker, `NSSpellChecker`.
 //! - [`lookup`]: the Dictionary's Look Up popover.
-//! - [`print`]: Export as PDF's save panel and Print's print panel.
+//! - [`print`](mod@print): Export as PDF's save panel and Print's print panel.
 //!
 //! And here: the application's delegate, where the menu bar's actions
 //! arrive. winit registers none (its `winit-appkit` docs say so, and invite

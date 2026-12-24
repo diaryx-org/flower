@@ -1,10 +1,11 @@
-//! Settings: every choice the app keeps (`settings.rs`), in one place: a
-//! panel over the window it is asked for from ([`Settings`]), every row a
-//! [`unit`] control. A choice is stored at once and every window redraws
-//! with it. The toolbar's Aa ▾ is a quicker way to the few changed most.
+//! Settings: every choice the app keeps (`settings.rs`), in one place: a panel
+//! over the window it is asked for from ([`Settings`]), every row a
+//! [`unit`](mod@unit) control. A choice is stored at once and every window
+//! redraws with it. The toolbar's Aa ▾ is a quicker way to the few changed
+//! most.
 //!
 //! A Mac app runs with no window open, and its Settings… is there still:
-//! then, and only then, it is a window of its own ([`SettingsPage`]).
+//! then, and only then, it is a window of its own (`SettingsPage`).
 //!
 //! The rows are by what they change. A choice nothing draws with is not
 //! among them, though it is stored (`settings.rs`): the body face and the

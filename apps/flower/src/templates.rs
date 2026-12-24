@@ -1,14 +1,14 @@
 //! The templates a document can be set in: twig-export's own; a person's
-//! own, a file of settings each in the app's folder of them ([`folder`]);
+//! own, a file of settings each in the app's folder of them (`folder`);
 //! and any installed in its folder of packages ([`packages`]).
 //!
 //! A person's own is data (`twig_export::data`), with no code in it. It is
-//! made from the template in use ([`prompt_new`]) and edited in a window as
+//! made from the template in use (`prompt_new`) and edited in a window as
 //! any data file is, and a document set in it is set again when the file is
-//! saved ([`look_again`]).
+//! saved (`look_again`).
 //!
 //! A template is installed from Typst Universe, found in its list
-//! (`panels.rs`), by its spec ([`install`]): the package, and every package
+//! (`panels.rs`), by its spec (`install`): the package, and every package
 //! it imports, fetched once, into the folder; made one twig-export can call
 //! by an adapter twig-export writes from its starter; then checked, by
 //! setting a sample in each of its layouts. Only one that sets is listed.

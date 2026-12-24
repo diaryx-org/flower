@@ -39,10 +39,10 @@ pub const TWO_PANE_MIN: f64 = 620.0;
 /// How long a toast stays: a refusal with no row on screen to be said under.
 const TOAST: Duration = Duration::from_secs(4);
 
-/// What the editor draws with: the host's display choices. The colours and
-/// the face are the page's [`unit::Theme`], and light or dark is the
-/// [`unit::UnitRoot`]'s `appearance`: both the host's, set once for every
-/// control in the window.
+/// What the editor draws with: the host's display choices. The colours and the
+/// face are the page's [`unit::Theme`], and light or dark is the
+/// [`unit::UnitRoot`](fn@unit::UnitRoot)'s `appearance`: both the host's, set
+/// once for every control in the window.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Look {
     /// How large everything on the page is drawn: 1 is unit's regular
@@ -200,10 +200,10 @@ impl<B: Backend + 'static> PartialEq for Editor<B> {
 /// `look` makes, asking `host` for what it cannot do itself. Each is called
 /// once, on the first render.
 ///
-/// The component must be under a [`unit::UnitRoot`] with `keys: Keys::Host`:
-/// the editor's controls are unit's, its picker and prompts are drawn in the
-/// root's overlay, and the host hands the window's keys to the editor, which
-/// offers each to the page's controls first.
+/// The component must be under a [`unit::UnitRoot`](fn@unit::UnitRoot) with
+/// `keys: Keys::Host`: the editor's controls are unit's, its picker and
+/// prompts are drawn in the root's overlay, and the host hands the window's
+/// keys to the editor, which offers each to the page's controls first.
 ///
 /// The model is put in the page projection, its inline budget sized to the
 /// window, and opened at the first page that says something.
@@ -994,6 +994,14 @@ mod tests {
             Geometry::of(3000.0, 600.0, &look, 1).column(),
             Sizes::BASE.column_max
         );
+    }
+
+    #[test]
+    fn two_panes_begin_at_the_width_the_swift_host_says() {
+        let swift =
+            include_str!("../../../packages/flower-swift/Sources/FlowerPagesUI/FlowerPages.swift");
+        let said = format!("let twoPaneMinWidth: CGFloat = {TWO_PANE_MIN}\n");
+        assert!(swift.contains(&said), "no `{}`", said.trim());
     }
 
     #[test]

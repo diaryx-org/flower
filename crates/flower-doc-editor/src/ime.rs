@@ -20,6 +20,7 @@
 //! puts it in the frame like any other text, wrapped and hit-tested with the
 //! rest, and underlined by the `composing` mark.
 
+use dioxus_native::winit::window::ImeSurroundingText;
 use flower_doc::Doc;
 
 /// The open composition, if any.
@@ -137,7 +138,7 @@ pub fn surrounding(doc: &Doc, composer: &Composer) -> Option<(String, usize, usi
     if composer.marked.is_some() {
         return None;
     }
-    const MAX: usize = 4000;
+    const MAX: usize = ImeSurroundingText::MAX_TEXT_BYTES;
     let src = &doc.source;
     let caret = doc.caret.min(src.len());
     let mut start = src[..caret].rfind('\n').map_or(0, |i| i + 1);

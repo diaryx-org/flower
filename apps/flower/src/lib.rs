@@ -11,7 +11,7 @@
 //! every platform: a document's toolbar, editor and status line ([`page`],
 //! [`toolbar`]), its context menu and Link prompt ([`context`]), and the
 //! Settings window ([`prefs`]) — their menus and dialogs
-//! [`unit`]'s, drawn in the page. What a platform does its own way
+//! [`unit`](mod@unit)'s, drawn in the page. What a platform does its own way
 //! is [`platform`]'s: the document system, the menu bar, the spelling
 //! checker, Look Up, the clipboard and the print panel.
 //!
@@ -27,11 +27,11 @@
 //! - [`pdf`]: Export as PDF and Print, set by twig-export; the same pages
 //!   beside the editor, as it is edited, or in its place, edited on the
 //!   page, are flower-pages's ([`flower_pages`]), which [`pages`] hosts.
-//!   [`templates`]: installing more templates to set them in; [`typeset`]:
+//!   [`templates`]: installing more templates to set them in; `typeset`:
 //!   where one not twig-export's own is set, in another process.
 //!
 //! In a browser tab the app is this library too: `platform/web` is the tab's
-//! platform, and the page (`apps/flower-web`) starts it with [`start`].
+//! platform, and the page (`apps/flower-web`) starts it with `start`.
 //!
 //! `FLOWER_TRACE=1` logs keys, pointer events and repaint timings to stderr;
 //! `FLOWER_OUTLINE=1` outlines every visual line and run.

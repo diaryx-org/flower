@@ -3,12 +3,11 @@
 //! keeps for each, through which the window's events and the menus'
 //! commands reach the editor.
 //!
-//! A document's page is the toolbar (`toolbar.rs`) over the editor, whose
-//! box ([`flower_doc_editor::Bounds`]) starts below it, all under unit's root
-//! ([`unit::UnitRoot`]), whose overlay is over both for its menus and
-//! dialogs. Where
-//! the platform's title bar is transparent over the page, the toolbar's
-//! band runs up behind it (`platform::title_bar`).
+//! A document's page is the toolbar (`toolbar.rs`) over the editor, whose box
+//! ([`flower_doc_editor::Bounds`]) starts below it, all under unit's root
+//! ([`unit::UnitRoot`](fn@unit::UnitRoot)), whose overlay is over both for its
+//! menus and dialogs. Where the platform's title bar is transparent over the
+//! page, the toolbar's band runs up behind it (`platform::title_bar`).
 //!
 //! With the PDF preview shown, the editor has the window's left half and
 //! the pages its right; in the page view the pages are over the editor,

@@ -357,10 +357,11 @@ impl FigBackend {
 /// A contract suite any [`Backend`] implementation can run against [`EditOp`]'s
 /// documented guarantees.
 ///
-/// A trait with one implementation has no contract, only a behavior; the second
-/// implementation is where the two silently part ways. This is the check that
-/// catches that — a prov backend, an embed backend, or anything else built later
-/// runs [`check`] in its own test module and finds out where it drifted.
+/// A trait with one implementation has no contract, only a behavior; the
+/// second implementation is where the two silently part ways. This is the
+/// check that catches that — a prov backend, an embed backend, or anything
+/// else built later runs [`check`](conformance::check) in its own test module
+/// and finds out where it drifted.
 ///
 /// It asserts only what [`EditOp`] actually promises: the two cases documented as
 /// unspecified there are not probed, so a backend is free to differ on them.

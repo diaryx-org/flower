@@ -82,7 +82,7 @@ pub fn resolve(dest: &str, doc_dir: Option<&Path>) -> Option<PathBuf> {
 }
 
 /// `%XX` escapes decoded; anything malformed is kept as written.
-fn percent_decode(s: &str) -> String {
+pub(crate) fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;

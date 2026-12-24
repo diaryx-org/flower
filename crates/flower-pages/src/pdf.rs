@@ -202,7 +202,7 @@ fn page_breaks(reflow: bool) -> Vec<Rule> {
 /// colour, a superscript, a subscript), and a block's alignment, as flower
 /// writes it (`text-align` in its `style`) and as flower 0.2 did (a `class`
 /// token). The highlights are the editor's (`flower-doc-editor`'s
-/// `--flower-mark` inks), in light ink or dark.
+/// `--flower-mark` inks, which a test holds these to), in light ink or dark.
 fn rules(dark: bool) -> Vec<Rule> {
     use twig_export::style::{Align, RawTypst};
     let rule = |select: &str, style: Style| Rule {
@@ -328,6 +328,39 @@ mod tests {
             std::fs::write(out, &pdf).unwrap();
         }
         assert!(pdf.len() > 5_000, "{} bytes", pdf.len());
+    }
+
+    /// A highlight is the same colour printed as it is in the editor: each of
+    /// the seven inks, in light and in dark, against the stylesheet's.
+    #[test]
+    fn a_highlight_prints_in_the_editors_ink() {
+        let css = flower_doc_editor::stylesheet(&Default::default());
+        let (light, dark) = css
+            .split_once("@media (prefers-color-scheme: dark)")
+            .expect("a dark palette");
+        for (dark, css) in [(false, light), (true, dark)] {
+            let mut inks = 0;
+            for rule in rules(dark) {
+                let Some(define) = rule.style.raw.and_then(|raw| raw.preamble) else {
+                    continue;
+                };
+                let Some((name, fill)) = define
+                    .strip_prefix("#let flower-mark-")
+                    .and_then(|d| d.split_once(" = highlight.with(fill: rgb("))
+                else {
+                    continue;
+                };
+                let rgb = fill.strip_suffix(", 28%))").expect("a wash at 28%");
+                let ink = match name {
+                    "yellow" => String::new(),
+                    _ => format!("-{name}"),
+                };
+                let said = format!("--flower-mark{ink}: rgba({rgb}, 0.28);");
+                assert!(css.contains(&said), "dark: {dark}, no `{said}`");
+                inks += 1;
+            }
+            assert_eq!(inks, 7);
+        }
     }
 
     /// A run longer than a line with nowhere to break stays on the page.

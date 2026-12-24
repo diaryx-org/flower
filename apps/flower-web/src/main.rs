@@ -5,7 +5,7 @@
 //! A binary rather than a library because off the web it is one (below); in
 //! the page `main` has nothing to do, and the page calls `start`.
 //!
-//! Off the web it writes the page's fonts ([`fonts`]), into the folder it is
+//! Off the web it writes the page's fonts (`fonts`), into the folder it is
 //! given.
 
 #[cfg(not(target_arch = "wasm32"))]

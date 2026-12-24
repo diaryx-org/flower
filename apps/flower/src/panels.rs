@@ -1,6 +1,6 @@
 //! The panels a template puts over a document's window: what it asks of the
 //! document ([`Details`]), written into the frontmatter for the person, and
-//! Typst Universe's templates, searched and installed ([`Universe`]).
+//! Typst Universe's templates, searched and installed (`Universe`).
 
 use dioxus::prelude::*;
 use unit::{Callout, Modal, TextField, Tone};

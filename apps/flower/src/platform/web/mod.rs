@@ -19,7 +19,7 @@
 //! - **Faces**: a browser shows Blitz no system font, so the page brings its
 //!   own, and the editor, Blitz and SVG text are all given the same files
 //!   ([`start_in_page`]).
-//! - [`print`]: a PDF, downloaded.
+//! - [`print`](mod@print): a PDF, downloaded.
 //! - The settings, in `localStorage` ([`defaults`]). No spelling checker
 //!   and no dictionary: the desktop's answers ([`spelling`], [`lookup`]).
 

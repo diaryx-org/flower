@@ -12,12 +12,12 @@
 //! edit — and this draws it and hands it intents, as the other frontends do.
 //!
 //! A host makes an [`Editor`] with [`use_editor`] in a component under a
-//! [`unit::UnitRoot`] with `keys: Keys::Host`, puts [`FlowerPages`] (or
-//! [`Editor::render`]) in its page, and hands the editor the window's events
-//! ([`Editor::key`] through [`pressed`], and [`Editor::window_event`]). What
-//! the editor cannot do by itself it asks of the host's [`Host`]: Save, Save
-//! As and the zoom ([`Request`]), the clipboard, and a word after every
-//! repaint.
+//! [`unit::UnitRoot`](fn@unit::UnitRoot) with `keys: Keys::Host`, puts
+//! [`FlowerPages`] (or [`Editor::render`]) in its page, and hands the editor
+//! the window's events ([`Editor::key`] through [`pressed`], and
+//! [`Editor::window_event`]). What the editor cannot do by itself it asks of
+//! the host's [`Host`]: Save, Save As and the zoom ([`Request`]), the
+//! clipboard, and a word after every repaint.
 //!
 //! Where to look:
 //!

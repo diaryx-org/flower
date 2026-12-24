@@ -24,7 +24,8 @@ use std::path::{Path, PathBuf};
 
 const TARGET: &str = "aarch64-apple-ios";
 const BUNDLE_ID: &str = "org.diaryx.flower";
-/// The oldest iOS it runs on: `ios/Info.plist`'s MinimumOSVersion.
+/// The oldest iOS it runs on: `ios/Info.plist`'s MinimumOSVersion, which a
+/// test holds it to.
 const MINIMUM: &str = "17.0";
 
 #[derive(clap::Args)]
@@ -246,6 +247,17 @@ fn build(debug: bool, sdk: &Sdk, work: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_oldest_ios_is_the_bundles() {
+        let plist = std::fs::read_to_string(root().join("apps/flower/ios/Info.plist")).unwrap();
+        let (_, after) = plist.split_once("<key>MinimumOSVersion</key>").unwrap();
+        assert!(
+            after
+                .trim_start()
+                .starts_with(&format!("<string>{MINIMUM}</string>"))
+        );
+    }
 
     #[test]
     fn the_newest_sdk_is_by_number_and_the_unversioned_name_is_none() {

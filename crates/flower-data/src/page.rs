@@ -775,10 +775,10 @@ fn flow_without(v: &Value, budget: usize, omit: &str) -> Option<String> {
 /// Two root-scoped key sets shape the result, and they are root-scoped in the
 /// same sense but not in the same way:
 ///
-/// - `hidden_top_level` is the hiding [`tree::build_rows`] honors (an embedder's
-///   managed keys), applied only when `focus` *is* the root — a hidden key
-///   produces no item, and a nested key that happens to share a hidden name is
-///   untouched.
+/// - `hidden_top_level` is the hiding [`build_rows`](crate::tree::build_rows)
+///   honors (an embedder's managed keys), applied only when `focus` *is* the
+///   root — a hidden key produces no item, and a nested key that happens to
+///   share a hidden name is untouched.
 /// - `demoted_top_level` marks a key's whole **subtree**
 ///   ([`PageItem::demoted`]), so it applies at every focus: the items of a
 ///   demoted container's page are demoted, and so is the page

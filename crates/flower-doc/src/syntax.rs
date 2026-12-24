@@ -30,7 +30,7 @@
 //! # Where the grammars are
 //!
 //! In the program; or, with the `syntax-fetched` feature, given to it once a
-//! document wants them ([`wants`], [`supply`]), since a web page would
+//! document wants them (`wants`, `supply`), since a web page would
 //! otherwise bring a megabyte of them to show a document with no code.
 //!
 //! # What it costs

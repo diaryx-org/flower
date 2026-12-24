@@ -474,7 +474,8 @@ impl Doc {
         }
     }
 
-    /// The sticky-mark delta that is live right now: the marks armed by [`toggle`]
+    /// The sticky-mark delta that is live right now: the marks armed by
+    /// [`toggle`](Self::toggle)
     /// at a collapsed caret, but only while the caret still stands where they
     /// were armed and nothing is selected. Empty otherwise, so a stale delta
     /// never styles text it wasn't meant for.

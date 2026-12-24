@@ -436,9 +436,9 @@ pub struct FootnoteDef {
     pub offset: Option<usize>,
 }
 
-/// twig's cap on retained undo steps (`MAX_UNDO` in its splicer), which
-/// [`Doc::can_undo`]'s count follows: past it twig drops the oldest step.
-const UNDO_CAP: usize = 200;
+/// twig's cap on retained undo steps, which [`Doc::can_undo`]'s count follows:
+/// past it twig drops the oldest step.
+const UNDO_CAP: usize = twig::ast::splicer::MAX_UNDO;
 
 /// An open [`Doc::begin_undo_group`]: how deeply it is nested, and whether an
 /// edit made inside it has put its one step on the history yet.

@@ -27,7 +27,7 @@ pub fn load_image(path: &Path) -> Option<image::DynamicImage> {
 /// the document, resvg paints it onto a tiny-skia pixmap, and we hand the pixels
 /// back as an `RgbaImage` the rest of the pipeline treats like any decoded
 /// raster. We render at a fixed target resolution (scaling the SVG's own size so
-/// its longer side is ~[`SVG_TARGET_PX`]) rather than its intrinsic size: an SVG
+/// its longer side is ~`SVG_TARGET_PX`) rather than its intrinsic size: an SVG
 /// may declare a tiny viewport, and rasterizing that small would leave the
 /// consumer upscaling a blurry thumbnail. System fonts are loaded so an SVG that
 /// draws real `<text>` (not outlined paths) still renders its glyphs.

@@ -134,8 +134,9 @@ pub struct Look {
     /// What the status line shows, if there is one.
     pub status: Status,
     /// Whether a scroll bar runs down the box's right edge
-    /// ([`unit::ScrollBar`]): not where the editor is drawn in a terminal's
-    /// cells, which a bar a few pixels wide does not fit.
+    /// ([`unit::ScrollBar`](fn@unit::ScrollBar)): not where the editor is
+    /// drawn in a terminal's cells, which a bar a few pixels wide does not
+    /// fit.
     pub scroll_bar: bool,
 }
 

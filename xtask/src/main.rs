@@ -15,6 +15,8 @@
 //!
 //! [cargo-xtask]: https://github.com/matklad/cargo-xtask
 
+#[cfg(test)]
+mod comments;
 mod ios;
 mod isolation;
 mod mac;

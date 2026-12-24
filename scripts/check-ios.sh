@@ -4,6 +4,7 @@
 # wherever the gate runs.
 #
 #     scripts/check-ios.sh                 # clippy, warnings denied
+#     scripts/check-ios.sh doc             # the links its comments make to code
 #     scripts/check-ios.sh check           # any other cargo command
 #
 # Nothing is linked. The C a few crates compile wants Apple's SDK, so it goes
@@ -35,9 +36,11 @@ chmod +x "$fake/cc" "$fake/ar"
 
 export SDKROOT=$fake/sdk IPHONEOS_DEPLOYMENT_TARGET=17.0
 command=${1:-clippy}
-args=(-p flower-app --all-targets --target aarch64-apple-ios
+args=(-p flower-app --target aarch64-apple-ios
     --config "env.CC_aarch64_apple_ios.value=\"$fake/cc\""
     --config "env.CXX_aarch64_apple_ios.value=\"$fake/cc\""
     --config "env.AR_aarch64_apple_ios.value=\"$fake/ar\"")
+[[ $command == doc ]] && exec "$root/scripts/check-doc-links.sh" "${args[@]}"
+args+=(--all-targets)
 [[ $command == clippy ]] && args+=(-- -D warnings)
 exec "$root/scripts/cargo.sh" "$command" "${args[@]}"

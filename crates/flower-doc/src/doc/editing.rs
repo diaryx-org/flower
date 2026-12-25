@@ -638,9 +638,15 @@ impl Doc {
     }
 
     /// Wrap `[s, e)` in `kind` via twig and return the byte span the *content*
-    /// (not the delimiters) occupies afterwards. Markdown/Djot inline delimiters
-    /// are symmetric (`**`…`**`, `_`…`_`, `` ` ``…`` ` ``), so the bytes twig
-    /// added split evenly around the content — half the growth on each side.
+    /// (not the delimiters) occupies afterwards.
+    ///
+    /// Read off the run twig wrote, not worked out from how much the source
+    /// grew: the two delimiters are the same length only in some spellings.
+    /// `**`…`**` splits evenly around its content, but `<u>`…`</u>` and
+    /// `<strong>`…`</strong>` close with one byte more than they open, and
+    /// halving the growth put the content's end one byte inside the closing
+    /// tag — so the caret the typing path leaves there wrote the next character
+    /// into the tag itself: `x` then `y` under ⌘U was `<u>x<y/u>`.
     fn wrap_span(&mut self, s: usize, e: usize, kind: InlineKind) -> (usize, usize) {
         // The read-only gate — this door reaches twig without the splice.
         if self.read_only {
@@ -651,15 +657,41 @@ impl Doc {
                 self.last_edit_kind = None;
                 self.refresh();
                 self.dirty = self.source != self.clean_source;
-                let added = (change.new.end - change.new.start).saturating_sub(e - s);
-                let half = added / 2;
-                (change.new.start + half, change.new.end - half)
+                self.wrapped_content(&change.new, e - s, kind)
             }
             // Unsupported here (e.g. mark on Markdown): leave the text unwrapped
             // rather than lose the keystroke.
             Err(e2) => {
                 self.status = Some(format!("{kind:?}: {e2}"));
                 (s, e)
+            }
+        }
+    }
+
+    /// The interior of the `kind` run that the wrap which rewrote `new` made
+    /// around `len` bytes of content: the innermost such run standing at the
+    /// start of the rewritten range. A run that cannot be found (an empty one
+    /// some formats don't parse as a run at all) falls back to splitting the
+    /// growth evenly, which is right for every symmetric spelling.
+    fn wrapped_content(
+        &mut self,
+        new: &std::ops::Range<usize>,
+        len: usize,
+        kind: InlineKind,
+    ) -> (usize, usize) {
+        let found = self
+            .editor
+            .ancestors_at(new.start.min(self.source.len()))
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|m| inline_kind(&m.kind) == Some(kind))
+            .filter_map(|m| m.content_span)
+            .rfind(|c| c.len() == len && new.start <= c.start && c.end <= new.end);
+        match found {
+            Some(c) => (c.start, c.end),
+            None => {
+                let half = (new.end - new.start).saturating_sub(len) / 2;
+                (new.start + half, new.end - half)
             }
         }
     }

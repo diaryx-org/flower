@@ -29,6 +29,7 @@ mod tasks;
 mod typing;
 mod verse;
 mod view_parity;
+mod wrap_marks;
 
 /// A document open in `view`. WYSIWYG motion reads the visual map, which the
 /// renderer stamps each frame, so the map is built here too — a WYSIWYG doc

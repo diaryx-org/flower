@@ -237,6 +237,20 @@ fn a_djot_code_span_nothing_closes_ends_at_its_last_character() {
     d.place_caret(d.source.len() - 1, false);
     d.insert(" ");
     assert_eq!(d.source, "a `b👩 \n");
+    // Two backticks do not close one: they are its last characters.
+    let mut d = redraws(Format::Djot, "a `b``\n", 0, |_| {});
+    assert!(d.vmap.rows[0].mark_ends.is_empty());
+    d.place_caret(d.source.len() - 1, false);
+    d.insert(" ");
+    assert_eq!(d.source, "a `b`` \n");
+}
+
+#[test]
+fn a_djot_code_span_nothing_closes_keeps_its_fence_when_it_empties() {
+    let mut d = redraws(Format::Djot, "a `b\n", 0, |_| {});
+    d.place_caret(4, false);
+    d.backspace();
+    assert_eq!(d.source, "a `\n");
 }
 
 #[test]

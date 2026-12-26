@@ -1,10 +1,16 @@
 ---
-status: open
+status: done
 created: 2026-12-26
 updated: 2026-12-26
-part_of: '[Tasks](/docs/tasks/tasks.md)'
+part_of: '[Closed tasks](/docs/tasks/closed/closed.md)'
 ---
 # twig ends an unclosed Djot code span's content a byte early
+
+**Status.** Done. twig 7.1.1 ends the content where the span ends (`0bb7c2e`
+there), and the guards are gone. They had also missed a span whose last
+characters are backticks that do not close it, `` `b`` ``. One check stays, in
+`mark_edge_fix` (`doc/splice.rs`): emptying a code span takes its two fences
+with it, and one that nothing closes has only the one.
 
 **Where.** twig's `twig-djot` (7.1.0), with a guard in `crates/flower-doc`:
 `is_unclosed_code` in `doc/text.rs`, and `inline_verbatim` in

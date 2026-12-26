@@ -335,21 +335,12 @@ impl Builder<'_> {
         let style = base.role(Role::Code);
         let text = node.text.as_deref().unwrap_or("");
         let content = at..node.content_span.as_ref().map_or(node.span.end, |c| c.end);
-        // A Djot span nothing closes runs to the end of its paragraph, and twig
-        // ends its content a byte short of that, as if a fence were there. Its
-        // text says otherwise, and it has no closing fence to draw or to stand
-        // in front of: that byte is its last character's.
-        let unclosed = at..node.span.end;
-        let closed = verbatim_lines(text, self.source, &content).is_some()
-            || verbatim_lines(text, self.source, &unclosed).is_none();
-        let content = if closed { content } else { unclosed };
         let show = show.then(|| self.delims(id)).flatten();
         if let Some((open, _)) = &show {
             self.push_delim(out, open, style);
         }
         push_verbatim_text(out, text, content, self.source, style);
         match &show {
-            _ if !closed => {}
             Some((_, close)) => self.push_delim(out, close, style),
             None => self.note_mark_end(id),
         }

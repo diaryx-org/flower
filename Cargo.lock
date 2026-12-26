@@ -8402,9 +8402,9 @@ dependencies = [
 
 [[package]]
 name = "twig-asciidoc"
-version = "7.0.1"
+version = "7.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "075856ebd644dc7abb8c8fd2ad199e0fc44b9331e9426a805eb5c70ce97bd8a6"
+checksum = "89c6bdfc1cb381e0046e8a7f18ca6ece7a378f9c9465d282d50ffb8efdd7a96e"
 dependencies = [
  "twig-doc",
  "twig-kit",
@@ -8412,9 +8412,9 @@ dependencies = [
 
 [[package]]
 name = "twig-djot"
-version = "7.0.1"
+version = "7.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5606570618edb3234c7f20d144aed096ff350644cdbe34a265fe666f80bddcc7"
+checksum = "5509c6bfb71e593e9a98a97fe10465483ebd73464f0d9a55e4a8f102f845e0c0"
 dependencies = [
  "twig-doc",
  "twig-kit",
@@ -8422,9 +8422,9 @@ dependencies = [
 
 [[package]]
 name = "twig-doc"
-version = "7.0.1"
+version = "7.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c55e1e8871038b20ea37098a15edbd44dfdf297090f9c509b385ef25c1d53605"
+checksum = "ebfa94e0034486b2d4aa6a9f4ffd6e48e47ec56d23c49b83a1442c20d4a54a7c"
 dependencies = [
  "twig-kit",
 ]
@@ -8462,9 +8462,9 @@ dependencies = [
 
 [[package]]
 name = "twig-html"
-version = "7.0.1"
+version = "7.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01dc749119284588091028a1fe9d535b3fc5648e77982b502be14a7276bf5955"
+checksum = "28ccecdb617d0fe7d85a1c5f998cf84b6fa8f1dee10abc6aa229002fe1d86aa7"
 dependencies = [
  "twig-doc",
  "twig-kit",
@@ -8472,15 +8472,15 @@ dependencies = [
 
 [[package]]
 name = "twig-kit"
-version = "7.0.1"
+version = "7.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "767e9b10fae1f5852441310a1f1951eecf4ec9cbf9c31103e4cedf0f6ef275cf"
+checksum = "c9cd4a36b6a295d94b25f8fc8de584a2809451f6130e6c7a26290d656d3cd992"
 
 [[package]]
 name = "twig-markdown"
-version = "7.0.1"
+version = "7.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fa7c15e13054e1d494c93ff7cb0cd7729c8c1f2543ce8cc0c889de4931ee989"
+checksum = "90f4b5f8b5f7002e6f6f0cc01a435b3250af324fea7242d133cd624a8ea84b2a"
 dependencies = [
  "twig-doc",
  "twig-html",
@@ -8489,9 +8489,9 @@ dependencies = [
 
 [[package]]
 name = "twig-xml"
-version = "7.0.1"
+version = "7.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bdb3062fcb2b837099b9d2b50595cf3a8e9f663f029e46d4440e209ca8ad421b"
+checksum = "fb3b8f48281fe41d18fb15d877e5e578210de54babdd2aafb680f1c7525393f3"
 dependencies = [
  "twig-doc",
  "twig-kit",

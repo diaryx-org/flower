@@ -31,7 +31,9 @@ readme = "README.md"
 # and it would bring fig's YAML, TOML, JSON and figl parsers with it.
 twig-doc = { version = "7", default-features = false }
 twig-markdown = "7"
-twig-djot = "7"
+# 7.1.1 ends an unclosed code span's content where the span ends, which
+# flower-doc relies on.
+twig-djot = "7.1.1"
 twig-html = "7"
 twig-asciidoc = "7"
 twig-xml = "7"

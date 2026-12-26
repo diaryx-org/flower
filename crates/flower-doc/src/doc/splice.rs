@@ -253,13 +253,15 @@ impl Doc {
             .ancestors_at(start)
             .unwrap_or_default()
             .into_iter()
-            // Nothing closes it, so nothing stands against its text's end.
-            .filter(|m| !is_unclosed_code(&m.kind, &m.span, &self.source))
             .filter_map(|m| {
                 let kind = inline_kind(&m.kind)?;
                 let content = m.content_span.clone()?;
                 Some((kind, m.span.clone(), content))
             })
+            // A Djot code span nothing closes has no delimiter at its text's
+            // end for whitespace to stand against, and its one fence is not
+            // half of a pair to take away with its last character.
+            .filter(|(k, span, c)| *k != InlineKind::Verbatim || c.end < span.end)
             .collect();
         // The innermost run whose *content* holds the whole edit: the one whose
         // text is being changed, rather than one the edit merely sits under.

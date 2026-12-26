@@ -46,6 +46,7 @@ contents:
 - '[Ctrl+Z under Gboard undoes the keyboard''s text, not leaf''s step](/docs/tasks/closed/ctrl-z-under-gboard.md)'
 - '[`can_undo` counts edits, and twig counts steps](/docs/tasks/closed/can-undo-counts-edits-not-steps.md)'
 - '[Typst sets in a host''s own fonts](/docs/tasks/closed/typst-sets-in-a-hosts-own-fonts.md)'
+- '[twig ends an unclosed Djot code span a byte early](/docs/tasks/closed/twig-ends-an-unclosed-djot-code-span-a-byte-early.md)'
 ---
 
 # Closed tasks

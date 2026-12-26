@@ -134,18 +134,31 @@ impl PagesView {
     /// bars over it: a bar shown or hidden over an area of the same size
     /// changes how far the pages scroll.
     pub fn fitted(&self) -> bool {
-        self.scroll.view == (self.width, self.height()) && self.scroll.slack == self.under
+        self.scroll.view == (self.width, self.height()) && self.scroll.slack == self.slack()
+    }
+
+    /// How far past the pages' end the view scrolls: clear of the host's
+    /// bars, and, where the document is edited, on until its end is in the
+    /// middle of what they leave, as the editor's own rows scroll. A
+    /// preview only read stops at its end.
+    fn slack(&self) -> f64 {
+        let room = if self.editing {
+            (self.height() - self.under).max(0.0) / 2.0
+        } else {
+            0.0
+        };
+        self.under + room
     }
 
     /// Bring the scroll up to date with the view's size and the pages', and
     /// keep it within them.
     pub fn fit(&mut self) {
         let spread = self.spread();
-        let height = self.height();
+        let (height, slack) = (self.height(), self.slack());
         let s = &mut self.scroll;
         s.view = (self.width, height);
         s.content = (self.width, spread.height);
-        s.slack = self.under;
+        s.slack = slack;
         s.zooms = ZOOMS;
         s.zoom = s.zoom.clamp(ZOOMS.0, ZOOMS.1);
         s.clamp();
@@ -814,5 +827,48 @@ mod tests {
         let (_, (_, after)) = v.scroll.range();
         assert_eq!(after, bare);
         assert_eq!(v.scroll.y, bare);
+    }
+
+    /// Edited, the pages scroll on until their end is in the middle of what
+    /// the host's bars leave of the view, and the scroll bar agrees; a
+    /// preview stops at its end, and a document that ends above the middle
+    /// does not scroll.
+    #[test]
+    fn the_end_of_an_edited_document_scrolls_to_the_middle() {
+        let sheet = |height| Sheet {
+            width: 600.0,
+            height,
+        };
+        for reflow in [false, true] {
+            for under in [0.0, 80.0] {
+                let mut v = PagesView {
+                    width: 640.0,
+                    sheets: vec![sheet(800.0)],
+                    editing: true,
+                    reflow,
+                    under,
+                    ..PagesView::default()
+                };
+                v.floor = 500.0;
+                v.fit();
+                assert!(v.fitted());
+                let end = v.spread().height * v.scroll.zoom;
+                let (_, (_, last)) = v.scroll.range();
+                assert_eq!(end - last, (500.0 - under) / 2.0);
+                assert_eq!(v.bar_scroll().range(), v.scroll.range());
+
+                // Shown as a preview, it is out of date until fitted again.
+                v.scroll.y = last;
+                v.editing = false;
+                assert!(!v.fitted());
+                v.fit();
+                assert_eq!(end - v.scroll.y, 500.0 - under);
+
+                v.editing = true;
+                v.sheets = vec![sheet(100.0)];
+                v.fit();
+                assert_eq!(v.scroll.range().1, (0.0, 0.0));
+            }
+        }
     }
 }

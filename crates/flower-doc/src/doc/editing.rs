@@ -2,6 +2,7 @@
 //! pending inline marks a typed character picks up and IME composition.
 
 use super::*;
+use crate::carry::{Splice, carry};
 
 impl Doc {
     // ── editing ──────────────────────────────────────────────────────────────
@@ -121,22 +122,17 @@ impl Doc {
         before: usize,
     ) {
         let (pending_marks, pending_at) = pending;
-        let delta = self.source.len() as isize - before as isize;
-        let new_end = (end as isize + delta).max(start as isize) as usize;
-        // A place after the range moves with it, one inside it goes to the end
-        // of what replaced it, and one before it stays.
-        fn shift(p: usize, start: usize, end: usize, new_end: usize, delta: isize) -> usize {
-            if p >= end {
-                (p as isize + delta).max(0) as usize
-            } else if p > start {
-                new_end
-            } else {
-                p
-            }
-        }
-        self.caret = shift(caret, start, end, new_end, delta);
+        // What the edit left of the text around the range is what was there
+        // before, so the rest of it is what the range gave way to.
+        let around = before - (end - start);
+        let splice = [Splice {
+            start,
+            end,
+            inserted: self.source.len().saturating_sub(around),
+        }];
+        self.caret = carry(caret, &splice);
         self.anchor = anchor
-            .map(|a| shift(a, start, end, new_end, delta))
+            .map(|a| carry(a, &splice))
             .filter(|&a| a != self.caret);
         if pending_at == Some(caret) {
             self.pending_marks = pending_marks;

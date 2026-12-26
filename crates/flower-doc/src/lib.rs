@@ -27,6 +27,7 @@
 //! offset⇄position mapping — the split is what lets one reuse the hard parts
 //! instead of re-deriving them.
 
+mod carry;
 pub mod counts;
 pub mod doc;
 pub mod format;

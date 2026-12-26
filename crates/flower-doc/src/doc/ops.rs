@@ -9,6 +9,7 @@
 //! that holds the same text applies it with [`twig::Op::apply`].
 
 use super::*;
+use crate::carry::{Change, carry, splices};
 
 impl Doc {
     /// Every change to the text since the last call, or since the document
@@ -73,7 +74,7 @@ impl Doc {
         self.refresh();
         self.dirty = self.source != self.clean_source;
         self.status = None;
-        let splices = splices(ops);
+        let splices = splices(&changes(ops));
         self.caret = carry(caret, &splices);
         self.anchor = anchor
             .map(|a| carry(a, &splices))
@@ -92,54 +93,13 @@ impl Doc {
     }
 }
 
-/// The places `ops` change, in order, as `(start, end, inserted)`: the bytes
-/// `[start, end)` of the text they read gave way to `inserted` bytes.
-pub(super) fn splices(ops: &[Op]) -> Vec<(usize, usize, usize)> {
-    let mut out: Vec<(usize, usize, usize)> = Vec::new();
-    let mut at = 0;
-    let mut open = false;
-    for op in ops {
-        match op {
-            Op::Retain(n) => {
-                at += n;
-                open = false;
-                continue;
-            }
-            Op::Insert(t) if t.is_empty() => continue,
-            Op::Delete(0) => continue,
-            _ => {}
-        }
-        if !open {
-            out.push((at, at, 0));
-            open = true;
-        }
-        let last = out.last_mut().expect("opened above");
-        match op {
-            Op::Insert(t) => last.2 += t.len(),
-            Op::Delete(n) => {
-                at += n;
-                last.1 = at;
-            }
-            Op::Retain(_) => unreachable!(),
-        }
-    }
-    out
-}
-
-/// Where offset `p` of the text before `splices` lands after them: past each
-/// one that ends at or before it, moved by it; inside one, at the end of what
-/// replaced it; otherwise where it was. One splice moves a place exactly as
-/// [`Doc::substitute`] moves the caret.
-pub(super) fn carry(p: usize, splices: &[(usize, usize, usize)]) -> usize {
-    let mut delta: isize = 0;
-    for &(start, end, inserted) in splices {
-        if p >= end {
-            delta += inserted as isize - (end - start) as isize;
-        } else if p > start {
-            return (start as isize + delta) as usize + inserted;
-        } else {
-            break;
-        }
-    }
-    (p as isize + delta).max(0) as usize
+/// `ops` as [`carry`](crate::carry) reads them, an insert's bytes counted.
+pub(super) fn changes(ops: &[Op]) -> Vec<Change> {
+    ops.iter()
+        .map(|op| match op {
+            Op::Retain(n) => Change::Keep(*n),
+            Op::Insert(t) => Change::Write(t.len()),
+            Op::Delete(n) => Change::Drop(*n),
+        })
+        .collect()
 }

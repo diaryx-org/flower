@@ -46,7 +46,7 @@ tag_starts
 # installed (one build store for every checkout, the one unit and diaryx
 # build in), cargo where it is not, as on a spindle.
 #
-# Every job but the first compiles Blitz and wgpu: the workspace is one, on
+# Every job but the first two compiles Blitz and wgpu: the workspace is one, on
 # Dioxus's native renderer. fontique, under Blitz's text, links fontconfig on
 # Linux; wayland is dlopened and the image has OpenSSL, so fontconfig is all
 # such a job installs.
@@ -62,6 +62,15 @@ job
 > > run = scripts/cargo.sh fmt --all --check
 > > runner
 > > > components = rustfmt
+> > > builds = false
+> *
+> > # Verus over what carries the caret through an edit
+> > # (crates/flower-doc/src/carry.rs): it does what it is specified to, for
+> > # every input. Seconds, and no cargo build.
+> > id = proofs
+> > name = Proofs
+> > run = scripts/proofs.sh
+> > runner
 > > > builds = false
 > *
 > > # Warnings are errors here because they are errors in review — a lint that

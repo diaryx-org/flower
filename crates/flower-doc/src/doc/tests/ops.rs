@@ -137,7 +137,8 @@ fn a_reload_is_the_ops_of_what_changed_and_not_the_whole_file() {
 
 #[test]
 fn carry_moves_a_place_past_changes_before_it_only() {
-    use crate::doc::ops::{carry, splices};
+    use crate::carry::{Splice, carry, splices};
+    use crate::doc::ops::changes;
     let ops = [
         Op::Retain(2),
         Op::Insert("xx".into()),
@@ -145,8 +146,13 @@ fn carry_moves_a_place_past_changes_before_it_only() {
         Op::Retain(3),
         Op::Insert("y".into()),
     ];
-    let s = splices(&ops);
-    assert_eq!(s, vec![(2, 3, 2), (6, 6, 1)]);
+    let s = splices(&changes(&ops));
+    let splice = |start, end, inserted| Splice {
+        start,
+        end,
+        inserted,
+    };
+    assert_eq!(s, vec![splice(2, 3, 2), splice(6, 6, 1)]);
     assert_eq!(carry(1, &s), 1); // before both
     assert_eq!(carry(2, &s), 2); // at the first's start: stays
     assert_eq!(carry(3, &s), 4); // at its end: moves with it

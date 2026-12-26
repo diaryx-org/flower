@@ -28,12 +28,25 @@ request: a file per job in `.tangled/workflows/`, each running `ship ci <id>`.
 
 ## The gate
 
-`ship ci` is the gate: rustfmt, clippy with warnings denied, the links
-comments make to code (`scripts/check-doc-links.sh`), the workspace's
-tests, each crate checked alone (`forge xtask package-isolation`), the Swift
-binding against `crates/flower-ffi`, the web host linted for
-`wasm32-unknown-unknown`, and the app linted for `aarch64-apple-ios`. `ship ci <id>` runs one job, `ship ci --list` names
-them, and `.config/ship.figl` is where they are written.
+`ship ci` is the gate: rustfmt, the proofs (`scripts/proofs.sh`), clippy with
+warnings denied, the links comments make to code
+(`scripts/check-doc-links.sh`), the workspace's tests, each crate checked
+alone (`forge xtask package-isolation`), the Swift binding against
+`crates/flower-ffi`, the web host linted for `wasm32-unknown-unknown`, and the
+app linted for `aarch64-apple-ios`. `ship ci <id>` runs one job,
+`ship ci --list` names them, and `.config/ship.figl` is where they are written.
+
+## Proofs
+
+`crates/flower-doc/src/carry.rs`, which moves the caret and the selection
+through an edit made elsewhere, is proved with
+[Verus](https://github.com/verus-lang/verus): each function carries its
+specification in a `verus_spec` attribute, and the model and the laws are in
+`carry_proof.rs` beside it, behind a cfg an ordinary build never sets.
+`scripts/proofs.sh` (`ship ci proofs`) checks them in seconds. A change to
+that file has to verify. Change a specification only when what the function
+promises has changed. No `assume`, `admit` or `external_body`: the script
+refuses them.
 
 ## Building with Forge
 

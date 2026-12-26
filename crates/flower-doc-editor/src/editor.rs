@@ -305,6 +305,8 @@ pub struct Signals {
     pub origin: Signal<(f64, f64)>,
     /// How far the page stands off sideways under a finger turning it.
     pub slide: Signal<f64>,
+    /// Whether this is its window's live editor; see [`Editor::set_live`].
+    pub live: Signal<bool>,
 }
 
 impl Signals {
@@ -330,6 +332,7 @@ impl Signals {
             look: use_signal(Look::default),
             origin: use_signal(|| (0.0, 0.0)),
             slide: use_signal(|| 0.0),
+            live: use_signal(|| true),
         }
     }
 }
@@ -398,8 +401,10 @@ pub fn use_shared_editor(
         // but under a finger, where allowing it raises the keyboard, that
         // waits for a tap on the page.
         ed.set_look(look());
-        if !crate::touch::KEYBOARD_ON_TAP {
-            ed.enable_ime();
+        if ed.st.host.live() {
+            ed.take_ime();
+        } else {
+            set(ed.sig.live, false);
         }
         // What sets the formulas or draws the diagrams, fetched: draw them,
         // while the editor lives.
@@ -426,10 +431,10 @@ pub fn use_shared_editor(
         ed
     });
     // Leaving the page lowers the keyboard, and lets another editor in the
-    // window ask for the input method.
+    // window ask for the input method; unless one has already.
     use_drop({
         let ed = ed.clone();
-        move || ed.disable_ime()
+        move || ed.leave_ime()
     });
     // The pointer, from every line of every row and block.
     use_context_provider({
@@ -951,6 +956,40 @@ impl Editor {
     /// The document, as the editor and any host that shares it hold it.
     pub fn shared_doc(&self) -> Rc<RefCell<Doc>> {
         self.st.doc.clone()
+    }
+
+    /// Whether this is its window's live editor, as every editor is until it
+    /// is told. In a window with two — a page slid over another — the one
+    /// that is not live is drawn, and follows the window's size and theme,
+    /// but takes no keys, input method or finger, and is not the text
+    /// assistive tech is given ([`TEXT_ID`](crate::TEXT_ID)). Going so ends a
+    /// composition and lowers an on-screen keyboard that was for it.
+    ///
+    /// Not while the host's component is rendering; an editor made under
+    /// another says so with [`Host::live`](crate::Host::live).
+    pub fn set_live(&self, live: bool) {
+        if *self.sig.live.peek() == live {
+            return;
+        }
+        set(self.sig.live, live);
+        if live {
+            self.take_ime();
+            self.ime_area();
+            return;
+        }
+        self.st
+            .composer
+            .borrow_mut()
+            .settle(&mut self.st.doc.borrow_mut());
+        // A finger still down is no longer this editor's.
+        self.st.touch.set(None);
+        self.leave_ime();
+        self.refresh();
+    }
+
+    /// Whether this is its window's live editor ([`Self::set_live`]).
+    pub fn is_live(&self) -> bool {
+        *self.sig.live.peek()
     }
 
     /// Which ways a sideways drag of a finger may turn the page — back, and

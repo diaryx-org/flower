@@ -138,6 +138,13 @@ pub trait Host {
         false
     }
 
+    /// Whether the editor is its window's live one from the start, as after
+    /// [`Editor::set_live`]`(true)`: no, for a page shown under the one the
+    /// reader is on.
+    fn live(&self) -> bool {
+        true
+    }
+
     /// Where the caret is drawn in the window, as its left, top and height,
     /// for a host that draws the document itself over the editor
     /// ([`Editor::set_drawn`]): the editor's own rows are not kept then, and

@@ -334,7 +334,7 @@ fn render(ed: &Editor) -> Element {
         // cancelling the pointer event stops Blitz dispatching `mousedown`.
         // The element assistive tech is given the document's text as
         // (`access.rs`), by its id.
-        div { class: text_class, id: crate::access::TEXT_ID, style: "width: {column}px; margin-left: {margin}px; position: relative; left: {slide}px; top: {by}px; height: {height}px; overflow: hidden",
+        div { class: text_class, id: sig.live.read().then_some(crate::access::TEXT_ID), style: "width: {column}px; margin-left: {margin}px; position: relative; left: {slide}px; top: {by}px; height: {height}px; overflow: hidden",
             // The wheel and the trackpad, in CSS pixels: a line is 20.
             onwheel: move |e: WheelEvent| {
                 e.prevent_default();
@@ -367,7 +367,7 @@ fn render(ed: &Editor) -> Element {
         // over the status line: over the rows, and under whatever a host
         // draws over the editor.
         if look.scroll_bar {
-            div { style: "position: fixed; left: {bar_left}px; top: {bar_top}px; width: {thumb_w}px; height: {bar_len}px; z-index: 1",
+            div { style: "position: absolute; left: {bar_left}px; top: {bar_top}px; width: {thumb_w}px; height: {bar_len}px; z-index: 1",
                 unit::ScrollBar { axis: unit::Axis::Vertical, scroll: bar_scroll,
                     label: "Document".to_string(),
                     onscroll: move |y| scroller.scroll_to(y),

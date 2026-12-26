@@ -35,13 +35,20 @@
 //! Underneath the markup is [`bridge`]: the glyph→run coalescing, the class
 //! mapping and the frame delta, which name no Dioxus type.
 //!
-//! Two things a host should know, both from Blitz rather than from the editor:
+//! What a host should know, most of it from Blitz rather than from the editor:
 //!
 //! - **The window's keys are the host's to hand over.** Keys come from
 //!   winit, not DOM focus (`keys.rs` says why), so the host decides which key
 //!   is the editor's. The editor fills the window, or the box the host gives
 //!   it ([`Editor::set_bounds`]); the page's stylesheet still clips at
 //!   `body`, so a host covers what lies outside the box ([`Bounds`]).
+//! - **One editor in a window is live.** A page slid over another is two
+//!   editors drawn at once, and the keys, the input method and assistive
+//!   tech's [`TEXT_ID`] are the live one's alone: a host with two says which
+//!   ([`Editor::set_live`], [`Host::live`]). Everything an editor draws is
+//!   placed in the box the host puts it in, never in the window, so it moves
+//!   with a box that is moved; what it is told ([`Bounds`]) and what it
+//!   tells of the window's coordinates are of the box at rest.
 //! - **Patch winit on macOS.** Press-and-hold accents, the emoji picker and
 //!   dictation need the patched `winit-appkit` in diaryx-org's Blitz
 //!   fork (`patches/winit-appkit`); a `[patch]` here would not reach a host's
@@ -60,6 +67,7 @@ mod ime;
 mod input;
 mod keys;
 mod link;
+mod live;
 mod media;
 mod motion;
 mod picture;

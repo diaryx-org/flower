@@ -229,6 +229,8 @@ impl PagesView {
 
 /// The view's look: a desk the pages lie on, in both appearances, under
 /// the host's bars and over whatever of the editor reaches past its box.
+/// They are placed where the editor's own rows are, in the box the host puts
+/// both in, whose top left is the window's at rest; so they move with it.
 pub const CSS: &str = "
 :root {
   --desk-bg: #e4e4e7;
@@ -240,7 +242,7 @@ pub const CSS: &str = "
     --desk-text: #d4d4d8;
   }
 }
-.pages { position: fixed; z-index: 2; box-sizing: border-box; overflow: hidden;
+.pages { position: absolute; z-index: 2; box-sizing: border-box; overflow: hidden;
          background: var(--desk-bg); color: var(--desk-text);
          border-left: 1px solid var(--field-border); }
 .pages .spread { position: absolute; }

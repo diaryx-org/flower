@@ -22,7 +22,7 @@ use crate::host::InputArea;
 use crate::input::{Action, FindCommand, TableCommand, apply_key, apply_table};
 use crate::trace::trace;
 use crate::viewport::LINE;
-use crate::{host, ime};
+use crate::{host, ime, live};
 
 impl Editor {
     /// A key, from the window ([`crate::pressed`] makes these from winit's)
@@ -35,6 +35,9 @@ impl Editor {
     /// [`Self::key`], answering whether the key was one of the editor's — a
     /// browser host lets the page have the rest (⌘R, ⌘L, F5).
     pub fn key_taken(&self, key: Key, code: Code, mods: Modifiers) -> bool {
+        if !self.is_live() {
+            return false;
+        }
         let taken = self.press(key, code, mods);
         self.ime_area();
         taken
@@ -173,6 +176,13 @@ impl Editor {
     /// hands it every event, and the keys separately ([`crate::pressed`],
     /// [`Self::key`]), so that it decides which keys are the editor's.
     pub fn window_event(&self, event: &WindowEvent) {
+        let drawn_by = matches!(
+            event,
+            WindowEvent::SurfaceResized(_) | WindowEvent::ThemeChanged(_)
+        );
+        if !drawn_by && !self.is_live() {
+            return;
+        }
         match event {
             WindowEvent::Ime(ime) => self.ime(ime),
             WindowEvent::SurfaceResized(size) => self.resize(size.width, size.height),
@@ -259,7 +269,10 @@ impl Editor {
     /// `patches/winit-appkit/PATCH.md`); winit asks for some with the
     /// capability, so an empty line to start.
     pub(crate) fn enable_ime(&self) {
-        if self.st.window.ime_capabilities().is_some() || self.st.doc.borrow().read_only() {
+        if !self.is_live()
+            || self.st.window.ime_capabilities().is_some()
+            || self.st.doc.borrow().read_only()
+        {
             return;
         }
         let request = ImeEnableRequest::new(
@@ -283,9 +296,33 @@ impl Editor {
         }
     }
 
+    /// The window's input method is this editor's from now on. Under a
+    /// finger, where allowing it raises the keyboard, allowing it waits for
+    /// a tap on the page, and a keyboard up for another editor is lowered.
+    pub(crate) fn take_ime(&self) {
+        let another = live::take(self.st.window.id(), self.number());
+        if !crate::touch::KEYBOARD_ON_TAP {
+            self.enable_ime();
+        } else if another {
+            self.disable_ime();
+        }
+    }
+
+    /// Put the window's input method away, if it is still this editor's.
+    pub(crate) fn leave_ime(&self) {
+        if live::let_go(self.st.window.id(), self.number()) {
+            self.disable_ime();
+        }
+    }
+
+    /// A number no other editor alive has.
+    fn number(&self) -> usize {
+        Rc::as_ptr(&self.st) as usize
+    }
+
     /// Disallow the input method on the window, which lowers an on-screen
     /// keyboard: the editor is leaving the page.
-    pub(crate) fn disable_ime(&self) {
+    fn disable_ime(&self) {
         if self.st.window.ime_capabilities().is_some() {
             let _ = self.st.window.request_ime_update(ImeRequest::Disable);
         }
@@ -295,6 +332,9 @@ impl Editor {
     /// the accent menu open beside it, and what text surrounds it, so
     /// press-and-hold can see the letter it offers accents for.
     pub fn ime_area(&self) {
+        if !self.is_live() {
+            return;
+        }
         // Not drawn, the host knows where the caret is, and the rows, which
         // are not kept, are not asked.
         if !self.st.drawn.get() {

@@ -28,3 +28,7 @@ packages/flower-swift/.swiftpm/xcode/xcuserdata/
 
 # Local screenshots from manual app verification.
 /.screenshots/
+
+# Cargo's and rustup's homes on a spindle, which keeps them in the workspace
+# (CARGO_HOME and RUSTUP_HOME in .tangled/workflows/).
+/.cache/

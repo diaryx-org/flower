@@ -68,6 +68,9 @@ pub enum Pointer {
     /// A finger went down and came up without panning — Blitz's `click`
     /// for a touch, which sends no `mousedown` (`touch.rs`).
     Tap { at: Target, line: usize, x: f32 },
+    /// The mouse's button came up, wherever that was: a press that selected
+    /// nothing is a click, and follows what it landed on.
+    Release,
 }
 
 impl Pointer {
@@ -97,6 +100,7 @@ impl Pointer {
                 line,
                 x: x + dx,
             },
+            Pointer::Release => Pointer::Release,
         }
     }
 }

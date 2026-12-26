@@ -116,6 +116,7 @@ impl Block {
             Pointer::Press { at, line, x, .. }
             | Pointer::Drag { at, line, x }
             | Pointer::Tap { at, line, x } => (at, line, x),
+            Pointer::Release => return None,
         };
         match (self, at) {
             (Block::Table(t), crate::row::Target::Cell { r, c, .. }) => {

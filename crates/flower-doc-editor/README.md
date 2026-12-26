@@ -145,7 +145,8 @@ is the Swift editor's defaults.
 - **Under a finger** (iOS, a browser on a phone), a tap places the caret
   and raises the keyboard — and on a link or a footnote follows it, as
   ⌘-click does, since a phone has no ⌘; a plain click does the same in a
-  document only to be read. A drag scrolls, and a sideways drag, where `Editor::set_turns` allows it,
+  document only to be read, once the button comes up, so that a drag from a
+  link selects its text. A finger's drag scrolls, and a sideways one, where `Editor::set_turns` allows it,
   slides the page and is `Host::turn` when let go far enough. The keyboard is
   not asked for until that first tap.
 - **The renderer is a feature.** `vello-gpu`, on by default, is Blitz's

@@ -116,11 +116,9 @@ fn percent_decode(s: &str) -> String {
 impl Editor {
     /// ⌘-click, after the click placed the caret: follow the footnote there,
     /// or else the link — Swift's order. Nothing there leaves the caret where
-    /// the click put it.
-    pub fn follow_at_caret(&self) {
-        if !self.follow_footnote() {
-            self.open_link();
-        }
+    /// the click put it. Answers whether there was one.
+    pub fn follow_at_caret(&self) -> bool {
+        self.follow_footnote() || self.open_link()
     }
 
     /// Move to the note the caret's reference names, or back to the
@@ -155,17 +153,18 @@ impl Editor {
 
     /// The caret is on a footnote reference's own label (not the phrase it
     /// is about): offer the note to the host to show, and move nothing.
-    pub(crate) fn offer_footnote_label(&self) {
+    /// Answers whether it was on one.
+    pub(crate) fn offer_footnote_label(&self) -> bool {
         let note = {
             let mut doc = self.st.doc.borrow_mut();
             let at = doc.caret;
             doc.footnote_at(at)
                 .filter(|n| n.reference.start < at && at < n.reference.end)
         };
-        if let Some(note) = note {
-            trace(|| format!("footnote label {}", note.label));
-            self.st.host.footnote(self, &note);
-        }
+        let Some(note) = note else { return false };
+        trace(|| format!("footnote label {}", note.label));
+        self.st.host.footnote(self, &note);
+        true
     }
 
     /// Open the link the caret stands in: a `#fragment` here moves the caret,

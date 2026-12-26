@@ -308,6 +308,7 @@ fn render(ed: &Editor) -> Element {
     let pinned = |top: f64| format!("left: {bx}px; top: {top}px; width: {box_w}px");
     let host = ed.st.host.clone();
     let (wheel, press_end, tap_end) = (ed.clone(), ed.clone(), ed.clone());
+    let release = ed.clone();
     // The scroll bar's: the viewport under the find bar, which ends where
     // the editor's own scroll ends.
     let bar_scroll = {
@@ -340,6 +341,7 @@ fn render(ed: &Editor) -> Element {
                 wheel.scroll(unit::scroll::wheel_delta(e.delta(), height).1);
             },
             onmousedown: move |e: MouseEvent| e.prevent_default(),
+            onmouseup: move |_: MouseEvent| release.pointer(crate::Pointer::Release),
             onclick: move |e: MouseEvent| e.prevent_default(),
             div { style: "height: 0; margin-top: {shift}px" }
             // Every child keyed, and a row's key never a block's: the Dioxus

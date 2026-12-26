@@ -402,4 +402,62 @@ mod tests {
             assert_eq!(ed.doc().selection(), Some((words, words + "words".len())));
         });
     }
+
+    /// On a document only to be read, a footnote is followed when the
+    /// button comes up, and only by a click: a drag that starts on one
+    /// selects its text.
+    #[test]
+    fn a_reader_can_drag_from_a_footnote() {
+        use dioxus_vdom::ScopeId;
+        use flower_doc_editor::PressMode;
+
+        let src = "A claim[^1] and more words.\n\n[^1]: Its note.\n";
+        let (document, ed, _) = crate::sheet::offscreen(
+            src,
+            flower_doc::Format::Markdown,
+            flower_doc_editor::Look::default(),
+            Some((800.0, 600.0)),
+        )
+        .expect("an editor");
+        let on = src.find("[^1]").unwrap() + 2;
+        let words = src.find("words").unwrap();
+        let note = src.find("[^1]:").unwrap();
+        // Each on a line of its own, or the second is a double-click.
+        let press = |at: usize, line: usize| Pointer::Press {
+            at: Target::Offset(at),
+            line,
+            x: 0.0,
+            extend: false,
+            mode: PressMode::Place,
+        };
+        let drag = |at: usize| Pointer::Drag {
+            at: Target::Offset(at),
+            line: 0,
+            x: 0.0,
+        };
+        document.vdom.runtime().in_scope(ScopeId::ROOT, || {
+            ed.doc().set_read_only(true);
+            // Dragged: the text is selected, and stays so.
+            ed.pointer(press(on, 0));
+            assert!(ed.doc().caret < note, "followed on the press");
+            ed.pointer(drag(words));
+            ed.pointer(Pointer::Release);
+            let (_, end) = ed.doc().selection().expect("a selection");
+            assert_eq!(end, words);
+            // Dragged away and back: not a click.
+            ed.pointer(press(on, 1));
+            ed.pointer(drag(words));
+            ed.pointer(drag(on + 1));
+            ed.pointer(Pointer::Release);
+            assert!(ed.doc().caret < note, "a drag followed");
+            // Clicked: down to the note.
+            ed.pointer(press(on, 2));
+            ed.pointer(Pointer::Release);
+            assert!(ed.doc().caret >= note, "a click was not followed");
+            // A release with no press before it is nobody's click.
+            ed.doc().place_caret(on, false);
+            ed.pointer(Pointer::Release);
+            assert!(ed.doc().caret < note);
+        });
+    }
 }

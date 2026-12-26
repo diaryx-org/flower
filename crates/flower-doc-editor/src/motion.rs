@@ -273,9 +273,17 @@ impl Editor {
 
     /// A pointer event on a line of a row or of a block. A mouse is heard by
     /// its press and drag, a finger by its tap (`touch.rs`), and each ignores
-    /// the other's; a tap also asks for the keyboard.
+    /// the other's; a tap also asks for the keyboard. A mouse's press only
+    /// places the caret, and what is under it is followed when the button
+    /// comes up, so that a drag from a link or a footnote selects its text.
     pub fn pointer(&self, p: Pointer) {
         let st = &*self.st;
+        if matches!(p, Pointer::Release) {
+            return self.released();
+        }
+        if matches!(p, Pointer::Press { .. }) {
+            st.clicking.set(None);
+        }
         // The blank under a document a host draws itself: a press or a tap
         // there is one under the last row. A drag or a ⇧-press there means
         // nothing the host did not already send as a byte.
@@ -312,18 +320,7 @@ impl Editor {
                 ..
             }
         );
-        // A finger's tap, or a plain click on a document only to be read,
-        // follows a link or footnote as ⌘-click does: a phone has no ⌘, and
-        // a reader has no caret to place.
-        let follows = match p {
-            Pointer::Tap { .. } => st.touch_mode.get(),
-            Pointer::Press {
-                mode: PressMode::Place,
-                extend: false,
-                ..
-            } => !st.touch_mode.get() && st.doc.borrow().read_only(),
-            _ => false,
-        } && on_text;
+        let clicks = on_text && matches!(p, Pointer::Press { extend: false, .. });
         let tapped = matches!(p, Pointer::Tap { .. });
         let p = match p {
             // A finger let go of a grab handle, not tapped the text.
@@ -367,6 +364,7 @@ impl Editor {
             Pointer::Press { at, line, x, .. }
             | Pointer::Drag { at, line, x }
             | Pointer::Tap { at, line, x } => (at, line, x),
+            Pointer::Release => return,
         };
         let (row, key, spot) = match at {
             Target::Row(row) => {
@@ -392,7 +390,7 @@ impl Editor {
         };
         let mut mode = match p {
             Pointer::Press { mode, .. } => mode,
-            Pointer::Drag { .. } | Pointer::Tap { .. } => PressMode::Place,
+            Pointer::Drag { .. } | Pointer::Tap { .. } | Pointer::Release => PressMode::Place,
         };
         // A finger's tap on the selection asks for the menu over it and
         // leaves it selected, as a phone's text view does: once the taps
@@ -468,15 +466,18 @@ impl Editor {
         match mode {
             PressMode::Place => {
                 self.repaint();
-                if st.doc.borrow().selection().is_none() {
-                    if follows {
+                if tapped {
+                    // A finger's tap follows a link or footnote as ⌘-click
+                    // does: a phone has no ⌘.
+                    if on_text && st.doc.borrow().selection().is_none() {
                         self.follow_at_caret();
-                    } else if on_text {
-                        // A click on a note's raised label, while writing:
-                        // the note shown, if the host shows notes, and the
-                        // caret left where the click put it.
-                        self.offer_footnote_label();
                     }
+                } else if clicks {
+                    let doc = st.doc.borrow();
+                    st.clicking
+                        .set(doc.selection().is_none().then_some(doc.caret));
+                } else if !settled(&st.doc.borrow()) {
+                    st.clicking.set(None);
                 }
             }
             PressMode::Follow => {
@@ -492,6 +493,39 @@ impl Editor {
                 }
             }
         }
+    }
+
+    /// The mouse's button came up. A press that selected nothing was a
+    /// click: on a document only to be read, where a reader has no caret to
+    /// place, it follows the link or footnote it landed on as ⌘-click does;
+    /// while writing, one on a note's raised label has the note shown, if
+    /// the host shows notes, and leaves the caret where it put it.
+    fn released(&self) {
+        let st = &*self.st;
+        let Some(at) = st.clicking.take() else { return };
+        // The hand settling may have taken a character. It goes only if the
+        // click follows something.
+        let (anchor, caret) = {
+            let mut doc = st.doc.borrow_mut();
+            if !settled(&doc) {
+                return;
+            }
+            let was = (doc.anchor, doc.caret);
+            doc.place_caret(at, false);
+            was
+        };
+        let reading = st.doc.borrow().read_only();
+        let followed = if reading {
+            self.follow_at_caret()
+        } else {
+            self.offer_footnote_label()
+        };
+        if !followed && let Some(anchor) = anchor {
+            let mut doc = st.doc.borrow_mut();
+            doc.place_caret(anchor, false);
+            doc.place_caret(caret, true);
+        }
+        self.repaint();
     }
 
     /// Ask for the menu once the press just counted can no longer be the
@@ -534,6 +568,13 @@ fn beside(source: &str, a: usize, b: usize) -> bool {
     source
         .get(a.min(b)..a.max(b))
         .is_some_and(|s| s.chars().count() <= 1 && !s.contains('\n'))
+}
+
+/// Whether what is selected is no more than a hand settling takes: nothing,
+/// or a character.
+fn settled(doc: &Doc) -> bool {
+    doc.selection()
+        .is_none_or(|(s, e)| beside(&doc.source, s, e))
 }
 
 /// Apply a pointer gesture at a resolved spot: a press places the caret, or
@@ -589,7 +630,7 @@ fn gesture(
             }
         }
         // A tap is a press by the time it gets here.
-        Pointer::Tap { .. } => {}
+        Pointer::Tap { .. } | Pointer::Release => {}
         Pointer::Drag { .. } => {
             // A move that has not left the pressed spot is the hand settling,
             // not a drag — and would shrink a double-click's word back to the

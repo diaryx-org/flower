@@ -466,6 +466,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
     };
     let beyond = pages.clone();
     let (press, drag, host) = (pages.clone(), pages.clone(), pages.clone());
+    let release = pages.clone();
     rsx! {
         div { class: if v.reflow { "pages reflow" } else { "pages" }, role: "region",
             aria_label: if v.reflow { "Document" } else if v.editing { "Pages" } else { "PDF preview" },
@@ -487,6 +488,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                     }
                 }
             },
+            onmouseup: move |_: MouseEvent| release.point(Pointer::Release),
             // A finger's tap, which sends no press (the editor's `touch.rs`).
             onclick: move |e: MouseEvent| {
                 let p = e.client_coordinates();

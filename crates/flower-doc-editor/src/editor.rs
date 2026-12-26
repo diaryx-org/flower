@@ -199,6 +199,9 @@ pub struct State {
     pub find: RefCell<Find>,
     /// The last press, for counting a double- and triple-click.
     pub last_press: Cell<Option<Press>>,
+    /// Where the mouse went down, while letting go there is a click
+    /// ([`crate::Pointer::Release`]): not once a drag has selected something.
+    pub clicking: Cell<Option<usize>>,
     /// The x a run of ↑/↓ aims for, kept across the lines it passes through
     /// so a short line does not pull the caret left for good.
     pub goal: Cell<Option<f32>>,
@@ -464,6 +467,7 @@ impl Editor {
             composer: RefCell::default(),
             find: RefCell::default(),
             last_press: Cell::new(None),
+            clicking: Cell::new(None),
             goal: Cell::new(None),
             host_lines: RefCell::new(None),
             drawn: Cell::new(drawn),

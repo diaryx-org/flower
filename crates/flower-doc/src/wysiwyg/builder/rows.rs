@@ -22,6 +22,14 @@ impl Builder<'_> {
         pf: &[Glyph],
         pc: &[Glyph],
     ) {
+        self.emit_lines(glyphs, block_start, pf, pc);
+        // A mark closing on another's closing delimiter at the end of the text
+        // (`***both***`) ends past the last row, which has no home for it. Left
+        // pending, it was handed to the next block's first row.
+        self.pending_mark_ends.borrow_mut().clear();
+    }
+
+    fn emit_lines(&mut self, glyphs: Vec<Glyph>, block_start: usize, pf: &[Glyph], pc: &[Glyph]) {
         if !glyphs.iter().any(|g| g.ch == '\n') {
             self.emit_line(glyphs, block_start, pf, pc, None);
             return;
@@ -64,6 +72,9 @@ impl Builder<'_> {
     ) {
         // The line's final row ends at `end` when a break gave one, else just
         // past its last glyph (`push_row`'s default).
+        // With no glyph of its own it ends where the block says, not past a
+        // prefix's, which stands on the marker of the quote around it.
+        let end = end.or_else(|| glyphs.is_empty().then_some(block_start));
         let push_last = |b: &mut Self, row: Vec<Glyph>| match end {
             Some(e) => b.push_row_at(row, e),
             None => b.push_row(row, block_start),
@@ -149,6 +160,11 @@ impl Builder<'_> {
         for l in self.source.get(content.start..content.end)?.split('\n') {
             src_lines.push((at, l));
             at += l.len() + 1;
+        }
+        // Markdown's content span stops before the newline that ends the last
+        // line and Djot's takes it in, which reads as one more, empty line.
+        if src_lines.len() == lines.len() + 1 && src_lines.last().is_some_and(|l| l.1.is_empty()) {
+            src_lines.pop();
         }
         if src_lines.len() != lines.len() {
             return None;
@@ -243,13 +259,21 @@ impl Builder<'_> {
     /// line of the quote to stand on, not the spacing between two blocks (which
     /// is [`Builder::emit_separators_before`]'s, and falls *between* children
     /// where this never looks).
-    pub(super) fn emit_quote_trailing_lines(&mut self, pc: &[Glyph], end: usize) {
-        let end = end.min(self.source.len());
+    pub(super) fn emit_quote_trailing_lines(&mut self, pc: &[Glyph], quote: Range<usize>) {
+        let end = quote.end.min(self.source.len());
         // From where the walk stands, not where the last row ends: a fenced
         // code block's last row is its last line of code, and its closing
         // fence (`> ```) is markup the block already stepped `last_off` past.
         // Counted from the row, the fence's line drew as an empty quoted line.
-        let mut at = self.last_line_end().unwrap_or(0).max(self.last_off);
+        //
+        // Never from before the quote, where the walk still stands when all the
+        // quote holds is a definition that draws nothing: the lines above it
+        // are not its own, and a block built alone would count every one.
+        let mut at = self
+            .last_line_end()
+            .unwrap_or(0)
+            .max(self.last_off)
+            .max(quote.start);
         // Walk line by line from the last child's end to the quote's, taking each
         // line's *end* as the row's offset — the caret home at the end of a line
         // is where one on an empty quoted line belongs, and it keeps every row's

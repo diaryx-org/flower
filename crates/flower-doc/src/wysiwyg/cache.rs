@@ -39,6 +39,11 @@ pub struct BlockCache {
     /// distinct blocks can collide, while two *identical* blocks share one entry
     /// (free dedup).
     pub(super) entries: HashMap<u64, Vec<CachedBlock>>,
+    /// The link reference definitions every entry was built under, as
+    /// [`definitions_of`] reads them; a change invalidates all of them.
+    /// `[a]` is a link where something defines `a` and prose where nothing
+    /// does, so its block draws differently with none of its bytes changed.
+    pub(super) definitions: Vec<u8>,
     /// The row/stop decomposition of the last build, which [`build_spliced`]
     /// patches in place for a single-block edit. Kept in step with whatever
     /// [`VisualMap`] was last produced; empty before the first build.
@@ -68,6 +73,9 @@ pub(super) struct Layout {
     /// outside its block — can't be shifted correctly, so its presence makes
     /// [`build_spliced`] bail to a full rebuild.
     pub(super) all_shift_safe: bool,
+    /// Whether the rows' stops ran down the document in order — see
+    /// [`stops_in_order`].
+    pub(super) stops_ordered: bool,
     /// The reveal line this layout was built under (see [`Builder::reveal`]).
     /// A splice reuses every row it isn't re-rendering, so a reveal line that
     /// has moved would leave the old line still showing its delimiters and the
@@ -86,14 +94,19 @@ pub(super) struct BlockLayout {
     pub(super) content_rows: usize,
     /// Whether the block holds a formula — see [`BlockCache::math_meets`].
     pub(super) has_math: bool,
+    /// Where the walk stood after the block, and the hidden tail it stepped
+    /// over (`0` for none): what the blank rows under it were counted from.
+    pub(super) last_off: usize,
+    pub(super) stepped_over: usize,
 }
 
 /// One cached block: the rows it rendered to, plus what a reuse at a new
 /// position needs to shift them. Offsets are stored absolute (as built) and
 /// shifted by `new_start - built_start` on reuse.
 pub(super) struct CachedBlock {
-    /// The block's exact source bytes, compared on a hash hit so a collision
-    /// can never hand back another block's rows.
+    /// The block's exact source bytes and any attributes written above them
+    /// ([`block_key`]), compared on a hash hit so a collision can never hand
+    /// back another block's rows.
     bytes: Box<[u8]>,
     /// The block's kind, compared with `bytes`: the same bytes parse as
     /// different blocks in different places. A paragraph `after` drawn one
@@ -270,6 +283,38 @@ pub(super) fn block_bytes<'a>(source: &'a str, span: &Range<usize>) -> &'a [u8] 
     let bytes = source.as_bytes();
     let start = span.start.min(bytes.len());
     &bytes[start..span.end.clamp(start, bytes.len())]
+}
+
+/// The link reference definitions among `top`, as written.
+pub(super) fn definitions_of(top: &[QueryMatch], source: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    for m in top.iter().filter(|m| m.kind == Kind::Reference) {
+        out.extend_from_slice(block_bytes(source, &m.span));
+        out.push(b'\n');
+    }
+    out
+}
+
+/// What a top-level block is cached by: its [`block_bytes`], after whatever is
+/// written between it and the block above, which ends at `above`.
+///
+/// That is blank for nearly every block, and then the key is the bytes alone.
+/// What is not is a Djot attribute line, which belongs to the block under it
+/// and stands outside its span. Keyed without it, a paragraph whose
+/// `{data-line-height="2"}` was deleted was served the double-spaced rows it
+/// had before.
+pub(super) fn block_key<'a>(
+    source: &'a str,
+    above: usize,
+    span: &Range<usize>,
+) -> std::borrow::Cow<'a, [u8]> {
+    let bytes = block_bytes(source, span);
+    let lead = source.get(above..span.start).unwrap_or("").trim_start();
+    if lead.is_empty() {
+        return bytes.into();
+    }
+    // With the lines after it: a blank one parts an attribute from the block.
+    [lead.as_bytes(), bytes].concat().into()
 }
 
 /// A fast, allocation-free content hash (FNV-1a) for a block's bytes. Weak by

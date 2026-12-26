@@ -440,7 +440,7 @@ impl Builder<'_> {
                     self.push_row_at(f, end.min(self.source.len()));
                 } else {
                     self.blocks(id, &f, &c, false);
-                    self.emit_quote_trailing_lines(&c, end);
+                    self.emit_quote_trailing_lines(&c, start..end);
                 }
             }
             // A generic `:::name{.class}` fenced-div container (twig's
@@ -724,7 +724,23 @@ impl Builder<'_> {
                 // document reuses them, tokens and all.
                 let tokens = lang.as_deref().and_then(|l| code_tokens(l, &lines));
                 for (i, raw) in lines.iter().enumerate() {
-                    let at = offs.as_ref().map_or(node.span.start, |o| o[i]);
+                    let Some(at) = offs.as_ref().map(|o| o[i]) else {
+                        // All of it on the one offset, with one stop: counted
+                        // along from the start it stood on the fence's bytes.
+                        let mut glyphs = if i == 0 { pf } else { pc }.to_vec();
+                        glyphs.extend(synth(raw, Role::Code, node.span.start));
+                        if let (0, Some(g)) = (i, glyphs.last_mut()) {
+                            g.stop = true;
+                        }
+                        self.push_row_at(glyphs, node.span.start);
+                        if let Some(row) = self.rows.last_mut() {
+                            row.code = true;
+                            if i == 0 {
+                                row.code_lang = lang.clone();
+                            }
+                        }
+                        continue;
+                    };
                     // No gutter glyph: the block is set apart by the border and
                     // tint a frontend draws around the whole run of `code` rows,
                     // not by a per-line mark. Just the block prefix and the

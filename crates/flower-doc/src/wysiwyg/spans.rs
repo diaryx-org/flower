@@ -26,6 +26,27 @@ pub(super) fn collect_stops(rows: &[VRow]) -> Vec<usize> {
     stops
 }
 
+/// The first and last stops of `rows`, when each row's stand at or after the
+/// row's above — what lets a splice cut the stop table at a row. `None` when
+/// they do not, as beside a link definition glued above its paragraph, whose
+/// gap is counted from inside the paragraph's span. A document with no stop
+/// has nothing out of order: `Some(None)`.
+pub(super) fn stops_in_order(rows: &[VRow]) -> Option<Option<(usize, usize)>> {
+    let mut ends: Option<(usize, usize)> = None;
+    for row in rows {
+        let stops = collect_stops(std::slice::from_ref(row));
+        let (Some(&first), Some(&last)) = (stops.first(), stops.last()) else {
+            continue;
+        };
+        ends = match ends {
+            Some((_, above)) if above > first => return None,
+            Some((start, _)) => Some((start, last)),
+            None => Some((first, last)),
+        };
+    }
+    Some(ends)
+}
+
 /// Collect every row's [`VRow::mark_ends`] into one ascending, deduplicated
 /// table — the peer of [`collect_stops`] for the caret's second home at the
 /// end of a hidden mark. A mark that closes at a row's end coincides with the
@@ -170,6 +191,31 @@ pub(super) fn label_media_boundaries(rows: &mut [VRow]) {
             if let Some(b) = row.boundary.as_mut() {
                 b.above = class;
             }
+        }
+    }
+}
+
+/// Label the drawn boundaries that meet the block at `block` by its own class
+/// again, `class`, undoing what [`label_media_boundaries`] wrote there. A
+/// splice keeps the gap rows of the build before, labelled for what the block
+/// was then: a picture typed against is a paragraph, and its gaps went on
+/// saying picture. [`label_media_boundaries`] runs over the rows after this.
+pub(super) fn unlabel_media_boundaries(rows: &mut [VRow], block: Range<usize>, class: BlockClass) {
+    let gap = |row: &mut VRow, set: fn(&mut Boundary, BlockClass)| match &mut row.boundary {
+        Some(b) => {
+            set(b, class);
+            true
+        }
+        None => false,
+    };
+    for row in rows[..block.start].iter_mut().rev() {
+        if !gap(row, |b, class| b.below = class) {
+            break;
+        }
+    }
+    for row in &mut rows[block.end..] {
+        if !gap(row, |b, class| b.above = class) {
+            break;
         }
     }
 }

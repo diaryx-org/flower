@@ -302,6 +302,95 @@ pub(super) fn push_escaped_text(
     }
 }
 
+/// Emit a verbatim span's `text` — a code span's, or a formula drawn as its TeX
+/// — each character at the byte of `content` it came from.
+///
+/// On one line the text is the source and [`push_text`] is exact. A span that
+/// runs over a line break is not: the break is one space in the text, and what
+/// the next line opens with to continue the block it is in — a quote's `>`, a
+/// list item's indent — is in the source and not in the text. Mapped by
+/// distance from the start, everything after the break stood that many bytes
+/// early, and beside a multi-byte character that put a caret stop inside it,
+/// where the next key to slice the source panicked.
+pub(super) fn push_verbatim_text(
+    out: &mut Vec<Glyph>,
+    text: &str,
+    content: Range<usize>,
+    source: &str,
+    style: Style,
+) {
+    let Some(lines) = verbatim_lines(text, source, &content) else {
+        let end = content.end.min(source.len());
+        let src = source.get(content.start..end).unwrap_or("");
+        // Not the source line for line (an entity, say): matched up character
+        // by character. One with no match is drawn, and is no place to stand.
+        let mut at = 0;
+        for cluster in text.graphemes(true) {
+            for (ci, ch) in cluster.char_indices() {
+                let found = src[at..].find(ch).map(|n| at + n);
+                out.push(Glyph {
+                    ch,
+                    style,
+                    src: content.start + found.unwrap_or(at),
+                    stop: ci == 0 && found.is_some(),
+                });
+                at = found.map_or(at, |n| n + ch.len_utf8());
+            }
+        }
+        return;
+    };
+    let mut line = 0;
+    for (gi, cluster) in text.grapheme_indices(true) {
+        for (ci, ch) in cluster.char_indices() {
+            let at = gi + ci;
+            while lines.get(line + 1).is_some_and(|&(t, _)| t <= at) {
+                line += 1;
+            }
+            let (in_text, in_src) = lines[line];
+            out.push(Glyph {
+                ch,
+                style,
+                src: content.start + in_src + (at - in_text),
+                stop: ci == 0,
+            });
+        }
+    }
+}
+
+/// Where each line of `content` starts, as `(offset in text, offset in it)`, when
+/// `text` is those lines joined by one character each, less what a line opens
+/// with to continue the block around it. `None` when it is anything else.
+pub(super) fn verbatim_lines(
+    text: &str,
+    source: &str,
+    content: &Range<usize>,
+) -> Option<Vec<(usize, usize)>> {
+    let src = source.get(content.start..content.end.min(source.len()))?;
+    let mut lines = Vec::new();
+    let (mut in_text, mut in_src) = (0, 0);
+    let mut rest = src.split('\n').peekable();
+    while let Some(line) = rest.next() {
+        let last = rest.peek().is_none();
+        let left = text.get(in_text..)?;
+        // The least that can be dropped, so a `>` or a space the text kept is
+        // not taken for the block's.
+        let markers = line.len() - line.trim_start_matches([' ', '\t', '>']).len();
+        let dropped = (0..=markers).find(|&n| {
+            left.strip_prefix(&line[n..]).is_some_and(|after| {
+                if last {
+                    after.is_empty()
+                } else {
+                    after.starts_with([' ', '\n'])
+                }
+            })
+        })?;
+        lines.push((in_text, in_src + dropped));
+        in_text += line.len() - dropped + 1;
+        in_src += line.len() + 1;
+    }
+    Some(lines)
+}
+
 /// How many ems deeper than its own line a verse line's turnover hangs.
 pub const VERSE_HANG: usize = 2;
 

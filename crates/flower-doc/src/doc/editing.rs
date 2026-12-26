@@ -576,7 +576,7 @@ impl Doc {
             .ancestors_at(prev_boundary(&self.source, cut))
             .unwrap_or_default()
             .into_iter()
-            .filter(|m| m.span.end == cut)
+            .filter(|m| m.span.end == cut && !is_unclosed_code(&m.kind, &m.span, &self.source))
             .find_map(|m| Some((inline_kind(&m.kind)?, m.content_span.clone()?.end)))
         {
             if content_end >= cut {
@@ -715,7 +715,7 @@ impl Doc {
             .ancestors_at(off)
             .unwrap_or_default()
             .into_iter()
-            .filter(|m| hides_delims(m, &runs))
+            .filter(|m| hides_delims(m, &runs) && !is_unclosed_code(&m.kind, &m.span, &self.source))
             .filter(|m| off < m.span.end && m.content_span.as_ref().is_some_and(|c| c.end == off))
             .map(|m| m.span.end)
             .max()
@@ -766,6 +766,7 @@ impl Doc {
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|m| hides_delims(m, &runs) && m.span.end == off)
+                .filter(|m| !is_unclosed_code(&m.kind, &m.span, &self.source))
                 .filter_map(|m| m.content_span.clone().map(|c| c.end))
                 .filter(|&end| end < off)
                 .max();

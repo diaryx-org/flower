@@ -160,9 +160,9 @@ impl Builder<'_> {
     }
 
     /// The pending mark ends at or before `end_src`, for the row ending there
-    /// — every mark rendered so far that closes on it. A mark's end never
-    /// exceeds the end of the row its last glyph is on, so the leftovers are
-    /// those of rows still to come.
+    /// — every mark rendered so far that closes on it. The leftovers
+    /// are those of rows still to come, or of no row at all: see
+    /// [`emit_wrapped`](Self::emit_wrapped), which drops the latter.
     fn take_mark_ends(&self, end_src: usize) -> Vec<usize> {
         let mut pending = self.pending_mark_ends.borrow_mut();
         let (taken, kept): (Vec<usize>, Vec<usize>) =
@@ -335,12 +335,23 @@ impl Builder<'_> {
             .as_ref()
             .map_or(node.span.start + 1, |c| c.start);
         let style = base.role(Role::Code);
+        let text = node.text.as_deref().unwrap_or("");
+        let content = at..node.content_span.as_ref().map_or(node.span.end, |c| c.end);
+        // A Djot span nothing closes runs to the end of its paragraph, and twig
+        // ends its content a byte short of that, as if a fence were there. Its
+        // text says otherwise, and it has no closing fence to draw or to stand
+        // in front of: that byte is its last character's.
+        let unclosed = at..node.span.end;
+        let closed = verbatim_lines(text, self.source, &content).is_some()
+            || verbatim_lines(text, self.source, &unclosed).is_none();
+        let content = if closed { content } else { unclosed };
         let show = show.then(|| self.delims(id)).flatten();
         if let Some((open, _)) = &show {
             self.push_delim(out, open, style);
         }
-        push_text(out, node.text.as_deref().unwrap_or(""), at, style);
+        push_verbatim_text(out, text, content, self.source, style);
         match &show {
+            _ if !closed => {}
             Some((_, close)) => self.push_delim(out, close, style),
             None => self.note_mark_end(id),
         }

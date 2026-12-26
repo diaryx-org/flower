@@ -55,6 +55,9 @@ pub(super) enum Class {
 /// deleted wrong.
 pub(super) fn inline_content_span(n: &FlatNode, source: &str) -> Option<std::ops::Range<usize>> {
     if let Some(span) = n.content_span.clone() {
+        if is_unclosed_code(&n.kind, &n.span, source) {
+            return Some(span.start..n.span.end);
+        }
         return Some(span);
     }
     match n.kind.as_str() {
@@ -66,6 +69,24 @@ pub(super) fn inline_content_span(n: &FlatNode, source: &str) -> Option<std::ops
         }
         _ => None,
     }
+}
+
+/// Whether the node is a code span, or a formula in one's fences (`` $`x ``),
+/// with no closing fence, which Djot runs to
+/// the end of its paragraph. twig ends its content a byte short of its span all
+/// the same, as if a fence stood there: a byte of the text, and inside its last
+/// character when that is more than one. Nothing may step to that end.
+pub(super) fn is_unclosed_code(kind: &Kind, span: &std::ops::Range<usize>, source: &str) -> bool {
+    let closers: &[char] = match kind {
+        Kind::Verbatim => &['`'],
+        // Markdown can write `` $`x`$ ``.
+        Kind::InlineMath | Kind::DisplayMath => &['`', '$'],
+        _ => return false,
+    };
+    source.get(span.clone()).is_some_and(|s| {
+        let fenced = s.trim_start_matches('$');
+        fenced.starts_with('`') && !fenced.trim_start_matches('`').ends_with(closers)
+    })
 }
 
 /// The `id` a node declares, or `None` for one that declares none — the

@@ -255,8 +255,8 @@ fn enter_and_backspace_anywhere_show_what_they_write_and_undo_in_one_step() {
                         "{key} {format:?} {flow:?} caret {at} in {body:?} -> {:?}",
                         d.source
                     );
-                    if maps_differ(&d.vmap, &fresh(&d.source)) {
-                        failures.push(format!("redraws differently: {what}"));
+                    if let Some(difference) = wysiwyg::map_difference(&d.vmap, &fresh(&d.source)) {
+                        failures.push(format!("redraws differently ({difference}): {what}"));
                     }
                     if d.source == body {
                         continue;

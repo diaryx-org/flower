@@ -61,9 +61,9 @@ fn incremental_build_matches_a_fresh_build_across_edits() {
                 d.edit(pos, pos, ins);
             }
             d.build_visual_unwrapped();
-            if maps_differ(&d.vmap, &reference_map(&d.source)) {
+            if let Some(difference) = wysiwyg::map_difference(&d.vmap, &reference_map(&d.source)) {
                 panic!(
-                    "FIRST MISMATCH at step {step}: {action}\n  pre  = {pre:?}\n  post = {:?}",
+                    "FIRST MISMATCH at step {step} ({difference}): {action}\n  pre  = {pre:?}\n  post = {:?}",
                     d.source
                 );
             }
@@ -238,9 +238,9 @@ fn incremental_build_matches_a_fresh_build_under_full_reveal() {
             d.build_visual_unwrapped();
 
             let want = reference_map_revealing(&d.source, d.reveal_line());
-            if maps_differ(&d.vmap, &want) {
+            if let Some(difference) = wysiwyg::map_difference(&d.vmap, &want) {
                 panic!(
-                    "FIRST MISMATCH at step {step}: {action}, caret {}\n  pre  = {pre:?}\n  post = {:?}",
+                    "FIRST MISMATCH at step {step} ({difference}): {action}, caret {}\n  pre  = {pre:?}\n  post = {:?}",
                     d.caret, d.source
                 );
             }

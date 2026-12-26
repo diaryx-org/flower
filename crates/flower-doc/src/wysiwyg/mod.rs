@@ -632,45 +632,61 @@ pub struct MediaSource {
 /// at module scope (not in `mod tests`) so the Doc-driven differential test in
 /// `doc/tests` can reach it and the private `stops` field it compares.
 #[cfg(test)]
+#[track_caller]
 pub(crate) fn assert_maps_eq(a: &VisualMap, b: &VisualMap, ctx: &str) {
-    assert_eq!(a.rows.len(), b.rows.len(), "row count ({ctx})");
+    if let Some(difference) = map_difference(a, b) {
+        panic!("{difference} ({ctx})");
+    }
+}
+
+/// The first thing `a` and `b` differ in, or `None` for the same map. All of a
+/// map but its face table, which a splice may leave a name in that no glyph
+/// asks for.
+#[cfg(test)]
+pub(crate) fn map_difference(a: &VisualMap, b: &VisualMap) -> Option<String> {
+    macro_rules! same {
+        ($a:expr, $b:expr, $($what:tt)+) => {
+            if $a != $b {
+                return Some(format!("{}: {:?} is not {:?}", format!($($what)+), $a, $b));
+            }
+        };
+    }
+    same!(a.rows.len(), b.rows.len(), "row count");
     for (i, (ra, rb)) in a.rows.iter().zip(&b.rows).enumerate() {
-        assert_eq!(ra.end_src, rb.end_src, "row {i} end_src ({ctx})");
-        assert_eq!(ra.decoration, rb.decoration, "row {i} decoration ({ctx})");
+        same!(ra.end_src, rb.end_src, "row {i} end_src");
+        same!(ra.decoration, rb.decoration, "row {i} decoration");
         // The incremental walk labels a boundary from a query match's kind
         // string and the whole-arena walk from a `FlatNode`'s; this is what says
         // the two doors reach the same answer.
-        assert_eq!(ra.boundary, rb.boundary, "row {i} boundary ({ctx})");
-        assert_eq!(ra.code, rb.code, "row {i} code ({ctx})");
-        assert_eq!(ra.code_lang, rb.code_lang, "row {i} code_lang ({ctx})");
-        assert_eq!(ra.align, rb.align, "row {i} align ({ctx})");
-        assert_eq!(
-            ra.line_height, rb.line_height,
-            "row {i} line_height ({ctx})"
-        );
-        assert_eq!(
-            ra.glyphs.len(),
-            rb.glyphs.len(),
-            "row {i} glyph count ({ctx})"
-        );
+        same!(ra.boundary, rb.boundary, "row {i} boundary");
+        same!(ra.code, rb.code, "row {i} code");
+        same!(ra.code_lang, rb.code_lang, "row {i} code_lang");
+        same!(ra.align, rb.align, "row {i} align");
+        same!(ra.line_height, rb.line_height, "row {i} line_height");
+        same!(ra.mark_ends, rb.mark_ends, "row {i} mark_ends");
+        same!(ra.glyphs.len(), rb.glyphs.len(), "row {i} glyph count");
         for (j, (ga, gb)) in ra.glyphs.iter().zip(&rb.glyphs).enumerate() {
-            assert_eq!(
+            same!(
                 (ga.ch, ga.src, ga.stop, ga.style),
                 (gb.ch, gb.src, gb.stop, gb.style),
-                "row {i} glyph {j} ({ctx})"
+                "row {i} glyph {j}"
             );
         }
     }
-    assert_eq!(a.content_start, b.content_start, "content_start ({ctx})");
-    assert_eq!(a.stops, b.stops, "stops ({ctx})");
-    assert_eq!(a.mark_ends, b.mark_ends, "mark_ends ({ctx})");
-    assert_eq!(a.tables.len(), b.tables.len(), "table count ({ctx})");
+    same!(a.content_start, b.content_start, "content_start");
+    same!(a.stops, b.stops, "stops");
+    same!(a.mark_ends, b.mark_ends, "mark_ends");
+    same!(a.tables.len(), b.tables.len(), "table count");
     for (i, (ta, tb)) in a.tables.iter().zip(&b.tables).enumerate() {
-        assert_eq!(ta.rows_span, tb.rows_span, "table {i} rows_span ({ctx})");
-        assert_eq!(ta.end_src, tb.end_src, "table {i} end_src ({ctx})");
+        same!(ta.rows_span, tb.rows_span, "table {i} rows_span");
+        same!(ta.end_src, tb.end_src, "table {i} end_src");
     }
-    assert_eq!(a.code_blocks, b.code_blocks, "code_blocks ({ctx})");
-    assert_eq!(a.media, b.media, "images ({ctx})");
+    same!(a.code_blocks, b.code_blocks, "code_blocks");
+    same!(a.media, b.media, "media");
+    same!(a.directives, b.directives, "directives");
+    same!(a.math, b.math, "math");
+    same!(a.regions, b.regions, "regions");
+    None
 }
 
 #[cfg(test)]

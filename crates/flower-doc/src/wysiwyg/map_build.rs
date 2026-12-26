@@ -208,6 +208,13 @@ pub fn build_cached(
         cache.entries.clear();
         cache.wrap = Some(wrap);
     }
+    // So does a link definition written, changed or gone, of any block that
+    // names it.
+    let definitions = definitions_of(top, source);
+    if cache.definitions != definitions {
+        cache.entries.clear();
+        cache.definitions = definitions;
+    }
     cache.generation = cache.generation.wrapping_add(1);
 
     // Frontmatter (a leading `metadata` block) is document metadata, not prose:
@@ -258,9 +265,12 @@ pub fn build_cached(
             .map(|m| m.span.end)
             .next_back(),
     );
+    // Where the block above ends, drawn or not: what `block` is keyed from.
+    let mut end_above = hidden_end;
     for block in &blocks {
         let start = block.span.start;
         let before_sep = b.rows.len();
+        let off_above = b.last_off;
         // This walker has no node arena at all (see the `nodes: &[]` above),
         // but a top-level query match carries its kind — the same string
         // `BlockClass::from_node_kind` classifies for the whole-arena walk, so
@@ -273,7 +283,9 @@ pub fn build_cached(
             b.emit_leading_blank_lines(from, start, below);
         }
         let after_sep = b.rows.len();
-        let bytes = block_bytes(source, &block.span);
+        let key = block_key(source, end_above, &block.span);
+        let bytes = &*key;
+        end_above = block.span.end;
         let hash = block_hash(bytes);
         // How this block meets the reveal line, if at all — part of its cache
         // key, since the same bytes render differently on the caret's line.
@@ -283,6 +295,7 @@ pub fn build_cached(
         // the (shifted) `last_off` so the next separator lands right — no marshal.
         // Only shift-safe blocks are ever cached, so a hit is safe by construction.
         let mut has_math = false;
+        let mut block_stepped = 0;
         if let Some(hit) = cache.reuse(hash, &block.kind, bytes, &rkey) {
             faces.merge(&hit.faces);
             has_math = hit.has_math;
@@ -295,6 +308,7 @@ pub fn build_cached(
             if hit.stepped_over > 0 {
                 let stepped = (hit.stepped_over as isize + delta) as usize;
                 b.stepped_over = b.stepped_over.max(stepped);
+                block_stepped = stepped;
             }
         } else {
             // Miss: marshal just this block's subtree and render it. A subtree is
@@ -334,6 +348,7 @@ pub fn build_cached(
                     sub.last_off
                 };
                 let stepped_over = sub.stepped_over;
+                block_stepped = stepped_over;
                 b.stepped_over = b.stepped_over.max(stepped_over);
                 // The names this block's glyph ids stand for. They go into the
                 // document's table *and* into the cache entry, because a hit
@@ -346,7 +361,11 @@ pub fn build_cached(
                 // correct. A block failing either is re-rendered every build (a
                 // fresh render always matches a fresh whole-document build).
                 if sub.tables.is_empty() {
-                    if rows_within(&sub.rows, &block.span) {
+                    // A node twig gave no place (`0..0`) is drawn at 0, which
+                    // is within the block when the block opens the document,
+                    // and is where it is drawn still when the block has moved.
+                    let placed = start > 0 || subtree.iter().all(|n| n.span != (0..0));
+                    if placed && rows_within(&sub.rows, &block.span) {
                         cache.store(
                             hash,
                             &block.kind,
@@ -380,10 +399,10 @@ pub fn build_cached(
             // either side meets across one boundary. Its layout entry stays, at
             // no rows, so the splice arithmetic still counts one entry per block.
             b.rows.truncate(before_sep);
-            // A cache hit restored the stored `last_off` above; an empty subtree
-            // (twig couldn't hand it back) restored nothing. Either way the walk
-            // stands past the block.
-            b.last_off = b.last_off.max(block.span.end);
+            // The walk stands past the block, and never short of where it
+            // stood: a definition glued above a paragraph is inside its span,
+            // and comes after it here.
+            b.last_off = off_above.max(block.span.end);
             b.stepped_over = b.stepped_over.max(block.span.end);
             0
         } else {
@@ -397,6 +416,8 @@ pub fn build_cached(
             sep_rows,
             content_rows,
             has_math,
+            last_off: b.last_off,
+            stepped_over: block_stepped,
         });
     }
 
@@ -418,6 +439,7 @@ pub fn build_cached(
         built_len: source.len(),
         has_tables: !b.tables.is_empty(),
         all_shift_safe,
+        stops_ordered: stops_in_order(&b.rows).is_some(),
         reveal: reveal.clone(),
     };
 
@@ -495,6 +517,10 @@ pub fn build_spliced(
     if cache.wrap != Some(wrap) {
         return None;
     }
+    // So does a changed link definition, of every row a link to it is on.
+    if cache.definitions != definitions_of(top, source) {
+        return None;
+    }
     // So does a moved reveal line, and for the same reason: this path reuses
     // every row outside the dirty block, and those rows encode which line was
     // showing its raw markup when they were built. Typing almost always moves
@@ -509,7 +535,11 @@ pub fn build_spliced(
     // that renders outside its span (a degenerate inline span) makes shifting
     // unsound, so those force the full-rebuild path.
     let prev_layout = std::mem::take(&mut cache.layout);
-    if prev_layout.built_len == 0 || prev_layout.has_tables || !prev_layout.all_shift_safe {
+    if prev_layout.built_len == 0
+        || prev_layout.has_tables
+        || !prev_layout.all_shift_safe
+        || !prev_layout.stops_ordered
+    {
         return None;
     }
     // The layout addresses `prev` by row index, so it is only usable against the
@@ -606,6 +636,25 @@ pub fn build_spliced(
     if !sub.tables.is_empty() || !rows_within(&sub.rows, &blocks[k].span) {
         return None;
     }
+    // The rows under the block — the gap to the next, or the blank lines that
+    // end the document — are kept, moved by `delta`. They were counted from
+    // where the walk stood after the block, so they hold only if it stands at
+    // the same place still and the edit is not in what they were counted over:
+    // a list item emptied of its text stops at its marker, short of the space
+    // after it. A block that draws nothing takes its gap with it, so one that
+    // starts or stops drawing moves rows outside itself.
+    let was = &prev_layout.blocks[k];
+    let moved = |to: usize, from: usize| to as isize == from as isize + delta;
+    if was.content_rows == 0
+        || sub.rows.is_empty()
+        || dirty.end > sub.last_off
+        || !moved(sub.last_off, was.last_off)
+        || !(moved(sub.stepped_over, was.stepped_over)
+            || (sub.stepped_over == 0 && was.stepped_over == 0))
+    {
+        return None;
+    }
+    let (sub_last_off, sub_stepped_over) = (sub.last_off, sub.stepped_over);
     // The face table starts from the previous map's, because every row this
     // path keeps was built against it and its glyphs' ids still mean what they
     // meant. The re-rendered block adds whatever it met. An id the edit took
@@ -617,6 +666,7 @@ pub fn build_spliced(
     let new_content = sub.rows;
     let new_content_len = new_content.len();
     let new_stops = collect_stops(&new_content);
+    let content_ordered = stops_in_order(&new_content).is_some();
     let new_mark_ends = collect_mark_ends(&new_content);
 
     // Row span of the dirty block's CONTENT. Its leading separator stays in the
@@ -631,6 +681,24 @@ pub fn build_spliced(
     // Splice rows: [prefix | new content | suffix + delta]. The prefix moves
     // untouched; the suffix shifts in place — integer adds, no glyph copy.
     let mut rows = prev.rows;
+    // The stops either side of the block, before its rows go. Cut by the
+    // block's span, a keystroke in a Djot or HTML paragraph, whose span takes
+    // in its last newline, took away the home on the blank line below it.
+    let above = rows[..content_start_row]
+        .iter()
+        .rev()
+        .find_map(|r| collect_stops(std::slice::from_ref(r)).last().copied());
+    let below = rows[content_end_row..]
+        .iter()
+        .find_map(|r| collect_stops(std::slice::from_ref(r)).first().copied());
+    let (first, last) = (new_stops.first().copied(), new_stops.last().copied());
+    if above.zip(first).is_some_and(|(above, first)| above > first)
+        || last
+            .zip(below)
+            .is_some_and(|(last, below)| last as isize > below as isize + delta)
+    {
+        return None;
+    }
     let mut suffix = rows.split_off(content_end_row);
     rows.truncate(content_start_row);
     for row in &mut suffix {
@@ -640,18 +708,21 @@ pub fn build_spliced(
     rows.extend(new_content);
     rows.extend(suffix);
 
-    // Splice stops by offset. The old dirty block covered `[pk_start, pk_end]`:
-    // prefix stops fall below it, suffix stops above it (shift by delta), the new
-    // content supplies the middle. The three ranges stay disjoint and ascending,
-    // so the result needs no re-sort.
-    let p1 = prev.stops.partition_point(|&s| s < pk_start);
-    let p2 = prev.stops.partition_point(|&s| s <= pk_end);
+    // Splice stops by offset: the ones up to the last above the block, the new
+    // content's, and the ones from the first below it, moved by `delta`. Two
+    // of them can be one offset, where a block's end is the next one's start:
+    // whichever still has it keeps it.
+    let p1 = above.map_or(0, |at| prev.stops.partition_point(|&s| s <= at));
+    let p2 = below.map_or(prev.stops.len(), |at| {
+        prev.stops.partition_point(|&s| s < at)
+    });
     let mut stops = Vec::with_capacity(p1 + new_stops.len() + (prev.stops.len() - p2));
     stops.extend_from_slice(&prev.stops[..p1]);
     stops.extend(new_stops);
     for &s in &prev.stops[p2..] {
         stops.push((s as isize + delta) as usize);
     }
+    stops.dedup();
     // The mark ends splice the same way: they are offsets in the same
     // coordinates, cut at the same block.
     let m1 = prev.mark_ends.partition_point(|&s| s < pk_start);
@@ -666,9 +737,17 @@ pub fn build_spliced(
     // Record the patched layout for the next splice: spans move to the new
     // coordinates, and the dirty block takes its new content-row count.
     let mut new_blocks = prev_layout.blocks;
-    for (pl, m) in new_blocks.iter_mut().zip(&blocks) {
+    for (i, (pl, m)) in new_blocks.iter_mut().zip(&blocks).enumerate() {
         pl.span = m.span.clone();
+        if i > k {
+            pl.last_off = (pl.last_off as isize + delta) as usize;
+            if pl.stepped_over > 0 {
+                pl.stepped_over = (pl.stepped_over as isize + delta) as usize;
+            }
+        }
     }
+    new_blocks[k].last_off = sub_last_off;
+    new_blocks[k].stepped_over = sub_stepped_over;
     new_blocks[k].content_rows = new_content_len;
     new_blocks[k].has_math = sub_saw_math;
     cache.layout = Layout {
@@ -680,9 +759,16 @@ pub fn build_spliced(
         // otherwise) and the re-rendered block was just checked, so the patched
         // document is still entirely shift-safe.
         all_shift_safe: true,
+        // The kept rows' were, and the new ones stand between them.
+        stops_ordered: content_ordered,
         reveal,
     };
 
+    unlabel_media_boundaries(
+        &mut rows,
+        content_start_row..content_start_row + new_content_len,
+        BlockClass::from_node_kind(&blocks[k].kind),
+    );
     label_media_boundaries(&mut rows);
     let code_blocks = code_block_spans(&rows);
     let media = media_spans(&rows);

@@ -273,10 +273,13 @@ pub(super) fn heading_content_start(source: &str, span: &Range<usize>) -> usize 
         return span.start;
     };
     let line = line.split('\n').next().unwrap_or("");
+    // In a quote the span opens at the line's `>`, ahead of the hashes.
+    let markers = line.len() - line.trim_start_matches(['>', ' ', '\t']).len();
+    let line = &line[markers..];
     let hashes = line.len() - line.trim_start_matches('#').len();
     if hashes == 0 {
         return span.start;
     }
     let after = &line[hashes..];
-    span.start + hashes + (after.len() - after.trim_start_matches([' ', '\t']).len())
+    span.start + markers + hashes + (after.len() - after.trim_start_matches([' ', '\t']).len())
 }

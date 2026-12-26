@@ -633,6 +633,15 @@ impl Doc {
             }
         }
         self.clamp_caret();
+        // The clamp can take the caret to another line — off the blank one a
+        // delete left it on, say — and the line it reveals is then not the one
+        // just built.
+        let settled = self.reveal_line();
+        if self.vmap_key.as_ref().is_some_and(|k| k.2 != settled) {
+            self.build_map_with(wrap, settled.clone());
+            self.vmap_key = Some((self.revision, wrap, settled));
+            self.clamp_caret();
+        }
     }
 
     /// One build of the map at `wrap` under `reveal`, incremental where it can

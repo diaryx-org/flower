@@ -21,6 +21,7 @@ mod move_block;
 mod ops;
 mod presentation;
 mod ragged_formats;
+mod random_edits;
 mod rich_view;
 mod rules;
 mod statistics;
@@ -211,21 +212,4 @@ fn reference_map_revealing(source: &str, reveal: Option<Reveal>) -> crate::wysiw
         &wysiwyg::Surface::default(),
         reveal,
     )
-}
-
-fn maps_differ(a: &crate::wysiwyg::VisualMap, b: &crate::wysiwyg::VisualMap) -> bool {
-    if a.rows.len() != b.rows.len() {
-        return true;
-    }
-    for (ra, rb) in a.rows.iter().zip(&b.rows) {
-        if ra.end_src != rb.end_src || ra.glyphs.len() != rb.glyphs.len() {
-            return true;
-        }
-        for (ga, gb) in ra.glyphs.iter().zip(&rb.glyphs) {
-            if ga.ch != gb.ch || ga.src != gb.src {
-                return true;
-            }
-        }
-    }
-    false
 }

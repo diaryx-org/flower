@@ -252,6 +252,8 @@ impl Doc {
             .ancestors_at(start)
             .unwrap_or_default()
             .into_iter()
+            // Nothing closes it, so nothing stands against its text's end.
+            .filter(|m| !is_unclosed_code(&m.kind, &m.span, &self.source))
             .filter_map(|m| {
                 let kind = inline_kind(&m.kind)?;
                 let content = m.content_span.clone()?;

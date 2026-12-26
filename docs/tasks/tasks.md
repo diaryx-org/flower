@@ -15,6 +15,7 @@ contents:
 - '[Show a commented-out entry as a disabled row](/docs/tasks/disabled-entries.md)'
 - '[Closed tasks](/docs/tasks/closed/closed.md)'
 - '[What the Mac app does not do yet](/docs/tasks/what-the-mac-app-does-not-do-yet.md)'
+- '[twig ends an unclosed Djot code span a byte early](/docs/tasks/twig-ends-an-unclosed-djot-code-span-a-byte-early.md)'
 - '[Try Libero again](/docs/tasks/try-libero-again.md)'
 - '[Flower''s Dioxus app on unit](/docs/tasks/leafs-dioxus-app-on-unit.md)'
 - '[Ship the Dioxus terminal editor as flower](/docs/tasks/ship-the-dioxus-terminal-editor.md)'

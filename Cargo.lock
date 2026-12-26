@@ -1340,7 +1340,7 @@ checksum = "af491d569909a7e4dee0ad7db7f5341fef5c614d5b8ec8cf765732aba3cff681"
 dependencies = [
  "serde",
  "termcolor",
- "unicode-width 0.1.14",
+ "unicode-width 0.2.0",
 ]
 
 [[package]]
@@ -3396,7 +3396,7 @@ dependencies = [
  "log",
  "presser",
  "thiserror 2.0.21",
- "windows 0.58.0",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -9086,7 +9086,7 @@ dependencies = [
 [[package]]
 name = "unit"
 version = "0.0.0"
-source = "git+https://github.com/diaryx-org/unit?branch=main#4ac8e12e1f4269e4d32a1e950353f94b5d6c2ee6"
+source = "git+https://github.com/diaryx-org/unit?branch=main#7722234b9aec5a42e55ca25f9ba1c271c7b4ddbb"
 dependencies = [
  "block2 0.6.2",
  "dioxus",
@@ -9101,7 +9101,7 @@ dependencies = [
 [[package]]
 name = "unit-native"
 version = "0.0.0"
-source = "git+https://github.com/diaryx-org/unit?branch=main#4ac8e12e1f4269e4d32a1e950353f94b5d6c2ee6"
+source = "git+https://github.com/diaryx-org/unit?branch=main#7722234b9aec5a42e55ca25f9ba1c271c7b4ddbb"
 dependencies = [
  "blitz-traits",
  "block2 0.6.2",

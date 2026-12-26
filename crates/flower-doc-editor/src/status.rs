@@ -22,7 +22,11 @@ pub fn recount(st: Rc<State>, rev: u64, mut words: Signal<Option<(u64, usize)>>)
         crate::clock::sleep(SETTLE).await;
         let doc = st.doc.borrow();
         if doc.revision() == rev {
-            words.set(Some((rev, doc.counts().words)));
+            let counted = doc.counts().words;
+            // The editor may have been closed while this slept.
+            if let Ok(mut words) = words.try_write() {
+                *words = Some((rev, counted));
+            }
         }
     });
 }

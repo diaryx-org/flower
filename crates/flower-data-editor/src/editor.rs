@@ -18,7 +18,7 @@ use std::time::Duration;
 use dioxus::html::{Code, Key, Modifiers};
 use dioxus::prelude::*;
 use dioxus_native::winit::dpi::{LogicalPosition, LogicalSize};
-use dioxus_native::winit::event::{Ime, MouseScrollDelta, WindowEvent};
+use dioxus_native::winit::event::{Ime, WindowEvent};
 use dioxus_native::winit::window::{
     ImeCapabilities, ImeEnableRequest, ImeRequest, ImeRequestData, ImeSurroundingText, Window,
 };
@@ -149,9 +149,8 @@ pub struct State<B: Backend> {
     toasted: Cell<u64>,
     /// Where the cursor was when the panes were last scrolled to it.
     revealed: RefCell<Option<(Vec<Seg>, usize)>>,
-    /// Where the pointer is across the window, in CSS pixels: which pane a
-    /// wheel scrolls.
-    pointer: Cell<f64>,
+    /// What is scrolling the panes.
+    pub(crate) motion: RefCell<crate::scroll::Motion>,
 }
 
 /// What the render reads. Each is a signal, so the page is drawn again when
@@ -164,6 +163,10 @@ pub struct Signals {
     pub size: Signal<(f64, f64)>,
     pub look: Signal<Look>,
     pub bounds: Signal<Bounds>,
+    /// Whether a finger is dragging a pane, whose rows it does not press.
+    pub(crate) dragging: Signal<bool>,
+    /// Whether a pane is moving by itself.
+    pub(crate) gliding: Signal<bool>,
 }
 
 impl Clone for Signals {
@@ -221,6 +224,8 @@ pub fn use_editor<B: Backend + 'static>(
         size: use_signal(|| css_size(size.width, size.height, scale)),
         look: use_signal(look),
         bounds: use_signal(Bounds::default),
+        dragging: use_signal(|| false),
+        gliding: use_signal(|| false),
     };
     use_hook(|| {
         let st = State {
@@ -234,7 +239,7 @@ pub fn use_editor<B: Backend + 'static>(
             advanced: RefCell::default(),
             toasted: Cell::new(0),
             revealed: RefCell::new(None),
-            pointer: Cell::new(0.0),
+            motion: RefCell::default(),
         };
         let ed = Editor {
             st: Rc::new(st),
@@ -251,7 +256,7 @@ fn css_size(width: u32, height: u32, scale: f64) -> (f64, f64) {
 }
 
 /// Set a signal through a copy of its handle.
-fn set<T: 'static>(mut s: Signal<T>, v: T) {
+pub(crate) fn set<T: 'static>(mut s: Signal<T>, v: T) {
     s.set(v);
 }
 
@@ -449,6 +454,7 @@ impl<B: Backend + 'static> Editor<B> {
                 && let Some(sel) = p.selected
                 && let Some((y, h)) = p.placed.of(sel)
             {
+                self.stop_glide();
                 let margin = g.sizes.pane_pad;
                 if y - margin < s.offset {
                     s.offset = y - margin;
@@ -630,23 +636,6 @@ impl<B: Backend + 'static> Editor<B> {
                 }
             }
             WindowEvent::Ime(event) => self.ime(event),
-            WindowEvent::PointerMoved { position, .. } => {
-                self.st
-                    .pointer
-                    .set(position.x / self.st.window.scale_factor());
-            }
-            // From winit rather than the page's `onwheel`, which Blitz does
-            // not send to an element that does not scroll by itself.
-            WindowEvent::MouseWheel { delta, .. } => {
-                let dy = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => *y as f64 * unit::scroll::LINE,
-                    MouseScrollDelta::PixelDelta(p) => p.y / self.st.window.scale_factor(),
-                    _ => return,
-                };
-                let g = self.geometry();
-                let slot = (self.st.pointer.get() / g.pane_width.max(1.0)) as usize;
-                self.wheel(slot.min(1), dy);
-            }
             // Blitz restyles for the new theme but asks for no frame.
             WindowEvent::ThemeChanged(_) => {
                 self.refresh();
@@ -855,26 +844,6 @@ impl<B: Backend + 'static> Editor<B> {
         }
         drop(m);
         self.refresh();
-    }
-
-    /// The wheel and the trackpad over drawn pane `slot`, in CSS pixels, a
-    /// positive delta toward the top. The pane scrolls; the cursor stays
-    /// where it is, as a settings window's does.
-    pub fn wheel(&self, slot: usize, dy: f64) {
-        let g = self.geometry();
-        let moved = {
-            let mut scroll = self.st.scroll.borrow_mut();
-            let Some(s) = scroll.get_mut(slot) else {
-                return;
-            };
-            let was = s.offset;
-            s.offset = (s.offset - dy).clamp(0.0, (s.content - g.pane_height).max(0.0));
-            s.offset != was
-        };
-        if moved {
-            let n = *self.sig.tick.peek();
-            set(self.sig.tick, n.wrapping_add(1));
-        }
     }
 
     // ── prompts ─────────────────────────────────────────────────────────────

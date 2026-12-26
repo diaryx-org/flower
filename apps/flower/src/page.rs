@@ -28,8 +28,7 @@ use std::sync::Arc;
 
 use dioxus::prelude::*;
 use dioxus_native::winit::event::{
-    ButtonSource, ElementState, FingerId, Ime, MouseScrollDelta, PointerSource, TouchPhase,
-    WindowEvent,
+    ButtonSource, ElementState, FingerId, Ime, PointerSource, WindowEvent,
 };
 use dioxus_native::winit::keyboard::ModifiersState;
 use dioxus_native::winit::window::Window;
@@ -411,12 +410,10 @@ pub struct Page {
     told: Cell<Option<Measured>>,
     /// Where the pointer last was, in the page's CSS pixels.
     pointer: Cell<Option<(f64, f64)>>,
-    /// A touchpad's scroll under way, for the throw it leaves, and the view
-    /// its fingers hold.
-    touchpad: RefCell<Touchpad>,
-    held: Cell<Option<Held>>,
     /// The fingers on the page, and what they are doing to the pages.
     fingers: RefCell<Fingers>,
+    /// How far down the pages were when the finger that holds them came down.
+    held: Cell<Option<f64>>,
     /// The finger that holds one of the selection's handles on the pages,
     /// and how far below the middle of the handle's line it came down.
     grip: Cell<Option<(FingerId, f64)>>,
@@ -435,7 +432,6 @@ impl Page {
             composing: Cell::new(false),
             told: Cell::new(None),
             pointer: Cell::new(None),
-            touchpad: RefCell::default(),
             fingers: RefCell::default(),
             grip: Cell::new(None),
             held: Cell::new(None),
@@ -743,8 +739,7 @@ impl Page {
             {
                 false
             }
-            WindowEvent::MouseWheel { .. }
-            | WindowEvent::PointerMoved { .. }
+            WindowEvent::PointerMoved { .. }
             | WindowEvent::PointerButton { .. }
             | WindowEvent::PointerEntered { .. }
             | WindowEvent::PointerLeft { .. }
@@ -764,12 +759,6 @@ impl Page {
             WindowEvent::PinchGesture { delta, .. } => self
                 .pages()
                 .is_some_and(|p| p.pinch(*delta, self.pointer())),
-            // A data file's panes scroll by the wheel themselves.
-            WindowEvent::MouseWheel { .. } if self.data().is_some() => {
-                self.with_data(|ed| ed.window_event(event));
-                false
-            }
-            WindowEvent::MouseWheel { delta, phase, .. } => self.touchpad(delta, *phase),
             // A force click: the trackpad's Look Up, where the system gives
             // Look Up to one.
             WindowEvent::TouchpadPressure { stage, .. } => {
@@ -849,71 +838,6 @@ impl Page {
             platform::spelling::after_typing(self, &t);
         }
         Some(taken)
-    }
-
-    /// A touchpad's scroll, which the page takes from Blitz where the
-    /// system says when the fingers come down and lift (Wayland, not X11):
-    /// the view under the pointer, the editor or the pages, follows the
-    /// fingers, stretching past either end as a phone's does, and as they
-    /// lift carries on, or springs back to the end it was pulled past. Off
-    /// the Mac, whose system does all of this itself. A wheel's notch stops
-    /// a throw under way, and Blitz scrolls by it. Whether the page took the
-    /// event.
-    fn touchpad(&self, delta: &MouseScrollDelta, phase: TouchPhase) -> bool {
-        // Nor in a browser tab, whose wheel is the browser.s.
-        if cfg!(any(target_os = "macos", target_arch = "wasm32")) {
-            return false;
-        }
-        let now = self.since.elapsed().as_secs_f64() * 1000.0;
-        let scale = self.window.scale_factor();
-        // A wheel's notch counts in lines; a touchpad's travel in pixels.
-        let (dx, dy) = match delta {
-            MouseScrollDelta::PixelDelta(d) => (d.x / scale, Some(d.y / scale)),
-            _ => (0.0, None),
-        };
-        let wheeled = self.touchpad.borrow_mut().wheel(now, dy, phase);
-        match wheeled {
-            Wheeled::Notch => {
-                self.stop_throws();
-                false
-            }
-            Wheeled::Begin(travelled) => {
-                self.stop_throws();
-                let pages = self
-                    .pointer()
-                    .zip(self.pages())
-                    .is_some_and(|(at, p)| p.under(at));
-                let from = if pages {
-                    self.pages().map_or(0.0, |p| p.peek(|v| v.scroll.y))
-                } else {
-                    self.editor().map_or(0.0, |ed| ed.top())
-                };
-                self.held.set(Some(Held { pages, from }));
-                self.pull(travelled, dx);
-                self.settle_after_pause(now);
-                true
-            }
-            Wheeled::Pull(travelled) => {
-                if self.held.get().is_none() {
-                    return false;
-                }
-                self.pull(travelled, dx);
-                self.settle_after_pause(now);
-                true
-            }
-            Wheeled::Throw(vel) => {
-                let Some(held) = self.held.take() else {
-                    return false;
-                };
-                if let (true, Some(p)) = (held.pages, self.pages()) {
-                    p.fling(vel);
-                } else {
-                    self.with_editor(|ed, _| ed.start_glide(vel));
-                }
-                true
-            }
-            Wheeled::Ignored => false,
-        }
     }
 
     /// A finger on the pages, which are drawn over the editor and hear no
@@ -1005,8 +929,7 @@ impl Page {
             Fingered::Hold => {
                 self.pointer.set(Some(at));
                 self.stop_throws();
-                let from = pages.peek(|v| v.scroll.y);
-                self.held.set(Some(Held { pages: true, from }));
+                self.held.set(Some(pages.peek(|v| v.scroll.y)));
             }
             Fingered::Pull(dy, dx) => {
                 self.pointer.set(Some(at));
@@ -1035,51 +958,20 @@ impl Page {
         Some(false)
     }
 
-    /// A scroll that has gone quiet since `at` (milliseconds) by the time a
-    /// pause is over has ended, whether or not the system said so: the view
-    /// it pulled past an end springs back, with no throw.
-    fn settle_after_pause(&self, at: f64) {
-        let id = self.window.id();
-        self.in_scope(|| {
-            spawn(async move {
-                let wait = std::time::Duration::from_millis(PAUSE as u64 + 10);
-                flower_doc_editor::clock::sleep(wait).await;
-                let Some(page) = app::page(id) else { return };
-                if page.touchpad.borrow().last != at || page.held.get().is_none() {
-                    return;
-                }
-                page.touchpad.borrow_mut().down = false;
-                let held = page.held.take().expect("checked above");
-                if let (true, Some(p)) = (held.pages, page.pages()) {
-                    p.fling(0.0);
-                } else {
-                    page.with_editor(|ed, _| ed.start_glide(0.0));
-                }
-            });
-        });
-    }
-
-    /// The view the fingers hold, moved `travelled` CSS pixels (positive
-    /// toward the top) from where they came down: past either end, the
-    /// rubber band's share of it. The pages move across by `dx` too, within
-    /// their ends.
+    /// The pages a finger holds, moved `travelled` CSS pixels (positive
+    /// toward the top) from where it came down: past either end, the rubber
+    /// band's share of it. They move across by `dx` too, within their ends.
     fn pull(&self, travelled: f64, dx: f64) {
-        let Some(held) = self.held.get() else { return };
-        let raw = held.from - travelled;
-        if let (true, Some(p)) = (held.pages, self.pages()) {
-            p.with_view(|mut v| {
-                let mut v = v.write();
-                let ((x0, x1), (lo, hi)) = v.scroll.range();
-                let d = v.scroll.view.1;
-                v.scroll.y = unit::scroll::rubber(raw, lo, hi, d);
-                v.scroll.x = (v.scroll.x - dx).clamp(x0, x1);
-            });
-        } else {
-            self.with_editor(|ed, _| {
-                let max = ed.max_top().max(0.0);
-                ed.scroll_to(unit::scroll::rubber(raw, 0.0, max, ed.bounds().height));
-            });
-        }
+        let (Some(from), Some(p)) = (self.held.get(), self.pages()) else {
+            return;
+        };
+        p.with_view(|mut v| {
+            let mut v = v.write();
+            let ((x0, x1), (lo, hi)) = v.scroll.range();
+            let d = v.scroll.view.1;
+            v.scroll.y = unit::scroll::rubber(from - travelled, lo, hi, d);
+            v.scroll.x = (v.scroll.x - dx).clamp(x0, x1);
+        });
     }
 
     /// Stop a throw under way, the editor's or the pages'.
@@ -1540,25 +1432,6 @@ fn as_command(m: dioxus::html::Modifiers) -> dioxus::html::Modifiers {
     (m - Modifiers::CONTROL) | Modifiers::META
 }
 
-/// A touchpad's scroll, followed for the throw its fingers leave as they
-/// lift: their travel, and its recent times.
-#[derive(Default)]
-struct Touchpad {
-    tracker: unit::scroll::Tracker,
-    travelled: f64,
-    /// Fingers came down, and have not lifted.
-    down: bool,
-    /// When the last event came, in milliseconds.
-    last: f64,
-}
-
-/// The longest pause between a scroll's events, in milliseconds: one that
-/// comes after a longer one begins a scroll of its own. Winit does not
-/// promise a lift for every device (a mouse's, or a virtual pointer's,
-/// smooth scroll never says its fingers lifted), and a scroll that never
-/// ended would hold the view it began on for good.
-const PAUSE: f64 = 150.0;
-
 /// A finger that moves further than this, in CSS pixels, scrolls the pages:
 /// short of it, it is a tap (the editor's own `SLOP`).
 const FINGER_SLOP: f64 = 8.0;
@@ -1715,66 +1588,6 @@ fn span(down: &[(FingerId, f64, f64)]) -> Option<(f64, (f64, f64))> {
     Some(((ax - bx).hypot(ay - by), ((ax + bx) / 2.0, (ay + by) / 2.0)))
 }
 
-/// The view a touchpad's fingers hold, and its offset when they came down.
-#[derive(Clone, Copy, Debug)]
-struct Held {
-    pages: bool,
-    from: f64,
-}
-
-/// What a wheel event asks of the views.
-#[derive(Debug, PartialEq)]
-enum Wheeled {
-    /// A wheel's notch: stop a throw under way, and let Blitz scroll.
-    Notch,
-    /// Fingers came down to scroll, and have moved this far (positive
-    /// toward the top) since.
-    Begin(f64),
-    /// They have moved this far since they came down.
-    Pull(f64),
-    /// They lifted: throw the view at this many CSS pixels a millisecond,
-    /// down the offset, which may be none, to spring back to an end.
-    Throw(f64),
-    /// A scroll whose fingers were never seen to come down (X11's): Blitz's.
-    Ignored,
-}
-
-impl Touchpad {
-    /// A wheel event at `now` (milliseconds): a touchpad's `dy` in CSS
-    /// pixels (positive toward the top, as Blitz has it), or a notch's
-    /// (`None`), in its scroll's `phase`.
-    fn wheel(&mut self, now: f64, dy: Option<f64>, phase: TouchPhase) -> Wheeled {
-        let Some(dy) = dy else { return Wheeled::Notch };
-        let paused = now - self.last > PAUSE;
-        self.last = now;
-        let phase = match phase {
-            TouchPhase::Moved if paused => TouchPhase::Started,
-            phase => phase,
-        };
-        match phase {
-            TouchPhase::Started => {
-                self.tracker.reset();
-                self.travelled = dy;
-                self.tracker.push(now, dy);
-                self.down = true;
-                Wheeled::Begin(self.travelled)
-            }
-            TouchPhase::Moved if self.down => {
-                self.travelled += dy;
-                self.tracker.push(now, self.travelled);
-                Wheeled::Pull(self.travelled)
-            }
-            TouchPhase::Ended | TouchPhase::Cancelled if self.down => {
-                self.down = false;
-                // A positive delta moves toward the top: the offset falls.
-                let vel = -self.tracker.velocity(now);
-                Wheeled::Throw(if vel.abs() < 0.05 { 0.0 } else { vel })
-            }
-            _ => Wheeled::Ignored,
-        }
-    }
-}
-
 /// An edit no key stands for, then a repaint.
 fn edit(ed: &Editor, f: impl FnOnce(&mut Doc)) {
     f(&mut ed.doc());
@@ -1785,11 +1598,8 @@ fn edit(ed: &Editor, f: impl FnOnce(&mut Doc)) {
 mod tests {
     use super::*;
 
-    /// Fingers moving up the pad at a steady 1 px/ms (the page going down)
-    /// pull the view as far as they go and throw it on as they lift;
-    /// fingers that rested before they lifted throw nothing; a notch is the
-    /// wheel's, and a scroll whose fingers were never seen to come down is
-    /// Blitz's.
+    /// A finger on the pages pulls them as far as it goes and throws them on
+    /// as it lifts; a second beside it pinches them.
     #[test]
     fn a_finger_on_the_pages_drags_and_throws_them_and_two_pinch() {
         let (a, b) = (FingerId::from_raw(1), FingerId::from_raw(2));
@@ -1874,60 +1684,6 @@ mod tests {
         assert_eq!(
             f.hear(a, (50.0, 400.0), Some(false), false, true, 450.0),
             Fingered::Release
-        );
-    }
-
-    #[test]
-    fn a_touchpad_pulls_the_view_and_throws_it() {
-        let mut t = Touchpad::default();
-        assert_eq!(
-            t.wheel(0.0, Some(-8.0), TouchPhase::Moved),
-            Wheeled::Ignored
-        );
-        assert_eq!(
-            t.wheel(0.0, Some(-8.0), TouchPhase::Started),
-            Wheeled::Begin(-8.0)
-        );
-        for i in 1..=10 {
-            let pulled = t.wheel(i as f64 * 8.0, Some(-8.0), TouchPhase::Moved);
-            assert_eq!(pulled, Wheeled::Pull(-8.0 * (i + 1) as f64));
-        }
-        match t.wheel(84.0, Some(0.0), TouchPhase::Ended) {
-            Wheeled::Throw(v) => assert!((v - 1.0).abs() < 0.05, "{v}"),
-            w => panic!("no throw: {w:?}"),
-        }
-        assert_eq!(
-            t.wheel(90.0, Some(-8.0), TouchPhase::Moved),
-            Wheeled::Ignored
-        );
-
-        t.wheel(200.0, Some(-8.0), TouchPhase::Started);
-        t.wheel(208.0, Some(-8.0), TouchPhase::Moved);
-        assert_eq!(
-            t.wheel(400.0, Some(0.0), TouchPhase::Ended),
-            Wheeled::Throw(0.0)
-        );
-
-        assert_eq!(t.wheel(500.0, None, TouchPhase::Moved), Wheeled::Notch);
-    }
-
-    /// A smooth scroll whose fingers are never seen to lift (a mouse's, a
-    /// virtual pointer's) begins again after a pause, so it holds the view
-    /// under the pointer now, not the one it first began on.
-    #[test]
-    fn a_scroll_that_never_lifts_begins_again_after_a_pause() {
-        let mut t = Touchpad::default();
-        assert_eq!(
-            t.wheel(1000.0, Some(-8.0), TouchPhase::Started),
-            Wheeled::Begin(-8.0)
-        );
-        assert_eq!(
-            t.wheel(1008.0, Some(-8.0), TouchPhase::Moved),
-            Wheeled::Pull(-16.0)
-        );
-        assert_eq!(
-            t.wheel(2000.0, Some(-8.0), TouchPhase::Moved),
-            Wheeled::Begin(-8.0)
         );
     }
 }

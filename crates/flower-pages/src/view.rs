@@ -492,7 +492,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
     };
     let beyond = pages.clone();
     let (press, drag, host) = (pages.clone(), pages.clone(), pages.clone());
-    let release = pages.clone();
+    let (release, wheel) = (pages.clone(), pages.clone());
     rsx! {
         div { class: if v.reflow { "pages reflow" } else { "pages" }, role: "region",
             aria_label: if v.reflow { "Document" } else if v.editing { "Pages" } else { "PDF preview" },
@@ -526,16 +526,17 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
             // pinch does, it zooms about the pointer.
             onwheel: move |e: WheelEvent| {
                 e.prevent_default();
-                let mut v = view.write();
-                v.fit();
-                let (dx, dy) = unit::scroll::wheel_delta(e.delta(), v.scroll.view.1);
+                let page = view.peek().scroll.view.1;
+                let (dx, dy) = unit::scroll::wheel_delta(e.delta(), page);
                 let m = e.modifiers();
                 if m.ctrl() || m.meta() {
+                    let mut v = view.write();
+                    v.fit();
                     let p = e.client_coordinates();
                     let (px, py) = (p.x - v.left, p.y - top);
                     v.scroll.zoom_at(unit::scroll::zoom_factor(dy), px, py);
                 } else {
-                    v.scroll.wheel(dx, dy);
+                    wheel.wheel(unit::scroll::hand(&e.data()), dx, dy);
                 }
             },
             if let Some(n) = note {

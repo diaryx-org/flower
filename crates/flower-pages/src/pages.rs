@@ -115,6 +115,8 @@ pub struct Pages {
     /// The pages' throw: odd while one is under way. Starting another, or
     /// stopping it, moves it on, and the loop that moves the pages stops.
     glide: Cell<u64>,
+    /// The wheel or the trackpad over the pages.
+    wheel: Cell<unit::scroll::Wheel>,
     /// The page count the host was last told of.
     counted: Cell<Option<Option<usize>>>,
     /// The directives the host draws a view of, in the setting under way:
@@ -210,6 +212,7 @@ impl Pages {
             pictures: RefCell::default(),
             laid: RefCell::default(),
             glide: Cell::new(0),
+            wheel: Cell::default(),
             counted: Cell::new(None),
             asked: RefCell::default(),
             probed: RefCell::default(),
@@ -1081,6 +1084,34 @@ impl Pages {
                 }
             });
         });
+    }
+
+    /// The wheel or the trackpad over the pages, in CSS pixels, a positive
+    /// delta toward the top and the left: fingers pull them past either end
+    /// as one on a phone does, and they spring back as they lift.
+    pub fn wheel(self: &Rc<Self>, hand: unit::scroll::Hand, dx: f64, dy: f64) {
+        use unit::scroll::Wheeled;
+        let (mut wheel, mut turned) = (self.wheel.get(), Wheeled::Stay);
+        self.with_view(|mut v| {
+            let mut v = v.write();
+            // `fit` keeps the pages within their ends, which these may be past.
+            let y = v.scroll.y;
+            v.fit();
+            v.scroll.y = y;
+            let ((x0, x1), ends) = v.scroll.range();
+            let now = flower_doc_editor::clock::ms();
+            turned = wheel.turn(hand, -dy, v.scroll.y, ends, v.scroll.view.1, now);
+            v.scroll.x = (v.scroll.x - dx).clamp(x0, x1);
+            if let Wheeled::To(y) = turned {
+                v.scroll.y = y;
+            }
+        });
+        self.wheel.set(wheel);
+        match turned {
+            Wheeled::Stay => {}
+            Wheeled::To(_) => self.stop_fling(),
+            Wheeled::Go(vel) => self.fling(vel),
+        }
     }
 
     /// Stop the pages' throw where they are.

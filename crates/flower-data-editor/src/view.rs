@@ -183,6 +183,9 @@ fn render<B: Backend + 'static>(ed: &Editor<B>, trailing: Option<Element>) -> El
     let _ = *ed.sig.bounds.read();
     let look = ed.sig.look.read().clone();
     let g = ed.geometry();
+    // A finger dragging a pane has to be followed wherever it goes.
+    let (drag, lift, lost) = (ed.clone(), ed.clone(), ed.clone());
+    let dragging = *ed.sig.dragging.read();
     let model = ed.st.model.borrow();
     let shown = layout::panes(&*model, g.two);
     let offsets: Vec<f64> = ed.st.scroll.borrow().iter().map(|s| s.offset).collect();
@@ -191,11 +194,18 @@ fn render<B: Backend + 'static>(ed: &Editor<B>, trailing: Option<Element>) -> El
     rsx! {
         style { {css(&g.sizes)} }
         div { class: "flower", style: "width: {g.width}px; height: {g.height}px",
+            onpointermove: move |e: PointerEvent| {
+                if e.pointer_type() == "touch" {
+                    drag.finger_moved(e.client_coordinates().y);
+                }
+            },
+            onpointerup: move |_| lift.finger_up(),
+            onpointercancel: move |_| lost.finger_up(),
             {bar(ed, &model, &look.root, trailing)}
             div { class: "fl-panes", style: "height: {g.pane_height}px",
                 for (slot, pane) in shown.into_iter().enumerate() {
                     match pane {
-                        Some(s) => pane_view(ed, &model, s, slot, &g, offsets.get(slot).copied().unwrap_or(0.0)),
+                        Some(s) => pane_view(ed, &model, s, slot, &g, offsets.get(slot).copied().unwrap_or(0.0), dragging),
                         None => rsx! {
                             div { key: "{slot}", class: "fl-pane fl-placeholder-pane",
                                 style: "width: {g.pane_width}px; height: {g.pane_height}px",
@@ -268,6 +278,7 @@ fn pane_view<B: Backend + 'static>(
     slot: usize,
     g: &Geometry,
     offset: f64,
+    dragging: bool,
 ) -> Element {
     let laid = layout::lay_out(&s.page, g.column(), &g.sizes);
     let verbatim = layout::verbatim(&s.page);
@@ -293,11 +304,30 @@ fn pane_view<B: Backend + 'static>(
     };
     let focus = s.page.focus.clone();
     let fold = ed.clone();
+    let (wheel, finger) = (ed.clone(), ed.clone());
+    let height = g.pane_height;
+    // The rows under a finger that drags them are not what it lifts from, so
+    // that it presses none.
+    let through = if dragging {
+        "; pointer-events: none"
+    } else {
+        ""
+    };
     rsx! {
         div { key: "{slot}", class,
             style: "width: {g.pane_width}px; height: {g.pane_height}px",
             "aria-hidden": (s.role == Role::Peek).then_some("true"),
-            div { class: "fl-column", style: "width: {g.column()}px; top: {-offset}px",
+            onwheel: move |e: WheelEvent| {
+                e.prevent_default();
+                let dy = unit::scroll::wheel_delta(e.delta(), height).1;
+                wheel.wheel(slot, unit::scroll::hand(&e.data()), dy);
+            },
+            onpointerdown: move |e: PointerEvent| {
+                if e.pointer_type() == "touch" && e.is_primary() {
+                    finger.finger_down(slot, e.client_coordinates().y);
+                }
+            },
+            div { class: "fl-column", style: "width: {g.column()}px; top: {-offset}px{through}",
                 if s.role != Role::Current {
                     div { class: "fl-pane-title", role: "heading", "aria-level": "2", "{title}" }
                 }

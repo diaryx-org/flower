@@ -42,6 +42,7 @@ pub mod ime;
 pub mod input;
 pub mod keys;
 pub mod layout;
+mod scroll;
 pub mod view;
 
 pub use editor::{Bounds, Editor, Geometry, Look, use_editor};

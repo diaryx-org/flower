@@ -206,8 +206,8 @@ impl Editor {
     /// frame by frame, each moved as far as the time since the last says.
     /// An odd `glide` is a glide under way; landing a finger, or starting
     /// another, makes it even and the loop below stops. A finger's throw
-    /// starts one; so does a host's, for a touchpad's fingers lifting from
-    /// a scroll where the system gives it no momentum of its own.
+    /// starts one; so does a trackpad's, whose fingers let go of a page
+    /// pulled past an end or whose momentum reaches one ([`Editor::wheel`]).
     pub fn start_glide(&self, vel: f64) {
         let st = &*self.st;
         let max = self.max_top().max(0.0);

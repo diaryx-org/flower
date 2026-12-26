@@ -338,7 +338,8 @@ fn render(ed: &Editor) -> Element {
             // The wheel and the trackpad, in CSS pixels: a line is 20.
             onwheel: move |e: WheelEvent| {
                 e.prevent_default();
-                wheel.scroll(unit::scroll::wheel_delta(e.delta(), height).1);
+                let dy = unit::scroll::wheel_delta(e.delta(), height).1;
+                wheel.wheel(unit::scroll::hand(&e.data()), dy);
             },
             onmousedown: move |e: MouseEvent| e.prevent_default(),
             onmouseup: move |_: MouseEvent| release.pointer(crate::Pointer::Release),

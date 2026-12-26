@@ -242,6 +242,8 @@ pub struct State {
     /// Which glide is the page's: each one started, or a finger landing,
     /// moves it on, and a glide that finds it moved stops.
     pub glide: Cell<u64>,
+    /// The wheel or the trackpad over the page.
+    pub wheel: Cell<unit::scroll::Wheel>,
     /// Whether the page was gliding when the last finger went down: that
     /// finger caught it, and the tap Blitz sends as it comes up is not one.
     pub caught: Cell<bool>,
@@ -482,6 +484,7 @@ impl Editor {
             lines: Default::default(),
             tracker: RefCell::default(),
             glide: Cell::new(0),
+            wheel: Cell::default(),
             caught: Cell::new(false),
             touch_menu: Cell::new(false),
             held: Cell::new(false),
@@ -752,9 +755,29 @@ impl Editor {
         *self.sig.height.peek() - self.sig.bar.peek().height()
     }
 
-    /// The wheel and the trackpad, in CSS pixels: Blitz's own convention, a
-    /// positive delta moving toward the top. Down to where the last row sits
-    /// mid-viewport, as a page with room under it.
+    /// The wheel or the trackpad, by `dy` as [`Editor::scroll`] takes it:
+    /// fingers pull the page past either end as one on a phone does, and it
+    /// springs back as they lift.
+    pub fn wheel(&self, hand: unit::scroll::Hand, dy: f64) {
+        use unit::scroll::Wheeled;
+        let ends = (0.0, self.max_top().max(0.0));
+        let mut wheel = self.st.wheel.get();
+        let height = self.bounds().height;
+        let turned = wheel.turn(hand, -dy, self.top(), ends, height, crate::clock::ms());
+        self.st.wheel.set(wheel);
+        match turned {
+            Wheeled::Stay => {}
+            Wheeled::To(y) => {
+                self.stop_glide();
+                self.scroll_to(y);
+            }
+            Wheeled::Go(vel) => self.start_glide(vel),
+        }
+    }
+
+    /// Scroll by `dy` CSS pixels: Blitz's own convention, a positive delta
+    /// moving toward the top. Down to where the last row sits mid-viewport,
+    /// as a page with room under it.
     pub fn scroll(&self, dy: f64) {
         let mut s = self.scroller();
         s.wheel(0.0, dy);

@@ -3,9 +3,9 @@
 //!
 //! Style ▾ · **B** *I* U · Format ▾ · Lists ▾ · Insert ▾ · Undo Redo … Source · PDF · Pages · Reflow · Aa ▾
 //!
-//! All of them are one row along the window's top, and on a phone two
-//! ([`Part`]): the file, its name, and what is done to the view along the
-//! top, and the formatting along the foot, over the keyboard. How a row is
+//! All of them are one row along the window's top. On a phone the row has the
+//! file, its name, and what is done to the view ([`Part`]), and the
+//! formatting is `flower-doc-tools`' own, over the keyboard (`page.rs`). How a row is
 //! drawn, and that it runs up behind the system's title bar, is unit's.
 //!
 //! Each tool is a unit button, which assistive tech reads and presses, and
@@ -50,8 +50,6 @@ pub enum Part {
     Whole,
     /// A phone's top row: the file and the view.
     Top,
-    /// A phone's foot: the text's own.
-    Foot,
 }
 
 #[derive(Props, Clone)]
@@ -189,6 +187,9 @@ pub fn Bar(props: BarProps) -> Element {
             // for a button each.
             let mut display = menus::views();
             display.push(Node::Separator);
+            // Everything the bar has, the keyboard up or not.
+            display.push(menus::formatting());
+            display.push(Node::Separator);
             display.extend(menus::display());
             rsx! {
                 Toolbar { label: "Document",
@@ -201,13 +202,6 @@ pub fn Bar(props: BarProps) -> Element {
                 }
             }
         }
-        Part::Foot => rsx! {
-            Toolbar { label: "Formatting",
-                {style()}
-                ToolGap {}
-                {text()}
-            }
-        },
     }
 }
 

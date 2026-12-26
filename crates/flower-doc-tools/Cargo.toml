@@ -1,0 +1,59 @@
+# flower-doc-tools — the document editor's formatting tools, for any
+# Dioxus-native host: the row over a phone's keyboard, the panel its `Aa` puts
+# in the keyboard's place, a desktop's bar of menus, and the system's edit menu
+# over a selection. The Flower app (`apps/flower`) is one host; Diaryx's app is
+# another.
+#
+# A tool changes the document itself. What only a host can do — ask where a
+# link goes, choose a photo, read the pasteboard — it does through `Hands`, and
+# what only that host can insert it names as an `Extra`.
+#
+#     cargo test -p flower-doc-tools
+[package]
+name = "flower-doc-tools"
+version = "0.0.0"
+edition = "2024"
+description = "The formatting tools for flower's Dioxus editor: the row over a phone's keyboard and the panel in its place, a desktop's bar of menus, and iOS's edit menu."
+publish = false
+
+[features]
+# Blitz's renderer, as flower-doc-editor's `vello-gpu` (its Cargo.toml says why
+# a feature): dioxus-native needs one to build.
+default = ["vello-gpu"]
+vello-gpu = ["dioxus-native/vello-gpu"]
+# What is the system's on iOS (`swift/`, compiled by `build.rs`, through the
+# seam, `src/seam.rs`): the panel `Aa` puts in the keyboard's place, and the
+# edit menu, whose Paste asks no permission. It wants a Swift toolchain, and
+# does nothing off iOS. Without it the panel is a pane over the row.
+swift = []
+
+[dependencies]
+dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
+    "macro",
+    "html",
+    "signals",
+    "hooks",
+] }
+# The window, for a frame once a native view's event has been acted on
+# (`seam.rs`). The features are the editor's.
+dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [
+    "net", "svg", "system-fonts",
+] }
+flower-doc = { path = "../flower-doc", default-features = false, features = [
+    "syntax",
+] }
+# The glass, the menus and the icons the tools are drawn in.
+unit = { git = "https://github.com/diaryx-org/unit", branch = "main" }
+# A sleep that is the platform's (`unit_native::sleep`).
+unit-native = { git = "https://github.com/diaryx-org/unit", branch = "main" }
+# The props and events of what Swift draws, as JSON.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# A channel from the native view to the component drawn as it.
+tokio = { version = "1", default-features = false, features = ["sync"] }
+
+# The versions winit-uikit already uses.
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }

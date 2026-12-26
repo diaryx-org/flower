@@ -2,7 +2,7 @@
 //! with no Xcode, and install it.
 //!
 //! What builds it is `apple-dev` (nix-apple-dev): the Swift toolchain, whose
-//! clang links the app, `actool` for the icon, and `zip`; with the darwin
+//! `swiftc` compiles the formatting panel and whose clang links the app, `actool` for the icon, and `zip`; with the darwin
 //! Swift SDK that `xtool sdk` makes from an Xcode.xip, under
 //! `~/.config/swiftpm/swift-sdks` or at `DARWIN_SDK_BUNDLE`. Run outside
 //! `apple-dev`, the task runs its building half again inside it.
@@ -225,6 +225,8 @@ fn build(debug: bool, sdk: &Sdk, work: &Path) -> Result<()> {
     let mut build = builder();
     build
         .args(["build", "-p", PACKAGE, "--target", TARGET])
+        // The formatting panel, compiled by crates/flower-doc-tools' build.rs.
+        .args(["--features", "swift"])
         .env("SDKROOT", &sdk.ios)
         .env("IPHONEOS_DEPLOYMENT_TARGET", MINIMUM)
         .env("CARGO_TARGET_AARCH64_APPLE_IOS_LINKER", &linker)

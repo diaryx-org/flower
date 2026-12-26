@@ -427,6 +427,9 @@ pub fn character_palette() {
     NSApplication::sharedApplication(mtm()).orderFrontCharacterPalette(None);
 }
 
+/// Put the soft keyboard away: a Mac has none.
+pub fn lower_keyboard(_page: &Page) {}
+
 /// Every font family installed, hidden ones (a leading `.`) aside.
 pub fn font_families() -> Vec<String> {
     NSFontManager::sharedFontManager(mtm())

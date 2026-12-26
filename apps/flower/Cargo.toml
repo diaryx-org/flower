@@ -25,6 +25,9 @@ name = "Flower"
 path = "src/main.rs"
 
 [features]
+# The formatting panel in the keyboard's place on an iPhone, which is Swift's
+# (crates/flower-doc-tools). `cargo xtask ios` turns it on.
+swift = ["flower-doc-tools/swift"]
 # `FLOWER_DRIVE` in a release build, for timing.
 drive = []
 # In a browser, the page drawn by the browser, through dioxus-web, in place of
@@ -42,6 +45,9 @@ url = "2"
 flower-stack = { path = "../../crates/flower-stack" }
 # A data file's model, which reads its text into a tree (`data.rs`).
 flower-data.workspace = true
+# A phone's formatting tools: the row over the keyboard, and the panel in its
+# place. Diaryx's app has the same.
+flower-doc-tools = { path = "../../crates/flower-doc-tools" }
 # diaryx-org's components for Dioxus, which work on Blitz and are read by
 # assistive tech: the toolbar's buttons and menus, the context menu, the
 # Link prompt, the Settings window; and the pages' scrolling and zoom

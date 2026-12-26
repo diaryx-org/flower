@@ -368,6 +368,12 @@ pub fn open_url(what: &str) {
 /// The emoji picker is the keyboard's own.
 pub fn character_palette() {}
 
+/// Put the soft keyboard away. The next tap on the document raises it.
+pub fn lower_keyboard(page: &Page) {
+    use dioxus_native::winit::window::ImeRequest;
+    let _ = page.window.request_ime_update(ImeRequest::Disable);
+}
+
 /// The menus have new items: none to rebuild, since the app's menus are
 /// drawn from `menus.rs` each time one opens.
 pub fn menus_changed() {}

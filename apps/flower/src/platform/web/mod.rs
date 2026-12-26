@@ -389,6 +389,16 @@ pub fn open_url(what: &str) {
 /// The emoji and symbols picker: the system's own shortcut opens it.
 pub fn character_palette() {}
 
+/// Put a phone's keyboard away: it goes with the field's focus, and the next
+/// tap on the document raises it.
+pub fn lower_keyboard(_page: &Page) {
+    FIELD.with_borrow(|f| {
+        if let Some(f) = f {
+            f.blur();
+        }
+    });
+}
+
 /// The menus have new items: none to rebuild, since the app's menus are
 /// drawn from `menus.rs` each time one opens.
 pub fn menus_changed() {}

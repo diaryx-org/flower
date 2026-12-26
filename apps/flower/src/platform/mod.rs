@@ -15,7 +15,7 @@
 //! - `document_window(attributes)`: how a document window is dressed.
 //! - `new_document`, `open_sample`, `sample`, `resources`.
 //! - `open_url`, `character_palette`, `font_families`, `later`,
-//!   `main_page`, `menus_changed`, and `defaults::{string, set, set_bool,
+//!   `main_page`, `menus_changed`, `lower_keyboard`, and `defaults::{string, set, set_bool,
 //!   remove}`.
 //! - `spelling`: the system's checker and substitutions, or none.
 //! - `lookup::{show, force_click, word_at, AVAILABLE}`: the system's

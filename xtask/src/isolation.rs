@@ -56,6 +56,7 @@ const ISOLATED: &[&[&str]] = &[
         "--features",
         "vello-gpu",
     ],
+    &["-p", "flower-doc-tools"],
     &["-p", "flower-pages"],
     &["-p", "flower-data"],
     &["-p", "flower-data-editor"],

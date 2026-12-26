@@ -4,7 +4,8 @@
 //! commands reach the editor.
 //!
 //! A document's page is unit's [`Frame`](fn@unit::Frame): the toolbar
-//! (`toolbar.rs`) along its top, on a phone a second along its foot, and the
+//! (`toolbar.rs`) along its top, on a phone the formatting tools
+//! (`flower_doc_tools`) over the keyboard while it is up, and the
 //! editor between them, its box ([`flower_doc_editor::Bounds`]) what the
 //! frame says the bars and the window's own edges leave clear. All of it is
 //! under unit's root ([`unit::UnitRoot`](fn@unit::UnitRoot)), in the
@@ -72,6 +73,8 @@ pub struct Chrome {
     pub task: Option<bool>,
     pub marks: InlineMarks,
     pub link: bool,
+    /// How the caret's paragraph is set; `None` as the document's own is.
+    pub align: Option<flower_doc::Align>,
     pub mark_color: Option<MarkColor>,
     pub preserve_breaks: bool,
     /// The page view or the reflowed view is shown: the window's, not the
@@ -114,6 +117,7 @@ impl Chrome {
             task: d.task_checked_at_caret(),
             marks: d.active_inline_marks(),
             link: d.link_destination_at_caret().is_some(),
+            align: d.alignment_at_caret(),
             mark_color: d.mark_color_at_caret(),
             preserve_breaks: d.line_flow() == LineFlow::Preserve,
             pages: false,
@@ -227,13 +231,22 @@ impl PartialEq for Shared {
 }
 
 /// The document in its frame: every tool along the top where there is room,
-/// and on a phone the formatting tools along the foot, over the keyboard.
+/// and on a phone the formatting tools over the keyboard while it is up.
 #[component]
 fn Framed(ed: Shared, chrome: Signal<Chrome>) -> Element {
     use crate::toolbar::{Bar, Part};
     let init = use_context::<DocInit>();
     let window = use_unit().window();
     let phone = window.touch && !window.is_wide();
+    // The keyboard's tools, while it types into the text: not the source's
+    // spelling, nor the frontmatter shown in the text's place.
+    let formats = phone && window.keyboard > 0.0 && {
+        let c = chrome.read();
+        !c.source_view && !c.front
+    };
+    // What the row takes, less what the frame adds for a bar's margins.
+    let foot_height =
+        flower_doc_tools::STRIP_H - look().theme.bar_covers(unit::Density::Touch, 0.0);
     let appearance = app::settings().appearance;
     let bar = |part| {
         let (ed, chrome) = (ed.0.clone(), chrome.read().clone());
@@ -241,9 +254,10 @@ fn Framed(ed: Shared, chrome: Signal<Chrome>) -> Element {
     };
     rsx! {
         style { {crate::toolbar::CSS} }
-        Frame { scrolls: false,
+        style { {flower_doc_tools::CSS} }
+        Frame { scrolls: false, foot_height,
             top: bar(if phone { Part::Top } else { Part::Whole }),
-            foot: phone.then(|| bar(Part::Foot)),
+            foot: formats.then(|| rsx! { Formatting { ed: ed.clone(), chrome } }),
             KeepRoom { room: init.made.room.clone() }
             Document { ed: ed.clone() }
             style { {themed(flower_pages::CSS, appearance)} }
@@ -252,6 +266,44 @@ fn Framed(ed: Shared, chrome: Signal<Chrome>) -> Element {
                 crate::front::Pane {}
             }
         }
+    }
+}
+
+/// The row of formatting tools over a phone's keyboard, at the frame's foot,
+/// drawn again as the caret moves into something else. What it asks of the
+/// app goes the way a menu's command does.
+#[component]
+fn Formatting(ed: Shared, chrome: Signal<Chrome>) -> Element {
+    use flower_doc_tools::{FormatStrip, Hands, SharedDoc};
+    let id = dioxus_native::use_window().id();
+    // Drawn whenever this is, which is as the chrome changes.
+    let drawing = use_hook(|| Rc::new(Cell::new(0_u64)));
+    chrome.read();
+    drawing.set(drawing.get() + 1);
+    let post = move |c: Command| app::post(AppEvent::Command(id, c));
+    let hands = Hands {
+        on_change: use_callback(move |()| app::post(AppEvent::Refresh(id))),
+        on_link: use_callback(move |()| post(Command::Link)),
+        on_photo: Some(use_callback(move |()| post(Command::InsertImage))),
+        on_paste: use_callback(move |()| {
+            post(Command::chord(
+                "v",
+                dioxus::html::Code::KeyV,
+                crate::commands::CMD,
+            ))
+        }),
+        on_lower: use_callback(move |()| {
+            app::on_turn(move || {
+                if let Some(page) = app::page(id) {
+                    platform::lower_keyboard(&page);
+                }
+            })
+        }),
+        extras: Vec::new(),
+        on_extra: use_callback(|_| ()),
+    };
+    rsx! {
+        FormatStrip { doc: SharedDoc(ed.0.shared_doc()), bottom: 0.0, hands, drawing: drawing.get() }
     }
 }
 

@@ -444,6 +444,21 @@ pub fn format() -> Vec<Node> {
     ]
 }
 
+/// A phone's Aa ▾ ▸ Format: what a desktop's toolbar has menus for, for a
+/// keyboard of keys, with which no row of tools is up, and for what that row
+/// leaves out (the lesser headings, a highlight's colour).
+pub fn formatting() -> Node {
+    Sub(
+        "Format",
+        vec![
+            Sub("Style", style()),
+            Sub("Text", format()),
+            Sub("Lists", lists_menu()),
+            Sub("Insert", insert()),
+        ],
+    )
+}
+
 /// The toolbar's Lists ▾.
 pub fn lists_menu() -> Vec<Node> {
     lists()

@@ -1340,7 +1340,7 @@ checksum = "af491d569909a7e4dee0ad7db7f5341fef5c614d5b8ec8cf765732aba3cff681"
 dependencies = [
  "serde",
  "termcolor",
- "unicode-width 0.2.0",
+ "unicode-width 0.1.14",
 ]
 
 [[package]]
@@ -2724,6 +2724,7 @@ dependencies = [
  "flower-data-editor",
  "flower-doc",
  "flower-doc-editor",
+ "flower-doc-tools",
  "flower-pages",
  "flower-stack",
  "flower-tui",
@@ -2821,6 +2822,23 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "web-time",
+]
+
+[[package]]
+name = "flower-doc-tools"
+version = "0.0.0"
+dependencies = [
+ "block2 0.6.2",
+ "dioxus",
+ "dioxus-native",
+ "flower-doc",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "serde",
+ "serde_json",
+ "tokio",
+ "unit",
+ "unit-native",
 ]
 
 [[package]]
@@ -3396,7 +3414,7 @@ dependencies = [
  "log",
  "presser",
  "thiserror 2.0.21",
- "windows 0.62.2",
+ "windows 0.58.0",
 ]
 
 [[package]]
@@ -9086,7 +9104,7 @@ dependencies = [
 [[package]]
 name = "unit"
 version = "0.0.0"
-source = "git+https://github.com/diaryx-org/unit?branch=main#7722234b9aec5a42e55ca25f9ba1c271c7b4ddbb"
+source = "git+https://github.com/diaryx-org/unit?branch=main#f291ff913855d362a3cd5c7a0213597ee2464476"
 dependencies = [
  "block2 0.6.2",
  "dioxus",
@@ -9101,7 +9119,7 @@ dependencies = [
 [[package]]
 name = "unit-native"
 version = "0.0.0"
-source = "git+https://github.com/diaryx-org/unit?branch=main#7722234b9aec5a42e55ca25f9ba1c271c7b4ddbb"
+source = "git+https://github.com/diaryx-org/unit?branch=main#f291ff913855d362a3cd5c7a0213597ee2464476"
 dependencies = [
  "blitz-traits",
  "block2 0.6.2",

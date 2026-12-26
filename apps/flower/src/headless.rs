@@ -208,14 +208,65 @@ mod blitz {
     const WIDE: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="20" viewBox="0 0 100 20"></svg>"#;
     const TALL: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="40" viewBox="0 0 100 40"></svg>"#;
 
+    /// The window's fetches, but for those asked for while it is shut,
+    /// which wait until it is opened: a test decides when a picture lands.
+    struct Gate {
+        inner: Arc<dyn blitz_traits::net::NetProvider>,
+        held: std::sync::Mutex<Option<Vec<Held>>>,
+    }
+
+    type Held = (
+        usize,
+        blitz_traits::net::Request,
+        Box<dyn blitz_traits::net::NetHandler>,
+    );
+
+    impl Gate {
+        fn shut(&self) {
+            *self.held.lock().unwrap() = Some(Vec::new());
+        }
+
+        /// Send what waited, and say how many there were.
+        fn open(&self) -> usize {
+            let held = self.held.lock().unwrap().take().unwrap_or_default();
+            let n = held.len();
+            for (doc, request, handler) in held {
+                self.inner.fetch(doc, request, handler);
+            }
+            n
+        }
+    }
+
+    impl blitz_traits::net::NetProvider for Gate {
+        fn fetch(
+            &self,
+            doc: usize,
+            request: blitz_traits::net::Request,
+            handler: Box<dyn blitz_traits::net::NetHandler>,
+        ) {
+            let mut held = self.held.lock().unwrap();
+            match held.as_mut() {
+                Some(held) => held.push((doc, request, handler)),
+                None => {
+                    drop(held);
+                    self.inner.fetch(doc, request, handler);
+                }
+            }
+        }
+    }
+
     /// A piece's box is as high as the picture it draws: a node given a
     /// taller picture keeps the old one's height, not stretching it, until
     /// the new one is loaded.
     #[test]
     fn a_piece_keeps_its_pictures_shape_until_the_next_is_loaded() {
         let (net, _) = crate::app::net(Arc::new(|_| {}));
+        let gate = Arc::new(Gate {
+            inner: net,
+            held: std::sync::Mutex::new(None),
+        });
         let config = blitz_dom::DocumentConfig {
-            net_provider: Some(net),
+            net_provider: Some(gate.clone()),
             ..Default::default()
         };
         let mut doc = page_with(OnePiece, 600.0, 400.0, config);
@@ -233,6 +284,9 @@ mod blitz {
             height(doc)
         };
         assert_eq!(wait(&mut doc, 40.0), 40.0);
+        // The new picture is held until the old one's height is checked:
+        // loaded on its own thread, it could otherwise land first.
+        gate.shut();
         let rt = doc.vdom.runtime();
         rt.in_scope(dioxus_vdom::ScopeId::ROOT, || {
             PICTURE.with_borrow(|p| p.unwrap()).set(TALL);
@@ -244,6 +298,7 @@ mod blitz {
         );
         doc.inner.borrow_mut().resolve(0.0);
         assert_eq!(height(&mut doc), 40.0);
+        assert_eq!(gate.open(), 1, "the new picture was asked for and held");
         assert_eq!(wait(&mut doc, 80.0), 80.0);
     }
 }

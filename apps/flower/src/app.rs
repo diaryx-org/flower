@@ -249,6 +249,23 @@ pub fn run_app(c: Command) {
     }
 }
 
+/// The loop is running: hear what no window's event tells of (a phone's
+/// keyboard, and the system going dark), and open the platform's first
+/// document.
+fn launched() {
+    thread_local! {
+        static WATCH: RefCell<Option<unit_native::Watch>> = const { RefCell::new(None) };
+    }
+    WATCH.set(Some(unit_native::watch(|| {
+        on_turn(|| {
+            for page in pages() {
+                page.tell();
+            }
+        });
+    })));
+    platform::launched();
+}
+
 /// Take what the platform asked for since the last turn.
 fn drain(windows: &mut dyn Windows) {
     while let Some(event) = QUEUE.with_borrow_mut(VecDeque::pop_front) {
@@ -347,6 +364,7 @@ fn open(windows: &mut dyn Windows, document: DocumentRef) {
     init.desk.id.set(Some(id));
     let page = Rc::new(Page::new(window.clone(), runtime, PageKind::Document(init)));
     PAGES.with_borrow_mut(|p| p.insert(id, page.clone()));
+    page.equip();
     document.attach(id, &*window);
     page.place();
     page.sync();
@@ -384,6 +402,7 @@ fn open_data(windows: &mut dyn Windows, document: DocumentRef, extension: &str) 
     FOCUSED.set(Some(id));
     let page = Rc::new(Page::new(window.clone(), runtime, PageKind::Data(init)));
     PAGES.with_borrow_mut(|p| p.insert(id, page.clone()));
+    page.equip();
     document.attach(id, &*window);
     page.place();
     page.sync();
@@ -428,6 +447,7 @@ fn settings_window(windows: &mut dyn Windows) {
     let id = window.id();
     let page = Rc::new(Page::new(window, runtime, PageKind::Settings(made)));
     PAGES.with_borrow_mut(|p| p.insert(id, page.clone()));
+    page.equip();
     page.place();
     poll(id);
 }

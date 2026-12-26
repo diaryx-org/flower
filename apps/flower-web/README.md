@@ -224,11 +224,10 @@ Chromium on Linux, driven through its DevTools protocol:
   dialog is open a finger is its alone, and scrolls nothing behind it. The keyboard on an
   iPhone, by hand; the rest with Chrome's touch emulation.
 - A keyboard that covers the page rather than shortening it (Safari's):
-  the page tells the app how much of the canvas's foot it covers
-  (`index.html`), and the app lays out above the keyboard and follows the
+  unit-native reads how much of the canvas's foot it covers, and the app lays out above the keyboard and follows the
   caret there. The canvas keeps its size: resized, it showed its last frame
   squeezed until the next was drawn.
-  `?keyboard=N` pretends one. Not yet seen on a phone.
+  `?UNIT_KEYBOARD=N` pretends one. Not yet seen on a phone.
 - `?trace` in the address writes the editor's trace (`FLOWER_TRACE`, on a
   desktop) to the console.
 - The editor's own find bar (⌘F), in the browser's find's place.

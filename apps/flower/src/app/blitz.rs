@@ -352,7 +352,7 @@ impl ApplicationHandler for App {
     fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.ready = true;
         self.blitz.can_create_surfaces(event_loop);
-        platform::launched();
+        super::launched();
         self.drain(event_loop);
     }
 

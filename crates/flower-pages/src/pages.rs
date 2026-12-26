@@ -361,6 +361,7 @@ impl Pages {
                 now.area_top,
                 now.floor,
                 now.under,
+                now.over,
                 now.editing,
                 now.reflow,
                 now.column,
@@ -371,6 +372,7 @@ impl Pages {
                 area.top,
                 floor,
                 area.under,
+                area.over,
                 mode.edits(),
                 reflow,
                 area.column,
@@ -382,6 +384,7 @@ impl Pages {
                 v.area_top = area.top;
                 v.floor = floor;
                 v.under = area.under;
+                v.over = area.over;
                 v.editing = mode.edits();
                 v.reflow = reflow;
                 v.column = area.column;

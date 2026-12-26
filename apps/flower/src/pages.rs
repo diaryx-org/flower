@@ -2,7 +2,8 @@
 //! Pages views, and the preview beside the source, are flower-pages's
 //! ([`flower_pages::Pages`]); this is what they ask of the window.
 //!
-//! The window's area is below the toolbar ([`crate::page::chrome_height`]);
+//! The window's area is what its bars leave ([`crate::page::Page::room`]),
+//! and the pages are drawn on under them, where they are glass;
 //! the pages are set in the display choices at the window's own zoom; a
 //! setting finished on the worker is taken on the handler's turn
 //! ([`app::park`]); and a press on the pages is the editor's on the
@@ -46,13 +47,22 @@ impl flower_pages::Host for Desk {
             return Area::default();
         };
         let (width, height) = page.size();
-        let top = crate::page::chrome_height();
+        let room = page.room();
+        // The pages leave the editor's status line its row, and under a
+        // finger it has none.
+        let edits = page.pages().is_some_and(|p| p.mode().edits());
+        let status = if edits && crate::page::touch() {
+            flower_doc_editor::STATUS
+        } else {
+            0.0
+        };
         Area {
-            left: 0.0,
-            top,
-            width,
-            height: height - top,
-            under: 0.0,
+            left: room.left,
+            top: room.top,
+            width: (width - room.left - room.right).max(0.0),
+            height: height - room.top + status,
+            under: room.bottom,
+            over: room.top,
             column: None,
             notes_beside: false,
         }
@@ -136,9 +146,8 @@ mod tests {
     #[test]
     fn the_pages_are_drawn_in_colours_set_for_both_appearances() {
         let all = format!(
-            "{}{}{}",
+            "{}{}",
             flower_doc_editor::stylesheet(&flower_doc_editor::Type::default()),
-            crate::toolbar::CSS,
             flower_pages::CSS
         );
         flower_doc_editor::Palette::of(&all)

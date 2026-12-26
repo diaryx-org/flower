@@ -11,7 +11,7 @@
 //!   read and written as the desktop's are (`desktop/document.rs`); Save As
 //!   and Export ask only for a name, in the page's own dialog.
 //! - [`screen`]: the scene's delegate, and what UIKit alone knows of the
-//!   screen: its safe area, and what the keyboard covers.
+//!   app: that it is being left.
 //! - The clipboard is the system's pasteboard, and the settings its user
 //!   defaults.
 //! - [`spelling`] and [`lookup`]: neither, yet: the desktop's answers.
@@ -48,8 +48,6 @@ use unit::{Answer, Dialog};
 
 use crate::app::{self, AppEvent};
 use crate::page::Page;
-
-pub use screen::{covered, measure, title_bar};
 
 /// One document's handle, as the shared code holds it.
 pub type DocumentRef = Rc<document::Document>;

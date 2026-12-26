@@ -24,7 +24,7 @@ use unit::icon::paths;
 use unit::{Button, Keys, Segmented, UnitRoot, Variant, use_unit};
 
 use crate::app;
-use crate::page::{KeepUnit, Made, unit_appearance};
+use crate::page::{KeepRoom, KeepUnit, Made, unit_appearance};
 use crate::platform::{self, DocumentRef};
 
 /// The extensions a data file has, the first of each kind the one Save As
@@ -151,6 +151,7 @@ pub fn DataPage() -> Element {
     rsx! {
         UnitRoot { keys: Keys::Host, appearance: unit_appearance(appearance),
             KeepUnit { cell: init.made.unit.clone() }
+            KeepRoom { room: init.made.room.clone() }
             Body {}
         }
     }
@@ -160,7 +161,6 @@ pub fn DataPage() -> Element {
 #[allow(non_snake_case)]
 fn Body() -> Element {
     let init = use_context::<DataInit>();
-    let unit = use_unit();
     let ed = use_editor(
         || {
             init.model
@@ -175,13 +175,9 @@ fn Body() -> Element {
     use_hook(|| {
         init.made.panel.set(Some(panel));
         *init.editor.borrow_mut() = Some(ed.clone());
-        // A toast's and a long press's time.
-        unit.set_timer(|d| Box::pin(flower_doc_editor::clock::sleep(d)));
     });
     let trailing = rsx! { Toolbar { editor: ed.clone() } };
     rsx! {
-        // Redo is Undo's arrow turned round.
-        style { ".flower-redo svg {{ transform: scaleX(-1); }}" }
         FlowerPages { editor: ed, trailing }
         crate::panels::Panels { panel }
     }
@@ -282,7 +278,7 @@ fn Toolbar(editor: Editor) -> Element {
         }
         Button { variant: Variant::Ghost, class: "unit-icon", icon: paths::UNDO, label: "Undo",
                  disabled: !undo, refuses_keys: true, onpress: move |_| u.undo() }
-        Button { variant: Variant::Ghost, class: "unit-icon flower-redo", icon: paths::UNDO,
+        Button { variant: Variant::Ghost, class: "unit-icon", icon: paths::REDO,
                  label: "Redo", disabled: !redo, refuses_keys: true, onpress: move |_| r.redo() }
         Button { variant: Variant::Ghost, class: "unit-icon", icon: paths::TRASH, label: "Delete",
                  disabled: !item, refuses_keys: true,

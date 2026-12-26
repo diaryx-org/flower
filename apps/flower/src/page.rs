@@ -3,11 +3,14 @@
 //! keeps for each, through which the window's events and the menus'
 //! commands reach the editor.
 //!
-//! A document's page is the toolbar (`toolbar.rs`) over the editor, whose box
-//! ([`flower_doc_editor::Bounds`]) starts below it, all under unit's root
-//! ([`unit::UnitRoot`](fn@unit::UnitRoot)), whose overlay is over both for its
-//! menus and dialogs. Where the platform's title bar is transparent over the
-//! page, the toolbar's band runs up behind it (`platform::title_bar`).
+//! A document's page is unit's [`Frame`](fn@unit::Frame): the toolbar
+//! (`toolbar.rs`) along its top, on a phone a second along its foot, and the
+//! editor between them, its box ([`flower_doc_editor::Bounds`]) what the
+//! frame says the bars and the window's own edges leave clear. All of it is
+//! under unit's root ([`unit::UnitRoot`](fn@unit::UnitRoot)), in the
+//! platform's look, whose overlay is over it for its menus and dialogs. What
+//! the frame knows of the window — its safe area, which a Mac's transparent
+//! title bar is part of, and a phone's keyboard — `unit-native` reads.
 //!
 //! With the PDF preview shown, the editor has the window's left half and
 //! the pages its right; in the page view the pages are over the editor,
@@ -32,7 +35,8 @@ use dioxus_native::winit::window::Window;
 use dioxus_vdom::{Runtime, ScopeId};
 use flower_doc::{Doc, InlineMarks, LineFlow, MarkColor, View};
 use flower_doc_editor::{Bounds, Editor, Host, pressed, themed, use_shared_editor};
-use unit::{Keys, Theme, Unit, UnitRoot, use_unit};
+use unit::{Frame, Insets, Keys, Look, Unit, UnitRoot, use_room, use_unit};
+use unit_native::Measured;
 
 use crate::app::{self, AppEvent};
 use crate::commands::Command;
@@ -44,20 +48,9 @@ use crate::platform::{self, DocumentRef};
 use crate::shell::Shell;
 
 /// Whether what points at the page is a finger (`unit::Density::detected`):
-/// the toolbar is drawn at a finger's sizes, as unit draws its menus.
+/// the status line gives its place to the toolbar over the keyboard.
 pub fn touch() -> bool {
     unit::Density::detected() == unit::Density::Touch
-}
-
-/// The toolbar's row, under the title bar's band: taller under a finger.
-pub fn toolbar() -> f64 {
-    if touch() { 52.0 } else { 38.0 }
-}
-
-/// Where a document's editor starts: below the title bar's band and the
-/// toolbar.
-pub fn chrome_height() -> f64 {
-    platform::title_bar() + toolbar()
 }
 
 /// What the menus and the toolbar read off a document.
@@ -99,9 +92,9 @@ pub struct Chrome {
     /// The window holds a data file, not a document: of everything above,
     /// only `dirty`, `can_undo` and `can_redo` are read off it.
     pub data: bool,
-    /// How far down the page the document starts ([`chrome_height`]), which
-    /// a phone's screen changes as it turns.
-    pub top: f64,
+    /// The document's name, for a phone's toolbar, which has no title bar
+    /// over it.
+    pub title: String,
 }
 
 impl Chrome {
@@ -130,7 +123,7 @@ impl Chrome {
             details: crate::front::takes(d.format),
             front: false,
             data: false,
-            top: chrome_height(),
+            title: String::new(),
         }
     }
 
@@ -157,6 +150,9 @@ pub struct Made {
     pub chrome: Rc<Cell<Option<Signal<Chrome>>>>,
     /// The panel over the page, while one is up (`panels.rs`).
     pub panel: Rc<Cell<Option<Signal<Option<Panel>>>>>,
+    /// How far what the page shows keeps from the window's edges
+    /// ([`KeepRoom`]).
+    pub room: Rc<Cell<Insets>>,
 }
 
 /// What a document's page is made with.
@@ -187,8 +183,7 @@ impl DocInit {
     }
 }
 
-/// A document window's page: the toolbar over the editor, and the overlay
-/// over both.
+/// A document window's page: unit's root, and the frame under it.
 #[allow(non_snake_case)]
 pub fn DocumentPage() -> Element {
     let init = use_context::<DocInit>();
@@ -210,29 +205,70 @@ pub fn DocumentPage() -> Element {
         init.made.panel.set(Some(panel));
     });
     let appearance = app::settings().appearance;
+    let look = look();
     rsx! {
-        UnitRoot { keys: Keys::Host, appearance: unit_appearance(appearance), theme: unit_theme(),
+        UnitRoot { keys: Keys::Host, appearance: unit_appearance(appearance),
+            theme: look.theme, accent: look.accent, presents: look.presents,
             KeepUnit { cell: init.made.unit.clone() }
-            {ed.render()}
-            style { {themed(crate::toolbar::CSS, appearance)} }
-            {crate::toolbar::render(&ed, &chrome.read())}
-            style { {themed(flower_pages::CSS, appearance)} }
-            flower_pages::PagesPane { pages: init.pages.clone() }
-            if chrome.read().front {
-                crate::front::Pane {}
-            }
+            Framed { ed: Shared(ed), chrome }
             crate::panels::Panels { panel }
         }
     }
 }
 
-/// unit's colours, which are Flower's own, with the page's background left to
-/// the page: the editor's, or the Settings window's.
-pub fn unit_theme() -> Theme {
-    let mut theme = Theme::default();
-    theme.light.bg = "transparent";
-    theme.dark.bg = "transparent";
-    theme
+/// The page's editor, as a component is given it: one for the page's life.
+#[derive(Clone)]
+struct Shared(Editor);
+
+impl PartialEq for Shared {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+/// The document in its frame: every tool along the top where there is room,
+/// and on a phone the formatting tools along the foot, over the keyboard.
+#[component]
+fn Framed(ed: Shared, chrome: Signal<Chrome>) -> Element {
+    use crate::toolbar::{Bar, Part};
+    let init = use_context::<DocInit>();
+    let window = use_unit().window();
+    let phone = window.touch && !window.is_wide();
+    let appearance = app::settings().appearance;
+    let bar = |part| {
+        let (ed, chrome) = (ed.0.clone(), chrome.read().clone());
+        rsx! { Bar { ed, chrome, part } }
+    };
+    rsx! {
+        style { {crate::toolbar::CSS} }
+        Frame { scrolls: false,
+            top: bar(if phone { Part::Top } else { Part::Whole }),
+            foot: phone.then(|| bar(Part::Foot)),
+            KeepRoom { room: init.made.room.clone() }
+            Document { ed: ed.clone() }
+            style { {themed(flower_pages::CSS, appearance)} }
+            flower_pages::PagesPane { pages: init.pages.clone() }
+            if chrome.read().front {
+                crate::front::Pane {}
+            }
+        }
+    }
+}
+
+/// The editor, in a component of its own: a keystroke draws it again, and
+/// not the bars beside it.
+#[component]
+fn Document(ed: Shared) -> Element {
+    ed.0.render()
+}
+
+/// The platform's look, on the document's paper: the editor's own ground, in
+/// place of the platform's for a window.
+fn look() -> Look {
+    let mut look = Look::platform();
+    look.theme.light.bg = "var(--flower-bg)";
+    look.theme.dark.bg = "var(--flower-bg)";
+    look
 }
 
 /// The reader's appearance, as unit's root is told it. A forced one cannot
@@ -268,6 +304,34 @@ pub fn KeepUnit(props: KeepUnitProps) -> Element {
     rsx! {}
 }
 
+#[derive(Props, Clone)]
+pub struct KeepRoomProps {
+    room: Rc<Cell<Insets>>,
+}
+
+impl PartialEq for KeepRoomProps {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.room, &other.room)
+    }
+}
+
+/// Keeps how much of the page the bars, the window's edges and the keyboard
+/// cover for the app, which places what it draws itself by it
+/// ([`Page::place`]), and has it placed again as that changes.
+#[allow(non_snake_case)]
+pub fn KeepRoom(props: KeepRoomProps) -> Element {
+    let room = use_room();
+    let id = dioxus_native::use_window().id();
+    if props.room.replace(room) != room {
+        app::on_turn(move || {
+            if let Some(page) = app::page(id) {
+                page.place();
+            }
+        });
+    }
+    rsx! {}
+}
+
 /// What a window shows.
 pub enum PageKind {
     Document(DocInit),
@@ -291,6 +355,8 @@ pub struct Page {
     /// An input method's composition is in progress: what it commits is
     /// not typing the spelling checker substitutes after.
     composing: Cell<bool>,
+    /// What unit was last told of the window ([`Page::tell`]).
+    told: Cell<Option<Measured>>,
     /// Where the pointer last was, in the page's CSS pixels.
     pointer: Cell<Option<(f64, f64)>>,
     /// A touchpad's scroll under way, for the throw it leaves, and the view
@@ -315,6 +381,7 @@ impl Page {
             chrome: RefCell::default(),
             reported: Cell::new(0),
             composing: Cell::new(false),
+            told: Cell::new(None),
             pointer: Cell::new(None),
             touchpad: RefCell::default(),
             fingers: RefCell::default(),
@@ -473,8 +540,9 @@ impl Page {
             return None;
         }
         let (_, height) = self.size();
+        let room = self.room();
         let within = |(x, top, bottom): (f64, f64, f64)| {
-            (bottom > chrome_height() && top < height).then_some((x, top, bottom))
+            (bottom > room.top && top < height - room.bottom).then_some((x, top, bottom))
         };
         if let Some(on) = self.pages().and_then(|p| p.selection_area()) {
             return within(on);
@@ -867,10 +935,12 @@ impl Page {
             return Some(false);
         }
         let now = flower_doc_editor::clock::ms();
+        // The pages are drawn on under a phone's foot bar, which has its own.
+        let on_pages = pages.under(at) && at.1 < self.size().1 - self.room().bottom;
         let heard = self
             .fingers
             .borrow_mut()
-            .hear(id, at, pressed, primary, pages.under(at), now);
+            .hear(id, at, pressed, primary, on_pages, now);
         // The editor under the pages hears a finger of theirs come down and
         // lift, and nothing between: that its taps are a finger's, that a
         // glide of its own stops, and how long the finger stayed.
@@ -968,73 +1038,77 @@ impl Page {
         self.with_editor(|ed, _| ed.stop_glide());
     }
 
-    /// After Blitz has had an event: a new size moves the editor's box, and
-    /// the overlay's bounds.
+    /// After Blitz has had an event: what it changed of the window, unit is
+    /// told, and a new size moves the editor's box.
     pub fn after_event(&self, event: &WindowEvent) {
         match event {
             WindowEvent::SurfaceResized(_) => {
-                #[cfg(target_os = "ios")]
-                platform::measure(&*self.window);
+                self.tell();
                 self.place();
             }
-            // A new safe area comes as a redraw alone.
-            #[cfg(target_os = "ios")]
-            WindowEvent::RedrawRequested if platform::measure(&*self.window) => {
-                self.place();
-            }
+            WindowEvent::ScaleFactorChanged { .. }
+            | WindowEvent::ThemeChanged(_)
+            | WindowEvent::Focused(_) => self.tell(),
+            // A phone's new safe area comes as a redraw alone.
+            WindowEvent::RedrawRequested if cfg!(target_os = "ios") => self.tell(),
             _ => {}
         }
     }
 
-    /// The page's size in CSS pixels: the window's, less what a keyboard
-    /// covers of it on a phone, or in a browser that draws one over the page.
+    /// Give the page's unit what it asks of a host, once.
+    pub fn equip(&self) {
+        if let Some(unit) = self.unit() {
+            self.in_scope(|| unit_native::equip(unit, &*self.window));
+        }
+        self.tell();
+    }
+
+    /// Tell the page's unit what it goes by of the window, if any of it has
+    /// changed: its size and safe area, the keyboard over it, and the
+    /// system's appearance.
+    pub fn tell(&self) {
+        let now = unit_native::measure(&*self.window);
+        if self.told.replace(Some(now)) == Some(now) {
+            return;
+        }
+        if let Some(unit) = self.unit() {
+            self.in_scope(|| now.tell(unit));
+        }
+    }
+
+    /// The window's size in CSS pixels.
     pub fn size(&self) -> (f64, f64) {
         let size = self.window.surface_size();
         let s = self.window.scale_factor();
-        #[cfg(any(target_os = "ios", target_arch = "wasm32"))]
-        let covered = platform::covered();
-        #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
-        let covered = 0.0;
-        (
-            size.width as f64 / s,
-            (size.height as f64 / s - covered).max(0.0),
-        )
+        (size.width as f64 / s, size.height as f64 / s)
     }
 
-    /// Put the editor's box below the toolbar, the window's width less the
-    /// PDF preview's, and tell the overlay the page's size.
+    /// How far what the page shows keeps from the window's edges: clear of
+    /// the bars, the safe area and the keyboard.
+    pub fn room(&self) -> Insets {
+        self.made().room.get()
+    }
+
+    /// Put the editor's box where the bars leave the window clear, less the
+    /// PDF preview's width.
     pub fn place(&self) {
         let (w, h) = self.size();
-        // The toolbar is drawn as tall as the band is now.
-        if let Some(s) = self.shell() {
-            s.stale.set(true);
-        }
-        if let Some(unit) = self.unit() {
-            self.in_scope(|| unit.set_viewport(w, h));
-        }
+        let room = self.room();
+        let bounds = flower_data_editor::Bounds {
+            top: room.top,
+            bottom: room.bottom,
+        };
         if let Some(front) = self.front() {
-            self.in_scope(|| {
-                front.set_bounds(flower_data_editor::Bounds {
-                    top: chrome_height(),
-                    bottom: 0.0,
-                })
-            });
+            self.in_scope(|| front.set_bounds(bounds));
         }
-        // A data file's editor has the window, below the title bar's band.
-        self.with_data(|ed| {
-            ed.set_bounds(flower_data_editor::Bounds {
-                top: platform::title_bar(),
-                bottom: 0.0,
-            })
-        });
-        let top = chrome_height();
+        self.with_data(|ed| ed.set_bounds(bounds));
         let pane = self.pages().map_or(0.0, |p| p.place());
         self.with_editor(|ed, _| {
             ed.set_bounds(Some(Bounds {
-                left: 0.0,
-                top,
-                width: w - pane,
-                height: (h - top).max(0.0),
+                left: room.left,
+                top: room.top,
+                width: (w - room.left - room.right - pane).max(0.0),
+                height: (h - room.top - room.bottom).max(0.0),
             }))
         });
     }
@@ -1051,10 +1125,21 @@ impl Page {
             return;
         }
         let t0 = flower_doc_editor::clock::Instant::now();
-        let Some(mut chrome) = self.with_doc(Chrome::of) else {
+        // Under a finger there is no status line to say what the document
+        // has to say: a toast says it.
+        let read = self.with_doc(|d| {
+            let said = if touch() { d.status.take() } else { None };
+            (Chrome::of(d), said)
+        });
+        let Some((mut chrome, said)) = read else {
             init.shell.stale.set(true);
             return;
         };
+        if let (Some(said), Some(unit)) = (said, self.unit()) {
+            let toast = unit::Toast::new(said).lasts(std::time::Duration::from_secs(4));
+            self.in_scope(|| unit.toast(toast));
+        }
+        chrome.title = init.shell.document.title();
         let t_chrome = t0.elapsed();
         // ⌘E, or the editor's own command, turns the source view on or off:
         // the window shows it beside the pages, or goes back.

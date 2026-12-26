@@ -171,11 +171,6 @@ pub fn idle() -> bool {
     touch::idle()
 }
 
-/// How much of the page's foot an on-screen keyboard covers, in CSS pixels.
-pub fn covered() -> f64 {
-    touch::covered()
-}
-
 /// Run `f` on the handler's next turn.
 pub fn later(f: impl FnOnce() + 'static) {
     app::on_turn(f);
@@ -200,11 +195,6 @@ pub fn identified(mut attributes: WindowAttributes) -> WindowAttributes {
     attributes.min_surface_size = None;
     attributes.visible = true;
     attributes.with_platform_attributes(Box::new(WindowAttributesWeb::default().with_append(true)))
-}
-
-/// How far a document's page runs up behind a title bar: a tab has none.
-pub fn title_bar() -> f64 {
-    0.0
 }
 
 /// The page in the window that last had focus.

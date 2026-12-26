@@ -39,6 +39,9 @@ impl Shell {
     pub fn look(&self) -> Look {
         let mut look = Self::look_unzoomed();
         look.ty = app::settings().ty(self.zoom.get());
+        if crate::page::touch() {
+            look.status = flower_doc_editor::Status::Hidden;
+        }
         look
     }
 

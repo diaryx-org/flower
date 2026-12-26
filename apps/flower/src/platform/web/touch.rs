@@ -65,29 +65,9 @@ fn now() -> f64 {
         .map_or(0.0, |p| p.now())
 }
 
-/// How much shorter than the window the visual viewport is, in CSS pixels,
-/// when a keyboard is up: more than any bar a browser slides in.
-const KEYBOARD: f64 = 120.0;
-
-/// Whether an on-screen keyboard is up: the visual viewport is what it
-/// leaves of the window.
+/// Whether an on-screen keyboard is up.
 fn keyboard_up() -> bool {
-    let Some(window) = web_sys::window() else {
-        return false;
-    };
-    let number = |of: &JsValue, name: &str| {
-        js_sys::Reflect::get(of, &name.into())
-            .ok()
-            .and_then(|v| v.as_f64())
-    };
-    let seen = js_sys::Reflect::get(&window, &"visualViewport".into())
-        .ok()
-        .filter(|v| v.is_object())
-        .and_then(|v| number(&v, "height"));
-    match (seen, number(&window, "innerHeight")) {
-        (Some(seen), Some(whole)) => whole - seen > KEYBOARD,
-        _ => false,
-    }
+    unit_native::keyboard_top().is_finite()
 }
 
 thread_local! {
@@ -117,38 +97,6 @@ pub fn engage(on: bool) {
     }
 }
 
-thread_local! {
-    /// How much of the canvas's foot a keyboard covers, in CSS pixels.
-    static COVERED: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
-}
-
-/// How much of the page's foot an on-screen keyboard covers, in CSS pixels:
-/// the page lays out above it ([`crate::page::Page::size`]). The page around
-/// the canvas measures it (`index.html`).
-pub fn covered() -> f64 {
-    COVERED.get()
-}
-
-/// Read what the page says is covered; the pages are laid out again if it
-/// has changed.
-fn cover() {
-    let Some(window) = web_sys::window() else {
-        return;
-    };
-    let now = js_sys::Reflect::get(&window, &"__flowerCovered".into())
-        .ok()
-        .and_then(|v| v.as_f64())
-        .unwrap_or(0.0);
-    if COVERED.replace(now) != now {
-        super::later(|| {
-            for page in crate::app::pages() {
-                page.place();
-                page.window.request_redraw();
-            }
-        });
-    }
-}
-
 /// Whether a focus the canvas takes now is a finger's that came down while
 /// no keyboard was up: the canvas keeps it, and none rises.
 pub fn keeps_canvas() -> bool {
@@ -163,7 +111,8 @@ fn on_document(y: f64, open: bool) -> bool {
         && !typing()
         && page.editor().is_some()
         && page.unit().is_none_or(|u| !u.is_open())
-        && y >= crate::page::chrome_height()
+        && y >= page.room().top
+        && y < page.size().1 - page.room().bottom
 }
 
 /// Hear the page's fingers. Before winit does: its canvas takes the focus in
@@ -194,12 +143,6 @@ pub fn listen(field: &Rc<Field>) {
     });
     field.on_blur(blurred.as_ref().unchecked_ref());
     blurred.forget();
-    // A keyboard came up or went down over the page.
-    cover();
-    let covered = Closure::<dyn FnMut(web_sys::Event)>::new(|_| cover());
-    let _ =
-        window.add_event_listener_with_callback("flower-covered", covered.as_ref().unchecked_ref());
-    covered.forget();
     let finger = |e: &PointerEvent| e.pointer_type() == "touch";
 
     let held = field.clone();

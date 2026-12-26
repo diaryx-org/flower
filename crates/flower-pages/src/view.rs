@@ -58,6 +58,9 @@ pub struct PagesView {
     /// How far up from the view's bottom the host's bars float over it
     /// ([`crate::Area::under`]).
     pub under: f64,
+    /// How far up past the area's top the pages are drawn
+    /// ([`crate::Area::over`]).
+    pub over: f64,
     /// Whether it is the page view, which is the editor's place, rather than
     /// the preview beside it.
     pub editing: bool,
@@ -114,6 +117,12 @@ impl PagesView {
     /// The view's top in the window: the area's, under the find bar.
     pub fn top(&self) -> f64 {
         self.area_top + self.inset
+    }
+
+    /// How far up past its top the view is drawn: to under the host's bar,
+    /// but not over the find bar, which is under that.
+    fn over(&self) -> f64 {
+        if self.inset > 0.0 { 0.0 } else { self.over }
     }
 
     /// How wide the reflowed page is set: the column, no wider than the
@@ -348,6 +357,10 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
     // Its height, not a distance from the window's bottom: a host's area
     // may stop short of it (a footer, an on-screen keyboard).
     let (left, width, height) = (v.left, v.width, v.height());
+    // Drawn from there, its contents moved down by as much: every other
+    // number here is from the view's top.
+    let over = v.over();
+    let bar_left = width - unit::components::scrollbar::BAR;
     let spread = v.spread();
     let s = spread.scale;
     let note = match (&v.error, v.sheets.is_empty()) {
@@ -483,7 +496,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
     rsx! {
         div { class: if v.reflow { "pages reflow" } else { "pages" }, role: "region",
             aria_label: if v.reflow { "Document" } else if v.editing { "Pages" } else { "PDF preview" },
-            style: "left: {left}px; top: {top}px; width: {width}px; height: {height}px",
+            style: "left: {left}px; top: {top - over}px; width: {width}px; height: {height + over}px",
             // The keys stay with the editor; a press puts its caret here.
             onmousedown: move |e: MouseEvent| {
                 e.prevent_default();
@@ -526,11 +539,13 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                 }
             },
             if let Some(n) = note {
-                div { class: if v.error.is_some() { "note wrong" } else { "note" }, "{n}" }
+                div { class: if v.error.is_some() { "note wrong" } else { "note" },
+                    style: "top: {over + 8.0}px", "{n}" }
             }
             // Down the right edge, and along the bottom once the pages are
             // zoomed wider than the view.
             unit::ScrollBar { axis: unit::Axis::Vertical, scroll: bar,
+                at: (over > 0.0).then_some((bar_left, over)),
                 label: "Pages".to_string(),
                 onscroll: move |y| {
                     let mut v = view.write();
@@ -539,7 +554,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                 },
             }
             unit::ScrollBar { axis: unit::Axis::Horizontal, scroll: bar,
-                at: (v.under > 0.0).then_some((0.0, bar.view.1 - unit::components::scrollbar::BAR)),
+                at: (v.under > 0.0 || over > 0.0).then_some((0.0, over + bar.view.1 - unit::components::scrollbar::BAR)),
                 label: "Pages across".to_string(),
                 onscroll: move |x| {
                     let mut v = view.write();
@@ -547,7 +562,7 @@ pub fn PagesPane(props: PagesPaneProps) -> Element {
                     v.scroll.clamp();
                 },
             }
-            div { class: "spread", style: "left: {-ox}px; top: {-oy}px; width: {total_w}px; height: {total_h}px",
+            div { class: "spread", style: "left: {-ox}px; top: {over - oy}px; width: {total_w}px; height: {total_h}px",
                 for (i, sheet) in v.sheets.iter().enumerate() {
                     div { key: "p{i}", class: "sheet", role: "img", aria_label: "Page {i + 1}",
                         style: "left: {spread.lefts[i] * z}px; top: {spread.tops[i] * z}px; width: {sheet.width * s * z}px; height: {sheet.height * s * z}px",
@@ -827,6 +842,25 @@ mod tests {
         let (_, (_, after)) = v.scroll.range();
         assert_eq!(after, bare);
         assert_eq!(v.scroll.y, bare);
+    }
+
+    /// The pages are drawn on up under a bar of the host's over their top,
+    /// which moves nothing of where they start; and not over the find bar,
+    /// which stands between the two while it is open.
+    #[test]
+    fn a_bar_over_the_top_has_the_pages_drawn_under_it_and_nothing_moved() {
+        let mut v = PagesView {
+            width: 640.0,
+            area_top: 111.0,
+            floor: 800.0,
+            ..PagesView::default()
+        };
+        let (top, height) = (v.top(), v.height());
+        v.over = 111.0;
+        assert_eq!(v.over(), 111.0);
+        assert_eq!((v.top(), v.height()), (top, height));
+        v.inset = 32.0;
+        assert_eq!(v.over(), 0.0);
     }
 
     /// Edited, the pages scroll on until their end is in the middle of what

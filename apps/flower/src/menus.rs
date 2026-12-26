@@ -154,7 +154,7 @@ fn inserts() -> Vec<Node> {
 /// Windows): the Mac's app and File menus' commands that are not the
 /// system's there.
 pub fn file() -> Vec<Node> {
-    vec![
+    let mut file = vec![
         I("New Markdown Document", Command::New(Format::Markdown)),
         I("New Djot Document", Command::New(Format::Djot)),
         I("New HTML Document", Command::New(Format::Html)),
@@ -169,10 +169,9 @@ pub fn file() -> Vec<Node> {
         I("Save", Command::Save),
         I("Save As…", Command::SaveAs),
         I("Export as PDF…", Command::ExportPdf),
-        I("Reflow", Command::Reflow),
-        I("Pages", Command::PageView),
-        I("Source", chord("e", Code::KeyE, CMD)),
-        I("Frontmatter", Command::Frontmatter),
+    ];
+    file.extend(views());
+    file.extend([
         Sep,
         I("Open Sample Document", Command::OpenSample),
         I("Settings…", Command::Settings),
@@ -185,6 +184,17 @@ pub fn file() -> Vec<Node> {
         I("Close", Command::Close),
         #[cfg(not(any(target_os = "ios", target_arch = "wasm32")))]
         I("Quit", Command::Quit),
+    ]);
+    file
+}
+
+/// The views a document has, one always shown.
+pub fn views() -> Vec<Node> {
+    vec![
+        I("Reflow", Command::Reflow),
+        I("Pages", Command::PageView),
+        I("Source", chord("e", Code::KeyE, CMD)),
+        I("Frontmatter", Command::Frontmatter),
     ]
 }
 

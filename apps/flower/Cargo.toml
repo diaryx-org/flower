@@ -47,6 +47,9 @@ flower-data.workspace = true
 # Link prompt, the Settings window; and the pages' scrolling and zoom
 # (`unit::scroll`).
 unit = { git = "https://github.com/diaryx-org/unit", branch = "main" }
+# What unit asks of a window, read for it: the safe area, a phone's keyboard,
+# the system's appearance and motion, and its menus.
+unit-native = { git = "https://github.com/diaryx-org/unit", branch = "main" }
 dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
     "macro",
     "html",

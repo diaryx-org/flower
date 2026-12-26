@@ -82,7 +82,7 @@ impl Waker {
 pub fn run() {
     crate::guard::install_hook();
     platform::start();
-    platform::launched();
+    super::launched();
     wake();
 }
 

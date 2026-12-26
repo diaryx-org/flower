@@ -24,7 +24,7 @@ use flower_data::{FigBackend, Model};
 use flower_data_editor::{Bounds, Editor, FlowerPages, Host, Look, Request, use_editor};
 use flower_doc::{Doc, Format, TopKind};
 
-use crate::page::{DocInit, chrome_height};
+use crate::page::DocInit;
 use crate::platform;
 
 /// Where a document's frontmatter is: the text between its fences, and the
@@ -229,8 +229,8 @@ fn spliced(source: &str, text: &str) -> Option<String> {
     Some(next)
 }
 
-/// The view: the structural editor over the document's area, below the
-/// toolbar. Made when the view is shown, with what [`Front::prepare`] read.
+/// The view: the structural editor over the document's area, between the
+/// bars. Made when the view is shown, with what [`Front::prepare`] read.
 #[allow(non_snake_case)]
 pub fn Pane() -> Element {
     let init = use_context::<DocInit>();
@@ -254,10 +254,11 @@ pub fn Pane() -> Element {
             }) as Rc<dyn Host>
         },
     );
+    let room = unit::use_room();
     use_hook(|| {
         ed.set_bounds(Bounds {
-            top: chrome_height(),
-            bottom: 0.0,
+            top: room.top,
+            bottom: room.bottom,
         });
         *init.front.editor.borrow_mut() = Some(ed.clone());
     });
@@ -267,9 +268,8 @@ pub fn Pane() -> Element {
             front.editor.borrow_mut().take();
         }
     });
-    let top = chrome_height();
     rsx! {
-        div { style: "position: fixed; left: 0; right: 0; top: {top}px; bottom: 0; z-index: 2; \
+        div { style: "position: fixed; left: {room.left}px; right: {room.right}px; top: {room.top}px; bottom: {room.bottom}px; z-index: 2; \
                       background: var(--flower-bg); overflow: hidden;",
             FlowerPages { editor: ed }
         }

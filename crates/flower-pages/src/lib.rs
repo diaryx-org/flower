@@ -83,6 +83,11 @@ pub struct Area {
     /// scroll far enough that their last line comes clear of them, and the
     /// scroll bars stop above them.
     pub under: f64,
+    /// How far up past the area's top the host's own bar floats over what is
+    /// scrolled off it (a phone's bar of glass): the pages are drawn on up
+    /// under it. Everything else, where they start and scroll to, is the
+    /// area's.
+    pub over: f64,
     /// Reflowed, how wide the page is set, centred in the area: a column
     /// narrower than the window, whose scroll bar is still at the area's
     /// right edge. None, or wider than the area, is the area's own width.

@@ -72,12 +72,6 @@ pub fn identified(attributes: WindowAttributes) -> WindowAttributes {
     attributes
 }
 
-/// How far a document window's page runs up behind the title bar: not at
-/// all, since the title bar is the window manager's.
-pub fn title_bar() -> f64 {
-    0.0
-}
-
 /// The page in the window that last had focus.
 pub fn main_page() -> Option<WindowId> {
     app::last_focused().filter(|id| app::is_open(*id))

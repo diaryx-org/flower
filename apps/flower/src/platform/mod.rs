@@ -12,8 +12,7 @@
 //! - `start()` before the event loop runs, `launched()` once it does, and
 //!   `event_loop(&mut builder)` for the loop's own settings.
 //! - `identified(attributes)`: any window, named as the app's to the desktop.
-//! - `document_window(attributes)` and `title_bar()`: how a document window
-//!   is dressed, and how far its page runs up behind the system's title.
+//! - `document_window(attributes)`: how a document window is dressed.
 //! - `new_document`, `open_sample`, `sample`, `resources`.
 //! - `open_url`, `character_palette`, `font_families`, `later`,
 //!   `main_page`, `menus_changed`, and `defaults::{string, set, set_bool,

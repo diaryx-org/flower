@@ -2805,6 +2805,7 @@ version = "0.0.0"
 dependencies = [
  "accesskit",
  "arboard",
+ "blitz-traits",
  "dioxus",
  "dioxus-native",
  "flower-doc",

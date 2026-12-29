@@ -232,7 +232,7 @@ impl Editor {
         rt.spawn(scope, async move {
             let mut last = crate::clock::Instant::now();
             loop {
-                crate::clock::sleep(std::time::Duration::from_millis(8)).await;
+                crate::clock::frame().await;
                 if ed.st.glide.get() != id {
                     return;
                 }

@@ -7,7 +7,11 @@
 //! and `performance.now()` on it, and a sleep that is tokio's off the web and
 //! the page's `setTimeout` on it.
 
+use std::sync::Arc;
 use std::time::Duration;
+
+use blitz_traits::shell::{ShellProvider, next_frame};
+use dioxus::prelude::try_consume_context;
 
 pub use web_time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -18,6 +22,22 @@ pub fn ms() -> f64 {
         static START: Instant = Instant::now();
     }
     START.with(|start| start.elapsed().as_secs_f64() * 1000.0)
+}
+
+/// Wait for the window's next frame, in a task of the page's: what the task
+/// changes then is drawn in that frame. A page moved by a timer instead is
+/// off the display's beat, and goes further in some frames than in others.
+/// Where the window has no frames to tell of, a wait of 8 ms.
+pub async fn frame() {
+    // The shell is let go of before the wait: it holds its window.
+    let next = try_consume_context::<Arc<dyn ShellProvider>>().map(|shell| next_frame(&*shell));
+    let framed = match next {
+        Some(next) => next.await,
+        None => false,
+    };
+    if !framed {
+        sleep(Duration::from_millis(8)).await;
+    }
 }
 
 /// Wait `d`, without holding up the thread.

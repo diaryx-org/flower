@@ -265,6 +265,61 @@ mod tests {
         });
     }
 
+    /// What a throw waits for between its steps (`clock::frame`) is the
+    /// window's next frame, however long that is in coming, and not a timer.
+    #[test]
+    fn a_throw_steps_once_in_each_frame() {
+        use blitz_traits::shell::{FrameCallback, FrameCallbacks, ShellProvider};
+        use dioxus::prelude::*;
+        use std::cell::Cell;
+        use std::rc::Rc;
+        use std::sync::Arc;
+        use std::task::{Context, Waker};
+
+        #[derive(Default)]
+        struct Window(FrameCallbacks);
+        impl ShellProvider for Window {
+            fn request_frame(&self, callback: FrameCallback) -> bool {
+                self.0.push(callback);
+                true
+            }
+        }
+
+        fn page() -> Element {
+            let steps = use_context::<Rc<Cell<u32>>>();
+            use_hook(|| {
+                spawn(async move {
+                    loop {
+                        flower_doc_editor::clock::frame().await;
+                        steps.set(steps.get() + 1);
+                    }
+                })
+            });
+            rsx! {}
+        }
+
+        let window = Arc::new(Window::default());
+        let steps = Rc::new(Cell::new(0_u32));
+        let mut vdom = dioxus_vdom::VirtualDom::new(page)
+            .with_root_context(window.clone() as Arc<dyn ShellProvider>)
+            .with_root_context(steps.clone());
+        vdom.rebuild_in_place();
+        let mut turn = || {
+            let mut cx = Context::from_waker(Waker::noop());
+            let _ = std::pin::pin!(vdom.wait_for_work()).poll(&mut cx);
+        };
+        turn();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        turn();
+        assert_eq!(steps.get(), 0, "it moved with no frame to be drawn in");
+        for frame in 1..=3 {
+            assert!(window.0.run(), "it asked for no frame");
+            turn();
+            turn();
+            assert_eq!(steps.get(), frame);
+        }
+    }
+
     /// A finger that stays put for a long press takes the word under it,
     /// for the menu the host is then asked for; one that comes straight up
     /// places the caret and takes nothing.

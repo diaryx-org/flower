@@ -1063,7 +1063,7 @@ impl Pages {
             spawn(async move {
                 let mut last = flower_doc_editor::clock::Instant::now();
                 loop {
-                    flower_doc_editor::clock::sleep(std::time::Duration::from_millis(8)).await;
+                    flower_doc_editor::clock::frame().await;
                     let Some(p) = me.upgrade() else {
                         return;
                     };

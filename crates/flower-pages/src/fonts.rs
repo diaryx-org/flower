@@ -12,7 +12,8 @@
 //!   document is set without it, in the next face, so typing is not held up
 //!   by the network; and set again when it arrives ([`Pages::update`]).
 //! - **A PDF does not.** One is written in its own faces or not at all
-//!   ([`pdf`]).
+//!   ([`pdf`]). What writes it is fetched too, for the first ([`Pdf`]): the
+//!   page's own Typst only lays out.
 //! - The editor highlights its code by the same grammars, so it wants that
 //!   file too, and is given it ([`Pages::update`]).
 //! - A font that could not be fetched is tried again every [`RETRY`].
@@ -28,6 +29,8 @@ use js_sys::{Function, Promise, Uint8Array};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
+use flower_pdf::{Ask, Pdf};
+
 use crate::typeset::Job;
 
 use twig_export::fonts::SYNTAXES;
@@ -36,7 +39,7 @@ pub use twig_export::fonts::Shelf;
 
 /// How long the pages wait for a font before they are set without it.
 const PATIENCE: Duration = Duration::from_secs(2);
-/// How long a PDF waits for its fonts.
+/// How long a PDF waits for its fonts, and for what writes it.
 const PDF_PATIENCE: Duration = Duration::from_secs(30);
 /// How long until a font that could not be fetched is tried again.
 const RETRY: Duration = Duration::from_secs(10);
@@ -187,17 +190,24 @@ pub(crate) async fn arrival() {
     }
 }
 
-/// `job` as a PDF, its fonts fetched first: an error, not a PDF in other
-/// faces, if one cannot be.
+/// `job` as a PDF, its fonts fetched first, and what writes it: an error,
+/// not a PDF in other faces, if one cannot be.
 pub async fn pdf(job: &Job) -> Result<Vec<u8>, String> {
     let until = Instant::now() + PDF_PATIENCE;
-    loop {
+    // On its way while the fonts are.
+    flower_plugin::ready::<Pdf>();
+    let words = crate::typeset::words(job, false)?;
+    let shelf = loop {
         // One the pages did without is wanted here.
         if let Some(s) = served() {
             s.shelf.retry();
         }
-        match crate::typeset::here(job, false) {
-            Ok(laid) if !laid.short() => return laid.pdf().map_err(|e| format!("{e:#}")),
+        let laid = crate::typeset::set(job, &words);
+        crate::typeset::settle();
+        match laid {
+            Ok(laid) if !laid.short() => {
+                break served().map(|s| &s.shelf).ok_or("the page has no fonts")?;
+            }
             Err(e) if !wanting() => return Err(e),
             _ => {}
         }
@@ -207,7 +217,16 @@ pub async fn pdf(job: &Job) -> Result<Vec<u8>, String> {
             return Err("its fonts could not be fetched".into());
         }
         news(left).await;
+    };
+    while !flower_plugin::ready::<Pdf>() {
+        if Instant::now() >= until {
+            return Err("what writes it could not be fetched".into());
+        }
+        sleep(Duration::from_millis(50)).await;
     }
+    let ask = Ask::new(words, shelf, crate::typeset::today());
+    let written = flower_plugin::call::<Pdf>(ask).ok_or("what writes it is gone")?;
+    written.map(|pdf| pdf.0)
 }
 
 /// Until what draws the document's diagrams and its formulas is here, if one

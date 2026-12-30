@@ -45,9 +45,11 @@ const ISOLATED: &[&[&str]] = &[
     &["-p", "flower-math-edit", "--features", "wasm"],
     &["-p", "flower-session"],
     &["-p", "flower-mermaid"],
+    &["-p", "flower-pdf"],
     &["-p", "flower-plugin"],
     &["-p", "flower-mermaid-plugin"],
     &["-p", "flower-math-plugin"],
+    &["-p", "flower-pdf-plugin"],
     &["-p", "flower-doc-editor"],
     &[
         "-p",

@@ -8,7 +8,7 @@
 # The site is the four things the page is (apps/flower-web/README.md):
 # index.html, the wasm and the fonts in pkg/, the fonts' licences in fonts/ and
 # the demo's picture in media/, copied to target/site so that nothing else in the app's directory
-# is published, the wasm cut into parts a static asset may be as large as.
+# is published, the wasm cut into parts if it is larger than a static asset may be.
 # Every URL in it is relative.
 #
 # Built by `cargo xtask web`, through forge where forge is installed.
@@ -35,19 +35,21 @@ rm -rf "$site"
 mkdir -p "$site"
 cp -R "$app/index.html" "$app/pkg" "$app/fonts" "$app/media" "$site/"
 
-# A static asset may be 25 MiB, and the wasm is twice that: it goes up in
-# parts of 20 MiB, which the page fetches side by side and puts together
+# A static asset may be 25 MiB. A wasm within that goes up whole, and the
+# browser compiles it as it arrives; a larger one in parts of 20 MiB, which the page fetches side by side and puts together
 # (index.html), told how many by pkg/parts.json. Each part is named `.wasm`,
 # so that Cloudflare compresses it as it would the whole.
 wasm=$site/pkg/flower_web_bg.wasm
-split -b 20M -d -a 2 "$wasm" "$wasm.part"
-count=0
-for part in "$wasm".part*; do
-    mv "$part" "$site/pkg/flower_web_bg.$count.wasm"
-    count=$((count + 1))
-done
-rm "$wasm"
-echo "$count" > "$site/pkg/parts.json"
+if [ "$(wc -c < "$wasm")" -gt $((25 * 1024 * 1024)) ]; then
+    split -b 20M -d -a 2 "$wasm" "$wasm.part"
+    count=0
+    for part in "$wasm".part*; do
+        mv "$part" "$site/pkg/flower_web_bg.$count.wasm"
+        count=$((count + 1))
+    done
+    rm "$wasm"
+    echo "$count" > "$site/pkg/parts.json"
+fi
 echo "site: $(du -sh "$site" | cut -f1) in $site"
 [ -z "${NO_DEPLOY:-}" ] || exit 0
 

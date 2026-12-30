@@ -62,6 +62,7 @@ pub struct Type {
 /// The document `source` in `format`, at `path` for its pictures, set in
 /// `ty` on `paper`, as a PDF; its pictures where `supply` says, or, where
 /// it says nothing, beside the document.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn render(
     source: &str,
     format: Format,

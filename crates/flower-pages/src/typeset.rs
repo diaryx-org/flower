@@ -267,7 +267,8 @@ pub fn layout(job: &Job, known: &HashSet<u128>) -> Result<Laid, String> {
     }
 }
 
-/// `job` as a PDF.
+/// `job` as a PDF. In a browser `fonts::pdf` is.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn pdf(job: &Job) -> Result<Vec<u8>, String> {
     match crate::setup().elsewhere.as_ref() {
         Some(e) if !is_ours(&job.ty.template) => e.pdf(job),
@@ -292,6 +293,7 @@ fn layout_as(
 }
 
 /// `job` as a PDF, set in this process, whatever its template.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn pdf_here(job: &Job) -> Result<Vec<u8>, String> {
     let pdf = here(job, false).and_then(|l| l.pdf().map_err(|e| format!("{e:#}")));
     settle();
@@ -300,6 +302,7 @@ pub fn pdf_here(job: &Job) -> Result<Vec<u8>, String> {
 
 /// Check, in this process, that the template `key` sets a sample in each
 /// of `layouts`: what makes an installed template one the views can set.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn check_here(key: &str, layouts: &[String]) -> Result<(), String> {
     let checked = typesetter()
         .check(key, layouts)
@@ -354,15 +357,23 @@ fn typesetter() -> &'static Typesetter {
 /// `job` laid out in this process, to be `shown` in a window or, if not,
 /// for a PDF ([`Supply::hooks`]).
 pub fn here(job: &Job, shown: bool) -> Result<Layout, String> {
+    set(job, &words(job, shown)?)
+}
+
+/// `job`'s `words`, laid out in this process.
+pub(crate) fn set(job: &Job, words: &twig_export::Words) -> Result<Layout, String> {
+    here_words(words, root(job.path.as_deref())).map_err(|e| fault(&job.ty.template).unwrap_or(e))
+}
+
+/// `job` rendered, to be laid out as [`here`] says.
+pub(crate) fn words(job: &Job, shown: bool) -> Result<twig_export::Words, String> {
     let tree = flower_doc::parse_tree(&job.source, job.format).map_err(|e| e.to_string())?;
     let mut cfg = crate::pdf::config(&job.ty, job.sheet);
     cfg.document.raw_preamble = crate::diagrams::hide(&job.supply);
     let hooks = job
         .supply
         .hooks(job.path.as_deref().and_then(Path::parent), &Some, shown);
-    let words = twig_export::render_words_with(tree, &job.source, &cfg, &hooks)
-        .map_err(|e| format!("{e:#}"))?;
-    here_words(&words, root(job.path.as_deref())).map_err(|e| fault(&job.ty.template).unwrap_or(e))
+    twig_export::render_words_with(tree, &job.source, &cfg, &hooks).map_err(|e| format!("{e:#}"))
 }
 
 /// What is wrong with a person's own template, in the words of its file:
@@ -405,7 +416,7 @@ pub fn root(path: Option<&Path>) -> &Path {
 }
 
 /// Today's date, in UTC, as (year, month, day).
-fn today() -> (i32, u8, u8) {
+pub(crate) fn today() -> (i32, u8, u8) {
     // The editor's clock: std has none in a browser tab.
     let secs = flower_doc_editor::clock::SystemTime::now()
         .duration_since(flower_doc_editor::clock::UNIX_EPOCH)

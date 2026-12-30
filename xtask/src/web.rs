@@ -137,6 +137,14 @@ fn plugins() -> Result<Vec<String>> {
     Ok(names)
 }
 
+/// What a page's code is compiled for beyond plain wasm: its SIMD
+/// instructions, which every browser with WebGPU has. Smaller than what
+/// stands in for them, and quicker.
+const RUSTFLAGS: (&str, &str) = (
+    "CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS",
+    "-C target-feature=+simd128",
+);
+
 /// Compile `packages`, with `features`, for the browser in `profile`: `web` for serving, or
 /// `quick` for trying a change.
 fn build(packages: &[&str], features: &[&str], profile: &str) -> Result<()> {
@@ -148,6 +156,7 @@ fn build(packages: &[&str], features: &[&str], profile: &str) -> Result<()> {
     for feature in features {
         cargo.args(["--features", feature]);
     }
+    cargo.env(RUSTFLAGS.0, RUSTFLAGS.1);
     run(cargo.args(["--profile", profile, "--target", "wasm32-unknown-unknown"]))
 }
 

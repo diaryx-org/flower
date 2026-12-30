@@ -38,11 +38,12 @@ fn choices_of(settings: &crate::settings::Settings, size: (f32, f32)) -> flower_
 /// set as the page view sets it ([`flower_pages::print`]), its pictures where
 /// the editor finds them. `Err` if the editor has it borrowed or Typst will
 /// not set it.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn of_page(page: &crate::page::Page, paper: Paper) -> Result<Vec<u8>, String> {
     flower_pages::typeset::pdf(&job_of(page, paper)?)
 }
 
-/// What [`of_page`] sets.
+/// What Export as PDF and Print set.
 pub fn job_of(
     page: &crate::page::Page,
     paper: Paper,

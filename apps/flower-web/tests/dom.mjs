@@ -38,7 +38,8 @@ for (const name of engines) {
     await page.addInitScript(() => { delete window.showOpenFilePicker; delete window.showSaveFilePicker; });
     await page.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, ["flower:document", `${file}\n${text}`]);
     await page.goto(url);
-    await page.waitForSelector(".pages .piece, .flower-window .unit-root", { timeout: 60000 });
+    // The first of them in the page may be a window with nothing in it.
+    await page.locator(".pages .piece, .flower-window .unit-root").filter({ visible: true }).first().waitFor({ timeout: 60000 });
     await page.waitForTimeout(700);
     return page;
   };

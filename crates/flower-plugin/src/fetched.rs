@@ -46,14 +46,24 @@ pub fn serve(at: String) {
 /// Ask `I`: its answer, or `None` if its module is still to come, which this
 /// fetches if nothing has.
 pub fn call<I: Interface>(ask: I::Ask) -> Option<Result<I::Answer, String>> {
+    let run = module::<I>()?;
+    Some(asked::<I>(&run, &ask))
+}
+
+/// Whether `I` can be asked, rather than still to come, which this fetches
+/// if nothing has.
+pub fn ready<I: Interface>() -> bool {
+    module::<I>().is_some()
+}
+
+/// `I`'s `run`, or `None` if it is still to come: fetched, if nothing has.
+fn module<I: Interface>() -> Option<Function> {
     let known = MODULES.with_borrow(|m| m.get(I::NAME).cloned());
-    let Some(module) = known else {
+    known.unwrap_or_else(|| {
         MODULES.with_borrow_mut(|m| m.insert(I::NAME, None));
         spawn_local(fetch(I::NAME));
-        return None;
-    };
-    let run = module?;
-    Some(asked::<I>(&run, &ask))
+        None
+    })
 }
 
 fn asked<I: Interface>(run: &Function, ask: &I::Ask) -> Result<I::Answer, String> {

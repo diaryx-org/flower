@@ -120,6 +120,7 @@ fn room_widths(job: &Job) -> std::collections::HashMap<usize, f32> {
 }
 
 /// The document `d` as a PDF, set as the page view sets it ([`job`]).
+#[cfg(not(target_arch = "wasm32"))]
 pub fn print(
     d: &mut Doc,
     host: Option<&dyn flower_doc_editor::Host>,

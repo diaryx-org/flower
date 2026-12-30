@@ -1,0 +1,26 @@
+[package]
+name = "flower-pdf"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+description = "A document's PDF, written from the words and fonts a page set it in, for Flower in a browser to fetch what writes it."
+
+[dependencies]
+# Typst and its PDF writer, without what the built-in templates never name:
+# this is all a page that asks for a PDF fetches.
+twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["write-pdf"] }
+# The writer as something a page can fetch (`Pdf`).
+flower-plugin = { path = "../flower-plugin" }
+serde = { version = "1", features = ["derive"] }
+# The fonts and the PDF, in JSON.
+base64 = "0.22"
+# What Typst remembers of a document, let go of once it is written: the
+# version Typst takes, as flower-pages has it.
+comemo = "0.5"
+
+[dev-dependencies]
+twig-doc.workspace = true
+twig-markdown.workspace = true

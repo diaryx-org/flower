@@ -12,6 +12,9 @@
 //!   a call into another module waits for nothing. So a caller draws
 //!   something plain for `None`, and draws again [`on_arrival`].
 //!
+//! For a question too large to ask twice, [`ready`] fetches the module and
+//! says when it is here.
+//!
 //! # A module
 //!
 //! A plugin is a crate in `plugins/` that says [`export!`] of its interface.
@@ -71,6 +74,11 @@ mod here {
         Some(I::answer(ask))
     }
 
+    /// Whether `I` can be asked, rather than still to come.
+    pub fn ready<I: Interface>() -> bool {
+        true
+    }
+
     /// Call `then` whenever a module arrives, until it answers `false`.
     /// Compiled in, none does.
     pub fn on_arrival(_then: impl Fn() -> bool + 'static) {}
@@ -81,12 +89,12 @@ mod here {
     }
 }
 #[cfg(not(all(target_arch = "wasm32", feature = "fetched")))]
-pub use here::{call, coming, on_arrival};
+pub use here::{call, coming, on_arrival, ready};
 
 #[cfg(all(target_arch = "wasm32", feature = "fetched"))]
 mod fetched;
 #[cfg(all(target_arch = "wasm32", feature = "fetched"))]
-pub use fetched::{call, coming, on_arrival, serve};
+pub use fetched::{call, coming, on_arrival, ready, serve};
 
 #[cfg(test)]
 mod tests {

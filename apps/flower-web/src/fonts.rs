@@ -1,7 +1,8 @@
 //! The fonts the page is served with, written as the page is built: each of
-//! Typst's as a file, as are the grammars its code is highlighted by and each
-//! language's hyphenation patterns, and `catalog.json`, by which the page knows them all
-//! and fetches each when a document asks for it
+//! Typst's as a file, as are the grammars its code is highlighted by, each
+//! language's hyphenation patterns and the models Thai and its like are broken
+//! into lines by; and `catalog.json`, by which the page knows them all and
+//! fetches each when a document asks for it
 //! (`crates/flower-pages/src/fonts.rs`). The app's own faces are among them.
 
 use std::path::Path;

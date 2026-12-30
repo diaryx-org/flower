@@ -7,8 +7,8 @@
 // to Diaryx's published sites; this route is the more specific, so it wins,
 // as `app.diaryx.org/*` does for the Diaryx app.
 //
-// An asset may be 25 MiB, and the wasm is twice that: the deploy cuts it
-// into parts, which the page puts together again (`index.html`).
+// An asset may be 25 MiB. The deploy cuts a wasm larger than that into
+// parts, which the page puts together again (`index.html`).
 {
 	"name": "flower-web",
 	"compatibility_date": "2026-10-01",

@@ -34,8 +34,8 @@ stops.
 
 ## Size
 
-The wasm is 25.3 MB, 7.1 MB with brotli (`brotli -q 9`), and the app's six
-faces another 1.2 MB, fetched in parallel with it. Measured on 2026-12-15,
+The wasm is 22.6 MB, 6.9 MB with brotli (`brotli -q 9`), and the app's six
+faces another 1.2 MB, fetched in parallel with it. Measured on 2026-12-30,
 built as it is shipped, by `cargo xtask web`. How it got there:
 
 | | MB | with brotli |
@@ -44,25 +44,42 @@ built as it is shipped, by `cargo xtask web`. How it got there:
 | its fonts fetched | 41.1 | 11.9 |
 | and its grammars and hyphenation patterns | 38.1 | 9.4 |
 | built for size, its formulas and diagrams plugins | 25.8 | 7.3 |
-| and without Typst's reference documentation | 25.3 | 7.1 |
+| and without Typst's reference documentation (2026-12-15) | 25.3 | 7.1 |
+| the same, as the app had grown (2026-12-30) | 27.5 | 8.4 |
+| what writes a PDF a plugin | 25.1 | 7.8 |
+| and without the rest of Typst that its templates never name | 23.4 | 7.1 |
+| and with SIMD instructions, and no TIFF decoder | 22.6 | 6.9 |
+
+The least it could be, drawn this way, is about 12 MB, 3.6 with brotli: a
+counter with two buttons in Blitz, in the same profile.
 
 What a visitor downloads is more: Cloudflare compresses it as `brotli -q 4`
-or so does, which makes 8.1 MB of it. Compressed with `-q 11` before it is
-deployed it would be 6.2.
+or so does, which makes 8.0 MB of it. Compressed with `-q 11` before it is
+deployed it would be 5.9.
 
-A static asset on Cloudflare may be 25 MiB, so the deploy cuts the wasm into
-parts of 20 MiB (`scripts/web-deploy.sh`), which the page fetches side by
-side and puts together again (`index.html`).
+A static asset on Cloudflare may be 25 MiB. The wasm is within that, so it is
+served whole, and the browser compiles it as it arrives. The deploy cuts a
+larger one into parts of 20 MiB (`scripts/web-deploy.sh`), which the page
+fetches side by side and puts together again (`index.html`).
 
 - **Built for size** (`opt-level = "s"`), but for the engine, what lays out
   and draws every frame, which stays at 3 (the root `Cargo.toml`'s
   `[profile.web]`).
 - **Plugins**: what sets formulas and what draws Mermaid diagrams are each a
   wasm module of its own, `pkg/plugins/`, fetched when a document first wants
-  one drawn (`crates/flower-plugin`): 2.9 MB each, 0.9 and 0.8 with brotli.
+  one drawn (`crates/flower-plugin`): 3 MB each, 1.0 and 0.9 with brotli.
   Until it is here a diagram is its code and a formula its TeX, and then the
   pages are set again; a PDF waits thirty seconds for it, and is not written
   without it.
+- **What writes a PDF** is a plugin too (`crates/flower-pdf`), fetched by the
+  first Export as PDF: 10.6 MB, 3.2 with brotli. It has a Typst of its own to
+  lay the document out again, and is handed the fonts the page has.
+- **Typst without what the page cannot reach**: its math (flower draws its
+  own), HTML export, data loaders and CMYK profile, by the features
+  flower-pages takes twig-export with. A template from Typst Universe may want
+  them, but a browser can install none.
+- **SIMD**: `cargo xtask web` compiles for wasm's SIMD instructions, which
+  every browser with WebGPU has.
 - **Measure with `cargo xtask web`**, not `forge build`: the xtask runs
   cargo and so LLVM, as the spindle does, and Forge's backend makes a wasm a
   few MB larger.
@@ -76,12 +93,13 @@ side and puts together again (`index.html`).
   set without it and again when it comes; a PDF waits thirty, and is not
   written without it. `cargo xtask web` writes the files, from the Typst the
   wasm is built with.
-- **Grammars and hyphenation patterns**: files in `pkg/fonts/` too, fetched in
+- **Grammars, hyphenation patterns and line breaking models**: files in `pkg/fonts/` too, fetched in
   the same way. Code in a language the grammars have fetches all of them,
   `syntaxes.bin`, 0.9 MB, once for Typst and the editor both, and the editor
   draws it plain until then; other code, and a diagram, fetch nothing.
   Justified text, as the Pages view's is, fetches its language's patterns:
-  22 KB for English, 151 for German.
+  22 KB for English, 151 for German. Burmese, Khmer, Lao and Thai, which put
+  no space between words, fetch the models their lines are broken by, 0.3 MB.
 - **No `wasm-opt`**: `-Oz` saved 1.7 MB before compression and added 0.1 MB
   after it, for a minute a build.
 
@@ -118,7 +136,7 @@ differs is the loop that runs the windows (`apps/flower/src/app/dom.rs` in
 place of `app/blitz.rs`) and how the browser's pointer reaches them
 (`platform/web/events.rs`). It needs no WebGPU, so it runs where the canvas
 cannot, and its wasm is 17.1 MB, 5.1 with brotli, for the canvas's 25.3 and
-7.1 (`cargo xtask web`, `brotli -q 9`, 2026-12-15).
+7.1 then (`cargo xtask web`, `brotli -q 9`, 2026-12-15).
 
 `tests/dom.mjs` tries it in Playwright's Chromium, Firefox and WebKit, its
 head saying how: typing, the toolbar, the Link dialog, the right-press menu,

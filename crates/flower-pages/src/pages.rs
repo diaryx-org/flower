@@ -241,7 +241,8 @@ impl Pages {
     /// choices now, whatever view is shown ([`crate::print`]): what a
     /// host's Export as PDF and Print write. `Err` without an editor, while
     /// it has the document borrowed, or if Typst will not set it. In a
-    /// browser, also while a font it wants is not here: `fonts::pdf` there.
+    /// browser `fonts::pdf` is, which waits for what it wants.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn print(&self) -> Result<Vec<u8>, String> {
         let choices = self.host.choices();
         let host = self.host.editor().map(|ed| ed.host());

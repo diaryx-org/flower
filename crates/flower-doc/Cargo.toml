@@ -24,11 +24,11 @@ fs = []
 # wasm bundle or an app binary cannot afford it can leave out. Without it every
 # glyph's `token` is `None` and code draws in one colour.
 syntax = ["dep:syntect", "dep:two-face"]
-# The grammars given while the program runs (`syntax::supply`), and not
-# compiled in: a web page's, which fetches them when a document has code in a
-# language they know. Off unless a host turns it on, and then nothing is
-# highlighted until it gives them.
-syntax-fetched = ["syntax"]
+# Highlighting given while the program runs (`syntax::supply`), and not
+# compiled in: a web page's, which fetches what does it when a document has
+# code in a language it knows. Nothing is highlighted until then. With `syntax`
+# on too, that does it.
+syntax-fetched = []
 
 [dependencies]
 twig-doc.workspace = true

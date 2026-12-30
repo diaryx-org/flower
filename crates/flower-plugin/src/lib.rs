@@ -51,6 +51,23 @@ pub fn run<I: Interface>(ask: &[u8]) -> Result<Vec<u8>, String> {
     serde_json::to_vec(&I::answer(ask)?).map_err(|e| e.to_string())
 }
 
+/// Bytes in a question or an answer, as base64, JSON having none of its own:
+/// `#[serde(with = "flower_plugin::bytes")]`.
+pub mod bytes {
+    use base64::Engine;
+    use base64::engine::general_purpose::STANDARD;
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+    pub fn serialize<S: Serializer>(data: &[u8], to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_str(&STANDARD.encode(data))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<u8>, D::Error> {
+        let text = String::deserialize(from)?;
+        STANDARD.decode(text).map_err(D::Error::custom)
+    }
+}
+
 /// Make a crate the plugin of an [`Interface`]: the module's `run`. The crate
 /// is a `cdylib` with `wasm-bindgen` among its dependencies, and is empty off
 /// the web.

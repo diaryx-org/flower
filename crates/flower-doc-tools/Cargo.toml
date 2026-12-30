@@ -39,9 +39,7 @@ dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
 dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [
     "net", "svg", "system-fonts",
 ] }
-flower-doc = { path = "../flower-doc", default-features = false, features = [
-    "syntax",
-] }
+flower-doc = { path = "../flower-doc", default-features = false }
 # The glass, the menus and the icons the tools are drawn in.
 unit = { git = "https://github.com/diaryx-org/unit", branch = "main" }
 # A sleep that is the platform's (`unit_native::sleep`).

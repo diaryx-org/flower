@@ -150,7 +150,7 @@ flower-pages = { path = "../../crates/flower-pages", default-features = false }
 dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features = [
     "net", "svg", "system-fonts", "vello-gpu",
 ] }
-flower-doc = { path = "../../crates/flower-doc", default-features = false, features = ["syntax"] }
+flower-doc = { path = "../../crates/flower-doc", default-features = false }
 twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["svg"] }
 # The page's own APIs: its pickers, its storage, its clipboard and input
 # events, its fetches (`platform/web`).

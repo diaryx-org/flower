@@ -29,9 +29,11 @@
 //!
 //! # Where the grammars are
 //!
-//! In the program; or, with the `syntax-fetched` feature, given to it once a
-//! document wants them (`wants`, `supply`), since a web page would
-//! otherwise bring a megabyte of them to show a document with no code.
+//! In the program, with the `syntax` feature. With `syntax-fetched` in its
+//! place neither they nor syntect are: what highlights is given to it once a
+//! document wants it (`wants`, `supply`), since a web page would otherwise
+//! bring two megabytes to show a document with no code. That is this module
+//! again, built with `syntax` elsewhere and given the grammars (`Grammars`).
 //!
 //! # What it costs
 //!
@@ -43,8 +45,10 @@
 //! it, and typing in a code block re-highlights that block alone.
 
 use std::ops::Range;
+#[cfg(feature = "syntax")]
 use std::sync::OnceLock;
 
+#[cfg(feature = "syntax")]
 use syntect::parsing::{ParseState, Scope, ScopeStack, SyntaxSet};
 
 use crate::style::Token;
@@ -54,68 +58,67 @@ use crate::style::Token;
 /// no token.
 pub type LineTokens = Vec<(Range<usize>, Token)>;
 
+/// A set of grammars, to highlight by.
+#[cfg(feature = "syntax")]
+pub struct Grammars(SyntaxSet);
+
 /// The grammars, unpacked once. `extra_newlines` rather than `extra_no_newlines`
 /// because these grammars match a line *with* its terminator — a `//` comment's
-/// pattern runs to `\n` — so [`highlight`] feeds each line one, and a set built
-/// for the other convention would match differently at every end of line.
-#[cfg(not(feature = "syntax-fetched"))]
-fn syntax_set(_lang: &str) -> Option<&'static SyntaxSet> {
-    static SET: OnceLock<SyntaxSet> = OnceLock::new();
-    Some(SET.get_or_init(two_face::syntax::extra_newlines))
+/// pattern runs to `\n` — so [`Grammars::highlight`] feeds each line one, and a
+/// set built for the other convention would match differently at every end of
+/// line.
+#[cfg(feature = "syntax")]
+fn grammars() -> &'static Grammars {
+    static SET: OnceLock<Grammars> = OnceLock::new();
+    SET.get_or_init(|| Grammars(two_face::syntax::extra_newlines()))
 }
 
 #[cfg(feature = "syntax-fetched")]
-fn syntax_set(lang: &str) -> Option<&'static SyntaxSet> {
-    fetched::set(lang)
-}
+pub use fetched::{Highlighter, supplied, supply, wants};
 
-#[cfg(feature = "syntax-fetched")]
-pub use fetched::{supplied, supply, wants};
-
-/// The grammars, given while the program runs.
+/// The highlighting, given while the program runs.
 #[cfg(feature = "syntax-fetched")]
 mod fetched {
     use std::collections::BTreeSet;
     use std::sync::{Mutex, OnceLock};
 
-    use syntect::parsing::SyntaxSet;
+    use super::LineTokens;
 
-    static SET: OnceLock<SyntaxSet> = OnceLock::new();
-    /// The languages asked for while there was no set.
+    /// What [`highlight`](super::highlight) is, elsewhere.
+    pub type Highlighter = fn(lang: &str, lines: &[&str]) -> Option<Vec<LineTokens>>;
+
+    static BY: OnceLock<Highlighter> = OnceLock::new();
+    /// The languages asked for while there was none.
     static WANTED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 
-    pub(super) fn set(lang: &str) -> Option<&'static SyntaxSet> {
-        let set = SET.get();
-        if set.is_none()
-            && !lang.is_empty()
+    #[cfg(not(feature = "syntax"))]
+    pub(super) fn highlight(lang: &str, lines: &[&str]) -> Option<Vec<LineTokens>> {
+        if let Some(by) = BY.get() {
+            return by(lang, lines);
+        }
+        if !lang.is_empty()
             && let Ok(mut wanted) = WANTED.lock()
             && !wanted.contains(lang)
         {
             wanted.insert(lang.to_owned());
         }
-        set
+        None
     }
 
-    /// Give the grammars, as syntect dumps a set made for lines with their
-    /// terminators: whether they are there now. A document whose rows were
+    /// Give what highlights code from here on. A document whose rows were
     /// built before has them built again by
     /// [`Doc::rehighlight`](crate::Doc::rehighlight).
-    pub fn supply(dump: &[u8]) -> bool {
-        if SET.get().is_none()
-            && let Ok(set) = syntect::dumps::from_reader(dump)
-        {
-            let _ = SET.set(set);
-        }
-        supplied()
+    pub fn supply(by: Highlighter) {
+        let _ = BY.set(by);
     }
 
-    /// Whether the grammars are there.
+    /// Whether what highlights code is there.
     pub fn supplied() -> bool {
-        SET.get().is_some()
+        BY.get().is_some()
     }
 
-    /// Whether a code block was drawn plain for want of the grammars, in a
-    /// language that `known` says they have.
+    /// Whether a code block was drawn plain for want of it, in a language that
+    /// `known` says it has a grammar for.
     pub fn wants(known: impl Fn(&str) -> bool) -> bool {
         !supplied() && WANTED.lock().is_ok_and(|w| w.iter().any(|l| known(l)))
     }
@@ -130,6 +133,7 @@ mod fetched {
 /// Two tokens have two atoms each: `keyword`/`storage` are both
 /// [`Token::Keyword`] and `entity`/`variable` both [`Token::Entity`], as in
 /// `plates`' stylesheet.
+#[cfg(feature = "syntax")]
 fn atoms() -> &'static [(u16, Token)] {
     static ATOMS: OnceLock<Vec<(u16, Token)>> = OnceLock::new();
     ATOMS.get_or_init(|| {
@@ -160,6 +164,7 @@ fn atoms() -> &'static [(u16, Token)] {
 /// The token one scope names, by the highest-precedence token any of its atoms
 /// names — or `None` for a scope like `meta.function` or `source.rust` that
 /// names no token at all.
+#[cfg(feature = "syntax")]
 fn token_of_scope(scope: Scope) -> Option<Token> {
     let atoms = atoms();
     (0..scope.len() as usize)
@@ -170,6 +175,7 @@ fn token_of_scope(scope: Scope) -> Option<Token> {
 
 /// The token a scope stack puts on the bytes under it: the innermost scope
 /// that names one.
+#[cfg(feature = "syntax")]
 fn token_of_stack(stack: &ScopeStack) -> Option<Token> {
     stack
         .as_slice()
@@ -180,8 +186,9 @@ fn token_of_stack(stack: &ScopeStack) -> Option<Token> {
 
 /// Whether `lang` — a fence's info string, trimmed — names a grammar: `rust`,
 /// `rs`, `zig` and `swift` do; `text`, `""` and `no-such-language` do not.
+#[cfg(feature = "syntax")]
 pub fn knows(lang: &str) -> bool {
-    syntax_set(lang).is_some_and(|set| set.find_syntax_by_token(lang).is_some())
+    grammars().0.find_syntax_by_token(lang).is_some()
 }
 
 /// Highlight the lines of one fenced code block written in `lang`.
@@ -198,49 +205,65 @@ pub fn knows(lang: &str) -> bool {
 /// nothing worth colouring": a caller draws either in plain code colour, but
 /// only the second is a highlighted block.
 pub fn highlight(lang: &str, lines: &[&str]) -> Option<Vec<LineTokens>> {
-    let set = syntax_set(lang)?;
-    let syntax = set.find_syntax_by_token(lang)?;
-    let mut state = ParseState::new(syntax);
-    let mut stack = ScopeStack::new();
-    let mut out = Vec::with_capacity(lines.len());
-    let mut buf = String::new();
-    for line in lines {
-        buf.clear();
-        buf.push_str(line);
-        buf.push('\n');
-        let mut spans: LineTokens = Vec::new();
-        // A grammar that fails mid-block — a stack that overflows, a pattern the
-        // fancy-regex engine will not run — loses colour from that line on
-        // rather than losing the block: the lines so far keep their tokens and
-        // the rest carry none, which is what an unknown language would draw.
-        let Ok(ops) = state.parse_line(&buf, set) else {
-            out.push(spans);
-            break;
-        };
-        let mut last = 0usize;
-        // Each op sits at the byte it takes effect from; the bytes since the
-        // previous op were under the stack as it stood. The terminator this
-        // function added is clipped off — the caller's line has no byte there.
-        for (pos, op) in &ops {
-            let pos = (*pos).min(line.len());
-            if pos > last {
-                push_span(&mut spans, last..pos, token_of_stack(&stack));
-                last = pos;
-            }
-            // `apply` fails only on a `Pop` past the stack's bottom, which a
-            // grammar does not produce; and the tokens for a line that somehow
-            // did would merely be off for the rest of the block.
-            let _ = stack.apply(op);
-        }
-        if line.len() > last {
-            push_span(&mut spans, last..line.len(), token_of_stack(&stack));
-        }
-        out.push(spans);
+    #[cfg(feature = "syntax")]
+    return grammars().highlight(lang, lines);
+    #[cfg(not(feature = "syntax"))]
+    fetched::highlight(lang, lines)
+}
+
+#[cfg(feature = "syntax")]
+impl Grammars {
+    /// The grammars in `dump`, as syntect dumps a set made for lines with their
+    /// terminators. `None` if it is not one.
+    pub fn from_dump(dump: &[u8]) -> Option<Self> {
+        syntect::dumps::from_reader(dump).ok().map(Grammars)
     }
-    // A parse that gave up mid-block leaves the later lines unlisted; pad so a
-    // caller can index by line number.
-    out.resize_with(lines.len(), Vec::new);
-    Some(out)
+
+    /// What [`highlight`] says, by these grammars.
+    pub fn highlight(&self, lang: &str, lines: &[&str]) -> Option<Vec<LineTokens>> {
+        let syntax = self.0.find_syntax_by_token(lang)?;
+        let mut state = ParseState::new(syntax);
+        let mut stack = ScopeStack::new();
+        let mut out = Vec::with_capacity(lines.len());
+        let mut buf = String::new();
+        for line in lines {
+            buf.clear();
+            buf.push_str(line);
+            buf.push('\n');
+            let mut spans: LineTokens = Vec::new();
+            // A grammar that fails mid-block — a stack that overflows, a pattern the
+            // fancy-regex engine will not run — loses colour from that line on
+            // rather than losing the block: the lines so far keep their tokens and
+            // the rest carry none, which is what an unknown language would draw.
+            let Ok(ops) = state.parse_line(&buf, &self.0) else {
+                out.push(spans);
+                break;
+            };
+            let mut last = 0usize;
+            // Each op sits at the byte it takes effect from; the bytes since the
+            // previous op were under the stack as it stood. The terminator this
+            // function added is clipped off — the caller's line has no byte there.
+            for (pos, op) in &ops {
+                let pos = (*pos).min(line.len());
+                if pos > last {
+                    push_span(&mut spans, last..pos, token_of_stack(&stack));
+                    last = pos;
+                }
+                // `apply` fails only on a `Pop` past the stack's bottom, which a
+                // grammar does not produce; and the tokens for a line that somehow
+                // did would merely be off for the rest of the block.
+                let _ = stack.apply(op);
+            }
+            if line.len() > last {
+                push_span(&mut spans, last..line.len(), token_of_stack(&stack));
+            }
+            out.push(spans);
+        }
+        // A parse that gave up mid-block leaves the later lines unlisted; pad so a
+        // caller can index by line number.
+        out.resize_with(lines.len(), Vec::new);
+        Some(out)
+    }
 }
 
 /// Append a range with a token, merging into the previous range when it carries
@@ -248,6 +271,7 @@ pub fn highlight(lang: &str, lines: &[&str]) -> Option<Vec<LineTokens>> {
 /// leave the literal as a dozen adjacent `String` spans, and a frontend that
 /// coalesces glyphs by style merges them anyway. A range with no token is not
 /// recorded at all.
+#[cfg(feature = "syntax")]
 fn push_span(spans: &mut LineTokens, range: Range<usize>, token: Option<Token>) {
     let Some(token) = token else { return };
     if let Some((last, t)) = spans.last_mut()
@@ -260,7 +284,7 @@ fn push_span(spans: &mut LineTokens, range: Range<usize>, token: Option<Token>) 
     spans.push((range, token));
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "syntax"))]
 mod tests {
     use super::*;
 

@@ -13,7 +13,7 @@ default = ["write"]
 # The writer itself, for the module that is fetched. Without it the crate is
 # how a page asks one: Typst's PDF writer, and its decoding of images, stay
 # out of the page.
-write = ["twig-export/write-pdf"]
+write = ["twig-export/write-pdf", "twig-export/highlight"]
 
 [dependencies]
 # Typst, without what the built-in templates never name: with its PDF writer
@@ -22,8 +22,6 @@ twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "mai
 # The writer as something a page can fetch (`Pdf`).
 flower-plugin = { path = "../flower-plugin" }
 serde = { version = "1", features = ["derive"] }
-# The fonts and the PDF, in JSON.
-base64 = "0.22"
 # What Typst remembers of a document, let go of once it is written: the
 # version Typst takes, as flower-pages has it.
 comemo = "0.5"

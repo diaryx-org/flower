@@ -34,9 +34,7 @@ dioxus = { version = "0.8.0-alpha.4", default-features = false, features = [
 # The editor the views show the document of. Its default features (the
 # system clipboard; the renderer, above) are the host's to choose.
 flower-doc-editor = { path = "../flower-doc-editor", default-features = false }
-flower-doc = { path = "../flower-doc", default-features = false, features = [
-    "syntax",
-] }
+flower-doc = { path = "../flower-doc", default-features = false }
 # The pages' scrolling, zoom and scroll bars (`unit::scroll`), as the
 # editor's.
 unit = { git = "https://github.com/diaryx-org/unit", branch = "main" }
@@ -68,6 +66,7 @@ blitz-traits = "=0.3.0-beta.6"
 # All of Typst that twig-export has, for any template a person installs, and its PDF
 # writer.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flower-doc = { path = "../flower-doc", default-features = false, features = ["syntax"] }
 twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["pdf"] }
 # A setting runs on tokio's blocking pool: the runtime dioxus-native starts
 # and enters.
@@ -86,11 +85,12 @@ peniko = "0.6"
 # A browser tab has one thread: a setting runs on it, on a turn of its own.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen-futures = "0.4"
-# The grammars its code is highlighted by are fetched too, and the editor's
-# are the same file.
+# What highlights its code, and the editor's, is fetched for the first there is
+# (`fonts.rs`), with the grammars.
 flower-doc = { path = "../flower-doc", default-features = false, features = [
     "syntax-fetched",
 ] }
+flower-highlight = { path = "../flower-highlight", default-features = false }
 # What writes a PDF, fetched for the first (`fonts.rs`). A browser can
 # install no template, and the built-in ones want no more of Typst than
 # `svg` brings.

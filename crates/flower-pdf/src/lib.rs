@@ -32,7 +32,7 @@ pub struct Ask {
 #[derive(Serialize, Deserialize)]
 struct File {
     name: String,
-    #[serde(with = "bytes")]
+    #[serde(with = "flower_plugin::bytes")]
     data: Vec<u8>,
 }
 
@@ -40,7 +40,7 @@ struct File {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Written {
     /// The PDF's bytes.
-    Pdf(#[serde(with = "bytes")] Vec<u8>),
+    Pdf(#[serde(with = "flower_plugin::bytes")] Vec<u8>),
     /// Nothing: it is set in fonts it was not given, in these files of the
     /// catalogue's.
     Wants(Vec<String>),
@@ -99,22 +99,6 @@ fn write(ask: Ask) -> Result<Written, String> {
             Some(missing) => Ok(Written::Wants(missing.0.clone())),
             None => Err(format!("{e:#}")),
         },
-    }
-}
-
-/// Bytes as base64: JSON has none of its own.
-mod bytes {
-    use base64::Engine;
-    use base64::engine::general_purpose::STANDARD;
-    use serde::{Deserialize, Deserializer, Serializer, de::Error};
-
-    pub fn serialize<S: Serializer>(data: &[u8], to: S) -> Result<S::Ok, S::Error> {
-        to.serialize_str(&STANDARD.encode(data))
-    }
-
-    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<u8>, D::Error> {
-        let text = String::deserialize(from)?;
-        STANDARD.decode(text).map_err(D::Error::custom)
     }
 }
 

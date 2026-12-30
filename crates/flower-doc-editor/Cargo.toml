@@ -72,9 +72,7 @@ dioxus-native = { version = "0.8.0-alpha.4", default-features = false, features 
 # and Save As are the host's (`Request`) — so a host whose documents are not
 # files, or that has no file system to give, can take it. A host that opens
 # files turns `fs` on in its own dependency on flower-doc.
-flower-doc = { path = "../flower-doc", default-features = false, features = [
-    "syntax",
-] }
+flower-doc = { path = "../flower-doc", default-features = false }
 # The system clipboard, for the default `Host`. Already in the tree through
 # Blitz's own `clipboard` feature when a host has that on.
 arboard = { version = "3.7", optional = true }
@@ -111,6 +109,9 @@ web-time = "1"
 # TIFF too: in a page it is a third of a megabyte of decoder, for a picture
 # few browsers show.
 image = { version = "0.25", default-features = false, features = ["tiff"] }
+# Code highlighted. In a browser that is the host's to turn on, compiled in
+# (`syntax`) or fetched (`syntax-fetched`).
+flower-doc = { path = "../flower-doc", default-features = false, features = ["syntax"] }
 usvg = { version = "0.48", default-features = false }
 tokio = { version = "1", default-features = false, features = ["time"] }
 

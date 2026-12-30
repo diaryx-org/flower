@@ -15,8 +15,9 @@
 //!   ([`pdf`]). What writes it is fetched too, for the first ([`Pdf`]): the
 //!   page's own Typst only lays out. The words inside an SVG are in faces
 //!   only it asks for, so it may answer with the fonts it wants.
-//! - The editor highlights its code by the same grammars, so it wants that
-//!   file too, and is given it ([`Pages::update`]).
+//! - **Code is highlighted** by a module that is fetched with the grammars, for
+//!   Typst and for the editor, which wants them too ([`Highlight`],
+//!   [`Pages::update`]).
 //! - A font that could not be fetched is tried again every [`RETRY`].
 //!
 //! [`Pages::update`]: crate::Pages::update
@@ -30,6 +31,7 @@ use js_sys::{Function, Promise, Uint8Array};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
+use flower_highlight::Highlight;
 use flower_pdf::{Ask, Pdf, Written};
 
 use crate::typeset::Job;
@@ -92,9 +94,14 @@ fn fetch_wanted() {
         if !COMING.with_borrow_mut(|c| c.insert(file.clone())) {
             continue;
         }
+        if file == SYNTAXES {
+            // On its way while the grammars are.
+            flower_plugin::ready::<Highlight>();
+        }
         spawn_local(async move {
             loop {
                 if let Some(data) = served.fetch(&file).await
+                    && (file != SYNTAXES || highlights(&served.shelf, &data).await)
                     && served.shelf.give(&file, data)
                 {
                     break;
@@ -105,10 +112,8 @@ fn fetch_wanted() {
                 sleep(RETRY).await;
             }
             COMING.with_borrow_mut(|c| c.remove(&file));
-            if file == SYNTAXES
-                && let Some(dump) = served.shelf.read(SYNTAXES)
-            {
-                flower_doc::syntax::supply(&dump);
+            if file == SYNTAXES {
+                flower_doc::syntax::supply(flower_highlight::tokens);
             }
             // What was set without it is set again, and wants again the
             // others it did without.
@@ -118,6 +123,16 @@ fn fetch_wanted() {
             wake();
         });
     }
+}
+
+/// Have the module that highlights code do so for `shelf`, by the grammars in
+/// `dump`, once it is here: whether it reads them.
+async fn highlights(shelf: &Shelf, dump: &[u8]) -> bool {
+    while !flower_plugin::ready::<Highlight>() {
+        sleep(Duration::from_millis(50)).await;
+    }
+    shelf.highlight_by(flower_highlight::pieces);
+    flower_highlight::prepare(dump.to_vec())
 }
 
 fn wake() {
@@ -163,8 +178,8 @@ pub(crate) fn coming() -> bool {
     COMING.with_borrow(|c| !c.is_empty())
 }
 
-/// Whether the editor has drawn code plain that the grammars know: they are
-/// fetched then, if they are not on their way.
+/// Whether the editor has drawn code plain that the grammars know: they, and
+/// what highlights by them, are fetched then, if they are not on their way.
 pub(crate) fn editor_wants_syntaxes() -> bool {
     let Some(served) = served() else { return false };
     if !flower_doc::syntax::wants(|lang| served.shelf.highlights(lang)) {
@@ -176,7 +191,7 @@ pub(crate) fn editor_wants_syntaxes() -> bool {
     true
 }
 
-/// Until the editor's grammars are here.
+/// Until what highlights the editor's code is here.
 pub(crate) async fn syntaxes() {
     while !flower_doc::syntax::supplied() {
         arrival().await;

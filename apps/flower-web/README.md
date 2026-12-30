@@ -34,7 +34,7 @@ stops.
 
 ## Size
 
-The wasm is 22.6 MB, 6.9 MB with brotli (`brotli -q 9`), and the app's six
+The wasm is 21.0 MB, 6.5 MB with brotli (`brotli -q 9`), and the app's six
 faces another 1.2 MB, fetched in parallel with it. Measured on 2026-12-30,
 built as it is shipped, by `cargo xtask web`. How it got there:
 
@@ -49,13 +49,15 @@ built as it is shipped, by `cargo xtask web`. How it got there:
 | what writes a PDF a plugin | 25.1 | 7.8 |
 | and without the rest of Typst that its templates never name | 23.4 | 7.1 |
 | and with SIMD instructions, and no TIFF decoder | 22.6 | 6.9 |
+| the page's own pictures decoded and scaled by the browser | 22.1 | 6.8 |
+| what highlights code a plugin, and a smaller `regex` | 21.0 | 6.5 |
 
 The least it could be, drawn this way, is about 12 MB, 3.6 with brotli: a
 counter with two buttons in Blitz, in the same profile.
 
 What a visitor downloads is more: Cloudflare compresses it as `brotli -q 4`
-or so does, which makes 8.0 MB of it. Compressed with `-q 11` before it is
-deployed it would be 5.9.
+or so does, which makes 7.5 MB of it. Compressed with `-q 11` before it is
+deployed it would be 5.6.
 
 A static asset on Cloudflare may be 25 MiB. The wasm is within that, so it is
 served whole, and the browser compiles it as it arrives. The deploy cuts a
@@ -73,9 +75,18 @@ fetches side by side and puts together again (`index.html`).
   without it.
 - **What writes a PDF** is a plugin too (`crates/flower-pdf`), fetched by the
   first Export as PDF: 10.6 MB, 3.2 with brotli. It has a Typst of its own to
-  lay the document out again, and is handed the fonts the page has.
+  lay the document out again, and is handed the fonts the page has. It may
+  answer with one more it wants, for the words inside an SVG.
+- **What highlights code** is one as well (`crates/flower-highlight`), for
+  Typst and the editor both: 1.5 MB, 0.5 with brotli, fetched with the
+  grammars it runs on.
+- **Pictures are the browser's**: the app and its Typst read a picture's size
+  and no more (`media.rs`, the Typst fork's `decode-images`), and a photo
+  larger than a screen draws is scaled by the browser before its pages are set
+  (`crates/flower-pages/src/shown.rs`). Blitz still has its own decoders, to
+  draw them in the canvas.
 - **Typst without what the page cannot reach**: its math (flower draws its
-  own), HTML export, data loaders and CMYK profile, by the features
+  own), HTML export, data loaders and CMYK profile, and Unicode in a `regex`, by the features
   flower-pages takes twig-export with. A template from Typst Universe may want
   them, but a browser can install none.
 - **SIMD**: `cargo xtask web` compiles for wasm's SIMD instructions, which
@@ -135,8 +146,8 @@ dialogs, Settings and the data editor are the canvas's, unchanged; what
 differs is the loop that runs the windows (`apps/flower/src/app/dom.rs` in
 place of `app/blitz.rs`) and how the browser's pointer reaches them
 (`platform/web/events.rs`). It needs no WebGPU, so it runs where the canvas
-cannot, and its wasm is 17.1 MB, 5.1 with brotli, for the canvas's 25.3 and
-7.1 then (`cargo xtask web`, `brotli -q 9`, 2026-12-15).
+cannot, and its wasm is 12.0 MB, 3.9 with brotli, for the canvas's 21.0 and
+6.5 (`cargo xtask web`, `brotli -q 9`, 2026-12-30).
 
 `tests/dom.mjs` tries it in Playwright's Chromium, Firefox and WebKit, its
 head saying how: typing, the toolbar, the Link dialog, the right-press menu,

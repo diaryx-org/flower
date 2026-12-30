@@ -219,12 +219,12 @@ type LineTokens = Vec<(Range<usize>, Token)>;
 /// The syntax highlighting for a code block's lines, or `None` when the fence's
 /// language is not one the grammars know. Without the `syntax` feature nothing
 /// is known, and every code glyph draws in the plain code colour.
-#[cfg(feature = "syntax")]
+#[cfg(any(feature = "syntax", feature = "syntax-fetched"))]
 pub(super) fn code_tokens(lang: &str, lines: &[&str]) -> Option<Vec<LineTokens>> {
     crate::syntax::highlight(lang, lines)
 }
 
-#[cfg(not(feature = "syntax"))]
+#[cfg(not(any(feature = "syntax", feature = "syntax-fetched")))]
 pub(super) fn code_tokens(_lang: &str, _lines: &[&str]) -> Option<Vec<LineTokens>> {
     None
 }

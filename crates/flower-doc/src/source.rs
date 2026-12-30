@@ -276,7 +276,7 @@ fn fill_markup(paint: &mut [Style], source: &str, span: &Range<usize>, style: St
 /// has no such cache, so a keystroke in a document that is mostly code costs
 /// the grammar over all of it. It is the same door `Doc::build_source` leaves
 /// open for the walk itself, and nothing has needed it yet.
-#[cfg(feature = "syntax")]
+#[cfg(any(feature = "syntax", feature = "syntax-fetched"))]
 fn fill_tokens(paint: &mut [Style], source: &str, node: &FlatNode, style: Style) {
     let Some(content) = &node.content_span else {
         return;
@@ -322,7 +322,7 @@ fn fill_tokens(paint: &mut [Style], source: &str, node: &FlatNode, style: Style)
     }
 }
 
-#[cfg(not(feature = "syntax"))]
+#[cfg(not(any(feature = "syntax", feature = "syntax-fetched")))]
 fn fill_tokens(_paint: &mut [Style], _source: &str, _node: &FlatNode, _style: Style) {}
 
 /// Collapse the per-byte buffer into ascending runs, dropping the [`Role::Body`]

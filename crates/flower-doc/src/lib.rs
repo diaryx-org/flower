@@ -35,7 +35,7 @@ pub mod frame;
 mod html;
 pub mod source;
 pub mod style;
-#[cfg(feature = "syntax")]
+#[cfg(any(feature = "syntax", feature = "syntax-fetched"))]
 pub mod syntax;
 pub mod wysiwyg;
 

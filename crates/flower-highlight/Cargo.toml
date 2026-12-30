@@ -1,0 +1,24 @@
+[package]
+name = "flower-highlight"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+description = "Code highlighted for the editor and for Typst, for Flower in a browser to fetch what does it."
+
+[features]
+default = ["highlight"]
+# The highlighting itself, for the module that is fetched. Without it the crate
+# is how a page asks for it: syntect stays out of the page.
+highlight = ["flower-doc/syntax", "twig-export/highlight"]
+
+[dependencies]
+# The tokens the editor colours code by.
+flower-doc = { path = "../flower-doc", default-features = false, features = ["syntax-fetched"] }
+# The pieces Typst does, in its own theme.
+twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["typeset"] }
+# The highlighting as something a page can fetch (`Highlight`).
+flower-plugin = { path = "../flower-plugin" }
+serde = { version = "1", features = ["derive"] }

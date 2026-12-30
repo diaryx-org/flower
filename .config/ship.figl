@@ -126,7 +126,7 @@ job
 > > # slowest job, and the least likely to be the one that fails.
 > > id = web
 > > name = Web host
-> > run = scripts/cargo.sh clippy -p flower-web --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-web --features dom --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-doc-editor --target wasm32-unknown-unknown --no-default-features --features dioxus-native/vello-gpu,plugins -- -D warnings && scripts/cargo.sh clippy -p flower-mermaid-plugin -p flower-math-plugin -p flower-pdf-plugin --target wasm32-unknown-unknown -- -D warnings && scripts/check-doc-links.sh -p flower-app --lib --target wasm32-unknown-unknown && scripts/check-doc-links.sh -p flower-web --target wasm32-unknown-unknown
+> > run = scripts/cargo.sh clippy -p flower-web --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-web --features dom --target wasm32-unknown-unknown --all-targets -- -D warnings && scripts/cargo.sh clippy -p flower-doc-editor --target wasm32-unknown-unknown --no-default-features --features dioxus-native/vello-gpu,plugins -- -D warnings && scripts/cargo.sh clippy -p flower-mermaid-plugin -p flower-math-plugin -p flower-pdf-plugin -p flower-highlight-plugin --target wasm32-unknown-unknown -- -D warnings && scripts/check-doc-links.sh -p flower-app --lib --target wasm32-unknown-unknown && scripts/check-doc-links.sh -p flower-web --target wasm32-unknown-unknown
 > > runner
 > > > components = clippy
 > *

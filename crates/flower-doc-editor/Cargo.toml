@@ -95,10 +95,10 @@ unicode-segmentation = "1.13"
 accesskit = "0.25"
 
 # Block pictures (`media.rs`): a picture's size off its header, an SVG's off
-# its canvas, so the block's height is known before Blitz has decoded it. Both
-# already in the tree through Blitz, at the formats it decodes.
+# its canvas (`usvg`, below, or in a browser `svg_size.rs`), so the block's
+# height is known before Blitz has decoded it. Both already in the tree
+# through Blitz, at the formats it decodes.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
-usvg = { version = "0.48", default-features = false }
 
 # The clock (`clock.rs`): std's `Instant` off the web, `performance.now()` on
 # it, where std's panics. Already in the tree through winit.
@@ -111,12 +111,24 @@ web-time = "1"
 # TIFF too: in a page it is a third of a megabyte of decoder, for a picture
 # few browsers show.
 image = { version = "0.25", default-features = false, features = ["tiff"] }
+usvg = { version = "0.48", default-features = false }
 tokio = { version = "1", default-features = false, features = ["time"] }
 
 # In a browser, dioxus-native starts no tokio runtime, so the same timer is
 # the page's `setTimeout`; and which keys are a Mac's is the browser's to say
 # (`input.rs`). All three already in the tree through winit's web backend.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+# An SVG's size off its root element (`svg_size.rs`). What usvg reads one
+# with, and in the tree through Typst.
+flate2 = "1"
+roxmltree = "0.21"
+svgtypes = "0.16"
 js-sys = "0.3"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["Location", "Navigator", "Window", "console"] }
+
+# What measures an SVG in a browser is held to what usvg does (`svg_size.rs`).
+[dev-dependencies]
+flate2 = "1"
+roxmltree = "0.21"
+svgtypes = "0.16"

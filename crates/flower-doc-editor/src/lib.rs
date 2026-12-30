@@ -74,6 +74,8 @@ mod picture;
 mod row;
 mod source;
 mod status;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod svg_size;
 mod table;
 mod text;
 mod touch;

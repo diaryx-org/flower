@@ -8,10 +8,17 @@ repository.workspace = true
 readme.workspace = true
 description = "A document's PDF, written from the words and fonts a page set it in, for Flower in a browser to fetch what writes it."
 
+[features]
+default = ["write"]
+# The writer itself, for the module that is fetched. Without it the crate is
+# how a page asks one: Typst's PDF writer, and its decoding of images, stay
+# out of the page.
+write = ["twig-export/write-pdf"]
+
 [dependencies]
-# Typst and its PDF writer, without what the built-in templates never name:
-# this is all a page that asks for a PDF fetches.
-twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["write-pdf"] }
+# Typst, without what the built-in templates never name: with its PDF writer
+# (`write`), this is all a page that asks for a PDF fetches.
+twig-export = { git = "https://github.com/diaryx-org/twig-export", branch = "main", default-features = false, features = ["typeset"] }
 # The writer as something a page can fetch (`Pdf`).
 flower-plugin = { path = "../flower-plugin" }
 serde = { version = "1", features = ["derive"] }

@@ -46,6 +46,8 @@ const ISOLATED: &[&[&str]] = &[
     &["-p", "flower-session"],
     &["-p", "flower-mermaid"],
     &["-p", "flower-pdf"],
+    // As a page has it.
+    &["-p", "flower-pdf", "--no-default-features"],
     &["-p", "flower-plugin"],
     &["-p", "flower-mermaid-plugin"],
     &["-p", "flower-math-plugin"],

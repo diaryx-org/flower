@@ -640,6 +640,7 @@ impl Pages {
         #[cfg(target_arch = "wasm32")]
         wasm_bindgen_futures::spawn_local(async move {
             flower_doc_editor::clock::sleep(std::time::Duration::ZERO).await;
+            crate::shown::prepare(&setting.supply).await;
             let set = || set(source.clone(), &setting, blocks.as_deref(), &cells, &known);
             let set = crate::fonts::setting(set, |(_, set)| set.is_ok()).await;
             if let Some(p) = me.upgrade() {

@@ -13,7 +13,8 @@
 //!   by the network; and set again when it arrives ([`Pages::update`]).
 //! - **A PDF does not.** One is written in its own faces or not at all
 //!   ([`pdf`]). What writes it is fetched too, for the first ([`Pdf`]): the
-//!   page's own Typst only lays out.
+//!   page's own Typst only lays out. The words inside an SVG are in faces
+//!   only it asks for, so it may answer with the fonts it wants.
 //! - The editor highlights its code by the same grammars, so it wants that
 //!   file too, and is given it ([`Pages::update`]).
 //! - A font that could not be fetched is tried again every [`RETRY`].
@@ -29,7 +30,7 @@ use js_sys::{Function, Promise, Uint8Array};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
-use flower_pdf::{Ask, Pdf};
+use flower_pdf::{Ask, Pdf, Written};
 
 use crate::typeset::Job;
 
@@ -196,13 +197,14 @@ pub async fn pdf(job: &Job) -> Result<Vec<u8>, String> {
     let until = Instant::now() + PDF_PATIENCE;
     // On its way while the fonts are.
     flower_plugin::ready::<Pdf>();
-    let words = crate::typeset::words(job, false)?;
+    let words = || crate::typeset::words(job, false);
+    let laid_out = words()?;
     let shelf = loop {
         // One the pages did without is wanted here.
         if let Some(s) = served() {
             s.shelf.retry();
         }
-        let laid = crate::typeset::set(job, &words);
+        let laid = crate::typeset::set(job, &laid_out);
         crate::typeset::settle();
         match laid {
             Ok(laid) if !laid.short() => {
@@ -224,9 +226,34 @@ pub async fn pdf(job: &Job) -> Result<Vec<u8>, String> {
         }
         sleep(Duration::from_millis(50)).await;
     }
-    let ask = Ask::new(words, shelf, crate::typeset::today());
-    let written = flower_plugin::call::<Pdf>(ask).ok_or("what writes it is gone")?;
-    written.map(|pdf| pdf.0)
+    loop {
+        let ask = Ask::new(words()?, shelf, crate::typeset::today());
+        let wanted = match flower_plugin::call::<Pdf>(ask).ok_or("what writes it is gone")?? {
+            Written::Pdf(pdf) => return Ok(pdf),
+            Written::Wants(files) => files,
+        };
+        let away = || {
+            let given = shelf.given();
+            let mut wanted = wanted.clone();
+            wanted.retain(|file| !given.iter().any(|(name, _)| name == file));
+            wanted
+        };
+        if away().is_empty() {
+            return Err("a font it is set in cannot be read".into());
+        }
+        // Asked for, so wanted.
+        for file in away() {
+            let _ = shelf.read(&file);
+        }
+        fetch_wanted();
+        while !away().is_empty() {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err("its fonts could not be fetched".into());
+            }
+            news(left).await;
+        }
+    }
 }
 
 /// Until what draws the document's diagrams and its formulas is here, if one

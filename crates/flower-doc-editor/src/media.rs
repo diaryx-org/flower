@@ -12,7 +12,8 @@
 //! `file://` URL, which its `net` provider reads and decodes (PNG, JPEG, GIF,
 //! WebP, TIFF, and SVG). What it cannot say synchronously is how big the
 //! picture is, and the block's height has to be known at layout, so this
-//! reads that off the file's header (`image`) or the SVG's canvas (`usvg`)
+//! reads that off the file's header (`image`) or the SVG's canvas (`usvg`,
+//! or `svg_size.rs` in a browser)
 //! once per path, and caches it — a failure too, so a broken path is tried
 //! once rather than every frame.
 //!
@@ -186,17 +187,40 @@ fn measure(path: &Path) -> Option<(f32, f32)> {
         .ok()?
         .with_guessed_format()
         .ok()?;
-    upright_size(reader)
+    let format = reader.format();
+    upright_size(reader.into_inner(), format)
 }
 
 /// A raster picture's size as it is drawn: turned as its EXIF orientation
 /// says, as Blitz draws it, so a phone's portrait photo is portrait.
+///
+/// Each format's decoder by name, not the boxed one `image` picks: a build
+/// then has only the reading of headers, not that of pixels, which in a page
+/// is the browser's.
 fn upright_size<R: std::io::BufRead + std::io::Seek>(
-    reader: image::ImageReader<R>,
+    from: R,
+    format: Option<image::ImageFormat>,
 ) -> Option<(f32, f32)> {
-    use image::ImageDecoder;
+    use image::ImageFormat;
+    use image::codecs::{gif::GifDecoder, jpeg::JpegDecoder, png::PngDecoder, webp::WebPDecoder};
+    match format? {
+        ImageFormat::Png => upright(PngDecoder::new(from).ok()?),
+        ImageFormat::Jpeg => upright(JpegDecoder::new(from).ok()?),
+        ImageFormat::Gif => upright(GifDecoder::new(from).ok()?),
+        ImageFormat::WebP => upright(WebPDecoder::new(from).ok()?),
+        #[cfg(not(target_arch = "wasm32"))]
+        other => upright(
+            image::ImageReader::with_format(from, other)
+                .into_decoder()
+                .ok()?,
+        ),
+        #[cfg(target_arch = "wasm32")]
+        _ => None,
+    }
+}
+
+fn upright(mut decoder: impl image::ImageDecoder) -> Option<(f32, f32)> {
     use image::metadata::Orientation;
-    let mut decoder = reader.into_decoder().ok()?;
     let (w, h) = decoder.dimensions();
     let turned = matches!(
         decoder.orientation(),
@@ -216,13 +240,14 @@ fn upright_size<R: std::io::BufRead + std::io::Seek>(
 /// draws, SVG included: for a host that loads a picture itself
 /// ([`Host::picture`](crate::Host::picture)) and has no file to name.
 pub fn picture_size(bytes: &[u8]) -> Option<(f32, f32)> {
-    image::ImageReader::new(std::io::Cursor::new(bytes))
-        .with_guessed_format()
-        .ok()
-        .and_then(upright_size)
+    upright_size(std::io::Cursor::new(bytes), image::guess_format(bytes).ok())
         .or_else(|| svg_size(bytes))
 }
 
+#[cfg(target_arch = "wasm32")]
+use crate::svg_size::svg_size;
+
+#[cfg(not(target_arch = "wasm32"))]
 fn svg_size(data: &[u8]) -> Option<(f32, f32)> {
     let tree = usvg::Tree::from_data(data, &usvg::Options::default()).ok()?;
     Some((tree.size().width(), tree.size().height()))

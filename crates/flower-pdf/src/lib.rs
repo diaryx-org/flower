@@ -5,14 +5,16 @@
 //! needs the first to show anything and the second only when a person asks
 //! for the file, so [`Pdf`] has both in a module of its own. It is told all
 //! the page's own Typst was: the words, and the fonts they were set in. So it
-//! sets the same pages, and fetches nothing.
-
-use std::path::Path;
+//! sets the same pages. It fetches nothing: a font the page did without, for
+//! the words inside an SVG, which the browser drew there, it asks for in its
+//! answer ([`Written::Wants`]), to be asked again with it.
+//!
+//! The page has this crate too, without its feature `write`: what it asks
+//! with, and not the writer.
 
 use serde::{Deserialize, Serialize};
 use twig_export::Words;
 use twig_export::fonts::Shelf;
-use twig_export::pdf::Typesetter;
 
 /// The writer: a document to its PDF.
 pub struct Pdf;
@@ -34,9 +36,15 @@ struct File {
     data: Vec<u8>,
 }
 
-/// The PDF's bytes.
+/// What became of a document asked for.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Written(#[serde(with = "bytes")] pub Vec<u8>);
+pub enum Written {
+    /// The PDF's bytes.
+    Pdf(#[serde(with = "bytes")] Vec<u8>),
+    /// Nothing: it is set in fonts it was not given, in these files of the
+    /// catalogue's.
+    Wants(Vec<String>),
+}
 
 impl Ask {
     /// `words`, to be set with what `shelf` has been given and dated `today`
@@ -61,6 +69,12 @@ impl flower_plugin::Interface for Pdf {
     type Ask = Ask;
     type Answer = Written;
 
+    #[cfg(not(feature = "write"))]
+    fn answer(_: Ask) -> Result<Written, String> {
+        Err("this build does not write PDFs".into())
+    }
+
+    #[cfg(feature = "write")]
     fn answer(ask: Ask) -> Result<Written, String> {
         let written = write(ask);
         comemo::evict(0);
@@ -68,21 +82,24 @@ impl flower_plugin::Interface for Pdf {
     }
 }
 
-/// An error, and not a PDF in other faces, if it wants a font it was not
-/// given.
+/// The fonts it wants, and not a PDF in other faces, if it was not given one.
+#[cfg(feature = "write")]
 fn write(ask: Ask) -> Result<Written, String> {
     let shelf = Shelf::new(&ask.catalog).map_err(|e| format!("{e:#}"))?;
     for File { name, data } in ask.fonts {
         shelf.give(&name, data);
     }
-    let layout = Typesetter::shelved(shelf)
+    let layout = twig_export::pdf::Typesetter::shelved(shelf)
         .with_today(Some(ask.today))
-        .lay_out(&ask.words, Path::new("."))
-        .map_err(|e| format!("{e:#}"))?;
-    if layout.short() {
-        return Err("a font it is set in is missing".into());
+        .lay_out(&ask.words, std::path::Path::new("."));
+    match layout {
+        Ok(layout) if layout.short() => Err("a font it is set in is missing".into()),
+        Ok(layout) => layout.pdf().map(Written::Pdf).map_err(|e| format!("{e:#}")),
+        Err(e) => match e.downcast_ref::<twig_export::fonts::Missing>() {
+            Some(missing) => Ok(Written::Wants(missing.0.clone())),
+            None => Err(format!("{e:#}")),
+        },
     }
-    layout.pdf().map(Written).map_err(|e| format!("{e:#}"))
 }
 
 /// Bytes as base64: JSON has none of its own.
@@ -101,10 +118,13 @@ mod bytes {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "write"))]
 mod tests {
+    use std::path::Path;
+
     use super::*;
     use flower_plugin::Interface;
+    use twig_export::pdf::Typesetter;
 
     const SOURCE: &str = "# One\n\nWords, *some* **strong**, and `code`.\n";
     const TODAY: (i32, u8, u8) = (2026, 12, 30);
@@ -135,7 +155,7 @@ mod tests {
             .expect("a pdf");
         assert!(here.starts_with(b"%PDF"));
         let ask = Ask::new(words(), &shelf, TODAY);
-        assert!(Pdf::answer(ask) == Ok(Written(here)));
+        assert!(Pdf::answer(ask) == Ok(Written::Pdf(here)));
     }
 
     #[test]
@@ -143,6 +163,6 @@ mod tests {
         let files = twig_export::fonts::embedded();
         let catalog = twig_export::fonts::catalog(files.iter().map(|(n, d)| (n.as_str(), &d[..])));
         let ask = Ask::new(words(), &Shelf::new(&catalog).expect("a shelf"), TODAY);
-        assert!(Pdf::answer(ask).is_err());
+        assert!(matches!(Pdf::answer(ask), Ok(Written::Wants(files)) if !files.is_empty()));
     }
 }

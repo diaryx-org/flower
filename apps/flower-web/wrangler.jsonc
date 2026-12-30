@@ -2,6 +2,12 @@
 // that is static assets and no script. `scripts/web-deploy.sh` builds the
 // page, puts its files in `target/site` and deploys this.
 //
+// The route `flower.diaryx.org/*` in the zone diaryx.org sends the host here.
+// It is the zone's own setting (Workers Routes, in the dashboard) and not
+// named in this file: a deploy that names a route needs a token that may
+// write every route of the zone, and one that names none leaves the route as
+// it is and needs a token for this Worker alone.
+//
 // A route, not a custom domain: the zone's `*.diaryx.org` record already
 // answers for the name, and its `*.diaryx.org/*` route would hand the host
 // to Diaryx's published sites; this route is the more specific, so it wins,
@@ -16,8 +22,5 @@
 	"preview_urls": false,
 	"assets": {
 		"directory": "../../target/site"
-	},
-	"routes": [
-		{ "pattern": "flower.diaryx.org/*", "zone_name": "diaryx.org" }
-	]
+	}
 }

@@ -11,7 +11,9 @@
 # is published, the wasm cut into parts if it is larger than a static asset may be.
 # Every URL in it is relative.
 #
-# Built by `cargo xtask web`, through forge where forge is installed.
+# The page is the one the browser draws itself, `cargo xtask web --dom`,
+# compiled by LLVM wherever it is built: its wasm is an eighth smaller to
+# download than the one Forge's own backend makes.
 # Deploying needs wrangler and its credentials: a login here, or
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, as on a spindle
 # (.tangled/workflows/site.yml). Where wrangler is not on PATH and nix is,
@@ -23,12 +25,13 @@ site=$root/target/site
 
 cd "$root"
 # forge where it is on PATH, as on Adam's machine, where it supplies the
-# toolchain and its wasm32 target; cargo where it is not, as on a spindle.
-# FLOWER_CARGO=1 makes it cargo, as it does for scripts/cargo.sh.
+# toolchain and its wasm32 target, but with LLVM (`--llvm`); cargo where it is
+# not, as on a spindle. FLOWER_CARGO=1 makes it cargo, as it does for
+# scripts/cargo.sh.
 if [ -z "${FLOWER_CARGO:-}" ] && command -v forge >/dev/null; then
-    forge xtask web
+    forge --llvm xtask web --dom
 else
-    cargo xtask web
+    cargo xtask web --dom
 fi
 
 rm -rf "$site"

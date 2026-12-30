@@ -27,16 +27,19 @@ rather than five: for trying a change, not for serving.
 
 <https://flower.diaryx.org/>, by the Cloudflare Worker `flower-web`
 (`wrangler.jsonc`), which is those four as static assets and no script.
+What it serves is the page the browser draws itself (`--dom`, below).
 A pushed `v*` tag deploys it from Tangled's spindle
-(`.tangled/workflows/site.yml`); `scripts/web-deploy.sh` is the deploy, and
-runs here too, with wrangler's login. `NO_DEPLOY=1` builds `target/site` and
-stops.
+(`.tangled/workflows/site.yml`), as does starting that workflow by hand;
+`scripts/web-deploy.sh` is the deploy, and runs here too, with wrangler's
+login. `NO_DEPLOY=1` builds `target/site` and stops.
 
 ## Size
 
-The wasm is 21.0 MB, 6.5 MB with brotli (`brotli -q 9`), and the app's six
-faces another 1.2 MB, fetched in parallel with it. Measured on 2026-12-30,
-built as it is shipped, by `cargo xtask web`. How it got there:
+The wasm that is served, `--dom`'s, is 11.3 MB, 3.4 MB with brotli
+(`brotli -q 9`), and the app's six faces another 1.2 MB, fetched in parallel
+with it. Measured on 2026-12-30, built by LLVM, as what is served is. The
+canvas's is 21.0 MB, 6.5 with brotli, built by Forge's backend. How the
+canvas's got there:
 
 | | MB | with brotli |
 |---|---|---|
@@ -56,8 +59,7 @@ The least it could be, drawn this way, is about 12 MB, 3.6 with brotli: a
 counter with two buttons in Blitz, in the same profile.
 
 What a visitor downloads is more: Cloudflare compresses it as `brotli -q 4`
-or so does, which makes 7.5 MB of it. Compressed with `-q 11` before it is
-deployed it would be 5.6.
+or so does, which makes 3.8 MB of `--dom`'s and 7.5 of the canvas's.
 
 A static asset on Cloudflare may be 25 MiB. The wasm is within that, so it is
 served whole, and the browser compiles it as it arrives. The deploy cuts a
@@ -91,9 +93,9 @@ fetches side by side and puts together again (`index.html`).
   them, but a browser can install none.
 - **SIMD**: `cargo xtask web` compiles for wasm's SIMD instructions, which
   every browser with WebGPU has.
-- **Measure with `cargo xtask web`**, not `forge build`: the xtask runs
-  cargo and so LLVM, as the spindle does, and Forge's backend makes a wasm a
-  few MB larger.
+- **Built by LLVM**: `cargo xtask web`, or `forge --llvm xtask web`. Forge's
+  own backend, which `forge xtask web` uses, makes a larger wasm, of `--dom`
+  12.0 MB and not 11.3, 3.9 with brotli and not 3.4, that starts no quicker.
 - **Stripped**: names and DWARF
   go once wasm-bindgen is done; they were 3.7 MB of the wasm.
 - **Fonts**: fetched by the page, not compiled in, so they stay cached when
@@ -140,14 +142,13 @@ keeping a text field of its own beside the caret (the app's
 ## Drawn by the browser (`--dom`)
 
 `cargo xtask web --dom` builds the same app drawn another way: by the browser
-itself, through dioxus-web, each window an element of the page. It is not
-what is deployed yet. The editor, the pages, the toolbar, the menus, the
+itself, through dioxus-web, each window an element of the page. It is what
+is deployed. The editor, the pages, the toolbar, the menus, the
 dialogs, Settings and the data editor are the canvas's, unchanged; what
 differs is the loop that runs the windows (`apps/flower/src/app/dom.rs` in
 place of `app/blitz.rs`) and how the browser's pointer reaches them
 (`platform/web/events.rs`). It needs no WebGPU, so it runs where the canvas
-cannot, and its wasm is 12.0 MB, 3.9 with brotli, for the canvas's 21.0 and
-6.5 (`cargo xtask web`, `brotli -q 9`, 2026-12-30).
+cannot, and its wasm is 11.3 MB, 3.4 with brotli (`brotli -q 9`, 2026-12-30).
 
 `tests/dom.mjs` tries it in Playwright's Chromium, Firefox and WebKit, its
 head saying how: typing, the toolbar, the Link dialog, the right-press menu,
@@ -160,7 +161,7 @@ app measures it with parley. They agree with the page's own faces and
 `text-rendering: geometricPrecision` (`index.html`), without which Chromium on
 Linux rounds each letter's width to a pixel.
 
-Before it can take the canvas's place:
+Not done yet:
 
 - **Safari and a phone**, by hand: WebKit here is Playwright's, on Linux, and
   no phone's keyboard has been tried.

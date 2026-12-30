@@ -18,8 +18,10 @@ or a tag to Tangled is carried there by `.tangled/workflows/mirror.yml`.
 Nothing is merged on GitHub, and nothing else pushes to it.
 
 Flower in a browser is at https://flower.diaryx.org/, a Cloudflare Worker of
-static assets (`apps/flower-web/wrangler.jsonc`). A pushed tag deploys it from
-the spindle (`.tangled/workflows/site.yml`), by `scripts/web-deploy.sh`.
+static assets (`apps/flower-web/wrangler.jsonc`): the page the browser draws
+itself (`cargo xtask web --dom`). A pushed tag deploys it from the spindle
+(`.tangled/workflows/site.yml`), as does starting that workflow by hand, by
+`scripts/web-deploy.sh`.
 
 The gate's jobs run on Tangled's spindle for a push to `main` and for a pull
 request: a file per job in `.tangled/workflows/`, each running `ship ci <id>`.
@@ -56,9 +58,10 @@ and one build store for every checkout on the machine, the one unit, diaryx
 and kdbx build in, so Blitz, Stylo and wgpu are built once for all of them.
 `forge` stands wherever `cargo` is written here: `forge test -p flower-app
 data`, `forge xtask web`. The gate's lanes call `scripts/cargo.sh`, which
-runs Forge where it is on PATH and cargo where it is not, as on a spindle;
-`FLOWER_CARGO=1` makes the script use cargo. What ships is built the same
-way (`scripts/web-deploy.sh`).
+runs Forge where it is on PATH and cargo where it is not, as in the gate's
+jobs on a spindle; `FLOWER_CARGO=1` makes the script use cargo. The page that
+is deployed is LLVM's, whose wasm is smaller: `scripts/web-deploy.sh` runs
+cargo on the spindle and `forge --llvm` here.
 
 - The toolchain is the org's pin, Rust 1.100.1 (`rust-toolchain.toml`):
   Forge's backend is a plugin built for one rustc, so the pin moves only to

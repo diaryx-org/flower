@@ -38,7 +38,8 @@ pub struct Args {
     #[arg(long)]
     pub quick: bool,
     /// Drawn by the browser itself, through dioxus-web, rather than by Blitz
-    /// into a canvas: `flower-web`'s `dom` feature. Not yet what is deployed.
+    /// into a canvas: `flower-web`'s `dom` feature. This is what is deployed
+    /// (`scripts/web-deploy.sh`).
     #[arg(long)]
     pub dom: bool,
 }

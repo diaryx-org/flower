@@ -1,17 +1,19 @@
 # Deploy Flower in a browser (apps/flower-web) to https://flower.diaryx.org/
-# when a version is tagged: `scripts/web-deploy.sh`, which builds the page
-# (`cargo xtask web`) and deploys it as the Cloudflare Worker `flower-web`
-# (apps/flower-web/wrangler.jsonc). What a deploy does is written in that
-# script and nowhere else; this file only brings a machine up for it.
+# when a version is tagged, or when it is started by hand:
+# `scripts/web-deploy.sh`, which builds the page the browser draws itself
+# (`cargo xtask web --dom`) and deploys it as the Cloudflare Worker
+# `flower-web` (apps/flower-web/wrangler.jsonc). What a deploy does is written
+# in that script and nowhere else; this file only brings a machine up for it.
 #
 # The token is the spindle's secret CLOUDFLARE_API_TOKEN (Settings ->
-# Pipelines -> Secrets): an API token of the account below, made from
-# Cloudflare's "Edit Cloudflare Workers" template and narrowed to the zone
-# diaryx.org, which lets it write the Worker and its route and nothing else
+# Pipelines -> Secrets): an API token owned by the account below, with the role
+# Editor on the one Worker `flower-web` and nothing else. It can deploy the
+# Worker, and neither make nor delete one, nor change a route or anything else
 # of the zone's.
 when:
   - event: ["push"]
     tag: ["v*"]
+  - event: ["manual"]
 
 # A container, not a microVM, as the gate's jobs are (web.yml): the fat LTO
 # of the `web` profile needs the cores and more than 15 minutes from an empty
@@ -41,6 +43,12 @@ dependencies:
 environment:
   CARGO_HOME: /tangled/workspace/.cache/cargo
   RUSTUP_HOME: /tangled/workspace/.cache/rustup
+  # A spindle's container has 6 GiB unless its operator says otherwise, and
+  # Stylo and Typst take gigabytes each to compile: two at once, and without
+  # the debug info that `web` has for measuring a build and what is served is
+  # stripped of. With it Stylo alone takes more than half.
+  CARGO_BUILD_JOBS: "2"
+  CARGO_PROFILE_WEB_DEBUG: "false"
   PKG_CONFIG_PATH: /lib/pkgconfig
   CARGO_INCREMENTAL: "0"
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
@@ -52,6 +60,9 @@ environment:
 
 # target/ holds wasm-bindgen too, which the xtask installs into target/tools
 # at the lockfile's version the first time.
+#
+# A cache is its ref's: a tag, which has none of its own, starts from `main`'s,
+# and `main` has one once this has been started by hand there.
 cache:
   - key: cargo-site
     hash:

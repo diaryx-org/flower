@@ -117,11 +117,11 @@ pub fn run_task(args: Args) -> Result<()> {
 }
 
 /// The fonts the page is served with, written by the page's own binary,
-/// built for this machine (`apps/flower-web/src/fonts.rs`).
+/// built for this machine (`apps/flower-web/src/fonts.rs`). Not optimised:
+/// it runs once and copies files, and Typst, which it holds them in, takes
+/// minutes to optimise.
 fn write_fonts(to: &Path) -> Result<()> {
-    run(cargo()
-        .args(["run", "--release", "-p", PACKAGE, "--"])
-        .arg(to))
+    run(cargo().args(["run", "-p", PACKAGE, "--"]).arg(to))
 }
 
 /// The plugins, by their interfaces' names, which are their folders' and

@@ -4,6 +4,7 @@
 #
 #     scripts/web-deploy.sh               # build, then deploy
 #     NO_DEPLOY=1 scripts/web-deploy.sh   # build target/site and stop
+#     NO_BUILD=1 scripts/web-deploy.sh    # deploy the target/site there is
 #
 # The site is the four things the page is (apps/flower-web/README.md):
 # index.html, the wasm and the fonts in pkg/, the fonts' licences in fonts/ and
@@ -24,37 +25,43 @@ app=$root/apps/flower-web
 site=$root/target/site
 
 cd "$root"
-# forge where it is on PATH, as on Adam's machine, where it supplies the
-# toolchain and its wasm32 target, but with LLVM (`--llvm`); cargo where it is
-# not, as on a spindle. FLOWER_CARGO=1 makes it cargo, as it does for
-# scripts/cargo.sh.
-if [ -z "${FLOWER_CARGO:-}" ] && command -v forge >/dev/null; then
-    forge --llvm xtask web --dom
-else
-    cargo xtask web --dom
-fi
+if [ -z "${NO_BUILD:-}" ]; then
+    # forge where it is on PATH, as on Adam's machine, where it supplies the
+    # toolchain and its wasm32 target, but with LLVM (`--llvm`); cargo where it is
+    # not, as on a spindle. FLOWER_CARGO=1 makes it cargo, as it does for
+    # scripts/cargo.sh.
+    if [ -z "${FLOWER_CARGO:-}" ] && command -v forge >/dev/null; then
+        forge --llvm xtask web --dom
+    else
+        cargo xtask web --dom
+    fi
 
-rm -rf "$site"
-mkdir -p "$site"
-cp -R "$app/index.html" "$app/pkg" "$app/fonts" "$app/media" "$site/"
+    rm -rf "$site"
+    mkdir -p "$site"
+    cp -R "$app/index.html" "$app/pkg" "$app/fonts" "$app/media" "$site/"
 
-# A static asset may be 25 MiB. A wasm within that goes up whole, and the
-# browser compiles it as it arrives; a larger one in parts of 20 MiB, which the page fetches side by side and puts together
-# (index.html), told how many by pkg/parts.json. Each part is named `.wasm`,
-# so that Cloudflare compresses it as it would the whole.
-wasm=$site/pkg/flower_web_bg.wasm
-if [ "$(wc -c < "$wasm")" -gt $((25 * 1024 * 1024)) ]; then
-    split -b 20M -d -a 2 "$wasm" "$wasm.part"
-    count=0
-    for part in "$wasm".part*; do
-        mv "$part" "$site/pkg/flower_web_bg.$count.wasm"
-        count=$((count + 1))
-    done
-    rm "$wasm"
-    echo "$count" > "$site/pkg/parts.json"
+    # A static asset may be 25 MiB. A wasm within that goes up whole, and the
+    # browser compiles it as it arrives; a larger one in parts of 20 MiB, which the page fetches side by side and puts together
+    # (index.html), told how many by pkg/parts.json. Each part is named `.wasm`,
+    # so that Cloudflare compresses it as it would the whole.
+    wasm=$site/pkg/flower_web_bg.wasm
+    if [ "$(wc -c < "$wasm")" -gt $((25 * 1024 * 1024)) ]; then
+        split -b 20M -d -a 2 "$wasm" "$wasm.part"
+        count=0
+        for part in "$wasm".part*; do
+            mv "$part" "$site/pkg/flower_web_bg.$count.wasm"
+            count=$((count + 1))
+        done
+        rm "$wasm"
+        echo "$count" > "$site/pkg/parts.json"
+    fi
+    echo "site: $(du -sh "$site" | cut -f1) in $site"
 fi
-echo "site: $(du -sh "$site" | cut -f1) in $site"
 [ -z "${NO_DEPLOY:-}" ] || exit 0
+if [ ! -f "$site/pkg/build.js" ]; then
+    echo "web-deploy.sh: there is no page in $site to deploy" >&2
+    exit 1
+fi
 
 if command -v wrangler >/dev/null; then
     wrangler() { command wrangler "$@"; }

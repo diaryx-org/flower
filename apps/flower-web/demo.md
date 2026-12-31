@@ -1,8 +1,8 @@
 # Flower, in a browser
 
 This is **flower**, a Markdown editor that draws what you write as it will
-read: the same editor as the Mac app, compiled to WebAssembly and drawn
-into a canvas by [Blitz](https://github.com/DioxusLabs/blitz).
+read: the same editor as the Mac app, compiled to WebAssembly and running
+in this tab.
 
 Click anywhere and type. Select a word and press **⌘B** (Ctrl+B elsewhere)
 to make it _bold_; **⌘I** for italics; **⌘Z** to undo.

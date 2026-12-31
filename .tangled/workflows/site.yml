@@ -16,8 +16,9 @@ when:
   - event: ["manual"]
 
 # A container, not a microVM, as the gate's jobs are (web.yml): the fat LTO
-# of the `web` profile needs the cores and more than 15 minutes from an empty
-# cache.
+# of the `web` profile needs the cores and the memory. The hosted spindle
+# stops either at 15 minutes. A run it stops has saved its cache (`always`,
+# below), and the next goes on from there.
 engine: nixery
 
 # web.yml's list, for the same build and so the same image. wrangler is not in
@@ -49,6 +50,7 @@ environment:
   # stripped of. With it Stylo alone takes more than half.
   CARGO_BUILD_JOBS: "2"
   CARGO_PROFILE_WEB_DEBUG: "false"
+  CARGO_PROFILE_DEV_DEBUG: "0"
   PKG_CONFIG_PATH: /lib/pkgconfig
   CARGO_INCREMENTAL: "0"
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
@@ -84,7 +86,7 @@ steps:
     command: NO_DEPLOY=1 scripts/web-deploy.sh
 
   # Deployed as a step of its own, so a failed build is not read as a failed
-  # deploy. The build above is kept: the xtask's second run compiles nothing.
+  # deploy: what the step above built.
   - name: Deploy to flower.diaryx.org
     command: |
       set -euo pipefail
@@ -92,4 +94,4 @@ steps:
         echo "CLOUDFLARE_API_TOKEN is not set: add it under Settings -> Pipelines -> Secrets" >&2
         exit 1
       fi
-      scripts/web-deploy.sh
+      NO_BUILD=1 scripts/web-deploy.sh
